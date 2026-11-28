@@ -28,5 +28,11 @@ The first version. It contains the milestones M1 to M7: the page, the data model
 - Repository layout as in mini-spice: `artifact/`, `skill/`, `claude/` (integration, data notes, export tool), `docs/specification.md`, `docs/screenshots/`, `tests/`, `CLAUDE.md`, `NOTICE.md`.
 - Tests (`tests/run_all.py`): package checks, and browser tests with a mock database for the page, editing, safety, light and dark mode, comments and export.
 - Export (M7): Export dialog with a single-file prototype and HTML + CSS files (Copy, Download). The exported design keeps light and dark mode: the system setting, or the choice of the theme switch. `claude/mui-export.js` makes the same files in Node from the database documents. The pure code (data model, validators, style compiler, exporter) is in `<script id="mui-core">`.
+- Multi-select (Shift or Ctrl + click, also in the layer tree): delete, duplicate, move, nudge and add or remove a class for all selected elements. Copy, cut and paste (`Ctrl+C`, `Ctrl+X`, `Ctrl+V`), also between pages and components. Wrap in a stack, row or card (`Ctrl+G`), unwrap (`Ctrl+Shift+G`). (M8)
+- Text on the canvas: double-click or `Enter` edits the text, `Enter` saves, `Esc` cancels. Layout panel for containers: direction, gap, padding, alignment, wrap; it writes into the class rule of the container. Layer tree: rename, hide, lock, search. (M9)
+- Element types `select`, `checkbox`, `radio`, `toggle`, `textarea`, `table`, `tabs`, `badge`, `icon` (own 16-icon set), `modal`. Starter blocks: navbar, hero, form, card list. (M10)
+- Zoom 25–200 % (buttons, `Ctrl` + wheel, `Ctrl` + `+` `-` `0`), Fit, rulers, pan (`Space` + drag, middle button), snapping in free frames to an 8 px grid and to the edges of other children, with guide lines (`Alt`: no snapping). (M11)
+- Changesets of Claude (`changesets/<id>`) and an Activity tab: summary, the changes for each document, Show, and Undo with a check for later changes. (M12)
+- Data model version 2. The page reads version 1 and writes version 2 at the first edit.
 - Limit of 20000 elements for one page after the components are expanded, on the canvas and in the export.
 - Skill command `/mini-ui export`: files, prototype, or a Mini Code project through the `/mini-code` skill.

@@ -86,7 +86,17 @@ def main():
         pg.wait_for_timeout(UI_MS)
         ok &= shot(pg, 'export.png', clip=pg.locator('.exp-box').bounding_box())
         ok &= not errs
-        # 5 Dark mode: the editor follows the system, the canvas uses the Dark switch.
+        # 5 Activity: a change of Claude, with the changes for each document.
+        pg.keyboard.press('Escape')
+        pg.evaluate("""() => { const b = __get('pages/p_home'); const a = JSON.parse(JSON.stringify(b));
+          a.root.children[1].children[0].children[0].props.text = 'Design it. Style it once.'; a.rev++; a.by = 'claude';
+          __set('pages/p_home', a);
+          __set('changesets/cs_demo', { at: '2026-11-28T21:00:00Z', by: 'claude', state: 'applied',
+            summary: 'Shorter headline, as asked in comment #1.', items: [{ path: 'pages/p_home', before: b, after: a }] }); }""")
+        pg.wait_for_timeout(UI_MS)
+        pg.click('.tabs button[data-tab=activity]')
+        ok &= shot(pg, 'activity.png')
+        # 6 Dark mode: the editor follows the system, the canvas uses the Dark switch.
         pg2, errs2 = open_page(b, scheme='dark')
         pg2.click('#canvas-dark')
         x0, y0, x1, y1 = box(pg2, 'board-note')

@@ -19,7 +19,8 @@ SKILL_MAX_BYTES = 20 * 1024            # jelk specification, section 2.5
 META_TAG_MAX_LINE = 15                 # jelk specification, section 2.4
 DESCRIPTION_MAX_CHARS = 200            # jelk specification, section 2.2
 CAPABILITIES = {'db': {'rules': [{'path': '', 'read': 'view', 'write': 'owner'}]}, 'user': {}}
-EXPECTED_FLAGS = ['skill: contains URLs']   # the source link in the skill
+# The source link in the skill, and the SVG namespace of the icons (an identifier, not a network request).
+EXPECTED_FLAGS = ['page: external URL www.w3.org', 'skill: contains URLs']
 results = []
 
 

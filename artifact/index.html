@@ -79,6 +79,16 @@
   .comp-row .pick { flex: 1; }
   #layers .row-btn { font-size: 12px; padding: 2px 6px; }
   #layers .lt { color: var(--ed-muted); }
+  .layer { display: flex; align-items: center; gap: 2px; }
+  .layer .row-btn { flex: 1; }
+  .layer .lyr { font-size: 11px; color: var(--ed-muted); visibility: hidden; flex: none; }
+  .layer:hover .lyr, .layer .lyr[aria-pressed="true"] { visibility: visible; }
+  .layer .lyr[aria-pressed="true"] { color: var(--ed-accent); }
+  .layer.is-hidden .row-btn { opacity: .45; }
+  .layer-search, .layer-rename { width: 100%; border: 1px solid var(--ed-line); border-radius: 6px; padding: 3px 6px; margin-bottom: 4px;
+    background: var(--ed-input); font-size: 12px; }
+  #inline-edit { position: fixed; z-index: 60; margin: 0; border: 2px solid var(--ed-accent); border-radius: 4px; padding: 0 2px;
+    resize: none; overflow: hidden; box-sizing: border-box; outline: none; }
   #problems { font-size: 12px; }
   #problems li { padding: 4px 6px; color: var(--ed-err); border-left: 2px solid var(--ed-err); margin-bottom: 4px;
     background: var(--ed-err-bg); word-break: break-word; }
@@ -89,7 +99,21 @@
     border-bottom: 1px solid var(--ed-line); background: var(--ed-panel); }
   .ed-tools .sep { flex: 1; }
   .ed-scroll { flex: 1; overflow: auto; padding: 16px; }
-  #canvas-host { margin: 0 auto; box-shadow: 0 1px 4px var(--ed-shadow); min-height: 400px; }
+  #stage { position: relative; width: fit-content; margin: 0 auto; padding: 18px 0 0 18px; }
+  #sizer { position: relative; }
+  #canvas-host { position: absolute; top: 0; left: 0; transform-origin: 0 0; box-shadow: 0 1px 4px var(--ed-shadow); min-height: 400px; }
+  .ruler { position: absolute; color: var(--ed-muted); font-size: 9px; overflow: hidden; background-color: var(--ed-panel); }
+  #ruler-top { top: 0; left: 18px; height: 18px; }
+  #ruler-left { left: 0; top: 18px; width: 18px; }
+  .ruler span { position: absolute; line-height: 1; }
+  #ruler-top span { top: 1px; }
+  #ruler-left span { left: 1px; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .guide { position: fixed; display: none; background: var(--ed-pin); pointer-events: none; z-index: 52; }
+  #ghost-host { position: fixed; inset: 0; pointer-events: none; z-index: 51; }
+  body.pan-ready .ed-scroll, body.pan-ready .ed-scroll * { cursor: grab !important; }
+  .cs { border: 1px solid var(--ed-line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+  .cs.undone { opacity: .6; }
+  .cs-items { margin: 4px 0; padding-left: 16px; font-size: 12px; }
   #empty { display: none; max-width: 420px; margin: 60px auto; text-align: center; color: var(--ed-muted); }
 
   .tabs { display: flex; border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; background: var(--ed-panel); z-index: 1; }
@@ -187,9 +211,12 @@
     <h2>Add</h2>
     <div id="picker" class="picker"></div>
     <p class="hint">Click: add after the selection. Drag: drop on the canvas.</p>
+    <h2>Blocks</h2>
+    <div id="blocks" class="picker"></div>
     <h2>Components</h2>
     <ul id="comp-list"></ul>
     <h2>Layers</h2>
+    <input type="search" id="layer-search" class="layer-search" placeholder="Search layers" aria-label="Search layers">
     <div id="layers"></div>
     <h2>Problems</h2>
     <ul id="problems"></ul>
@@ -201,6 +228,12 @@
         <button type="button" data-vp="360">360 px</button>
         <button type="button" data-vp="768">768 px</button>
         <button type="button" data-vp="1280">1280 px</button>
+      </span>
+      <span class="seg" id="zoom" aria-label="Zoom">
+        <button type="button" data-z="-" title="Zoom out (Ctrl+wheel)">−</button>
+        <button type="button" data-z="1" id="zoom-val" title="100 %">100%</button>
+        <button type="button" data-z="+" title="Zoom in (Ctrl+wheel)">+</button>
+        <button type="button" data-z="fit" title="Fit the width">Fit</button>
       </span>
       <span class="sep"></span>
       <button type="button" class="btn" id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
@@ -216,7 +249,11 @@
         <p>Ask Claude for a first draft (<code>/mini-ui new</code>), add a page, or load the sample design.</p>
         <button type="button" class="btn primary" id="load-sample">Load sample design</button>
       </div>
-      <div id="canvas-host"></div>
+      <div id="stage">
+        <div id="ruler-top" class="ruler" aria-hidden="true"></div>
+        <div id="ruler-left" class="ruler" aria-hidden="true"></div>
+        <div id="sizer"><div id="canvas-host"></div></div>
+      </div>
     </div>
   </section>
   <aside class="ed-right">
@@ -224,11 +261,15 @@
       <button type="button" role="tab" data-tab="inspect" aria-selected="true">Inspect</button>
       <button type="button" role="tab" data-tab="style" aria-selected="false">Style</button>
       <button type="button" role="tab" data-tab="comments" aria-selected="false">Comments <span id="cm-count"></span></button>
+      <button type="button" role="tab" data-tab="activity" aria-selected="false">Activity <span id="cs-count"></span></button>
     </div>
     <div id="panel" class="tab" role="tabpanel"></div>
   </aside>
 </div>
 <div id="drop-line"></div>
+<div id="guide-x" class="guide"></div>
+<div id="guide-y" class="guide"></div>
+<div id="ghost-host"></div>
 <div id="ghost"></div>
 <div id="export" hidden>
   <div class="exp-box" role="dialog" aria-modal="true" aria-labelledby="exp-title">
@@ -260,8 +301,9 @@
 // ================================================================ constants
 
 const APP_VERSION = '0.1.0-dev';
-// Data model version this page can write. A higher version opens read-only.
-const SCHEMA_VERSION = 1;
+// Data model version this page writes. It reads all versions from 1 to SCHEMA_VERSION.
+// A higher version opens read-only. The first edit of a version 1 design writes version 2.
+const SCHEMA_VERSION = 2;
 
 const LIMITS = Object.freeze({
   maxDepth: 32,          // tree depth
@@ -278,6 +320,11 @@ const LIMITS = Object.freeze({
   maxCols: 12,           // grid columns
   maxCssValue: 200,      // characters in one CSS value
   maxUndo: 100,          // undo entries
+  maxLines: 50,          // lines in a lines prop (select options, tabs, table rows)
+  maxLine: 200,          // characters in one line of a lines prop
+  maxTableCols: 12,      // cells in one table row
+  maxChangesetItems: 50, // documents in one changeset
+  maxSummary: 2000,      // characters in a changeset summary
   maxProblems: 200,      // shown problems
 });
 
@@ -302,6 +349,8 @@ const RE = Object.freeze({
   // "/*" and "*/" would start or end a CSS comment and hide the rules after it.
   cssForbidden: /url\s*\(|image\s*\(|image-set\s*\(|expression|@import|\/\*|\*\//i,
   hexColor: /^#[0-9a-fA-F]{6}$/,
+  changesetId: /^cs_[a-z0-9]{1,30}$/,
+  word: /^[a-z0-9-]{1,40}$/,
 });
 
 // Prop value checkers. Each returns the clean value, or undefined if the value is not valid.
@@ -312,6 +361,11 @@ const P = {
   // A number in [min, max], rounded to 0.01 (percent values).
   num: (min, max) => v => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max) ? Math.round(v * 100) / 100 : undefined,
   pageId: v => (typeof v === 'string' && RE.pageId.test(v)) ? v : undefined,
+  bool: v => (typeof v === 'boolean' ? v : undefined),
+  word: v => (typeof v === 'string' && RE.word.test(v)) ? v : undefined,
+  // Text of up to maxLines lines, each up to maxLine characters (select options, tabs, table rows).
+  lines: v => (typeof v === 'string' && v.length <= LIMITS.maxText && v.split('\n').length <= LIMITS.maxLines &&
+    v.split('\n').every(l => l.length <= LIMITS.maxLine)) ? v : undefined,
   compId: v => (typeof v === 'string' && RE.compId.test(v)) ? v : undefined,
 };
 
@@ -334,8 +388,45 @@ const NODE_TYPES = Object.freeze({
   image:   { tag: 'div',     container: false, props: { alt: P.str } },
   divider: { tag: 'hr',      container: false, props: {} },
   themeswitch: { tag: 'button', container: false, props: { text: P.str } },
+  // Data model 2:
+  select:   { tag: 'select',  container: false, props: { label: P.str, options: P.lines } },
+  checkbox: { tag: 'label',   container: false, props: { text: P.str, checked: P.bool } },
+  radio:    { tag: 'label',   container: false, props: { text: P.str, checked: P.bool, group: P.word } },
+  toggle:   { tag: 'label',   container: false, props: { text: P.str, checked: P.bool } },
+  textarea: { tag: 'textarea', container: false, props: { placeholder: P.str, label: P.str, rows: P.int(1, 20) } },
+  table:    { tag: 'table',   container: false, props: { cells: P.lines } },
+  tabs:     { tag: 'div',     container: false, props: { items: P.lines, active: P.int(0, LIMITS.maxLines - 1) } },
+  badge:    { tag: 'span',    container: false, props: { text: P.str } },
+  icon:     { tag: 'span',    container: false, props: { name: v => (own(ICONS, v) ? v : undefined), label: P.str } },
+  modal:    { tag: 'div',     container: true,  props: { title: P.str } },
   instance:{ tag: null,      container: false, props: { ref: P.compId } },
 });
+
+// Own icon set (MIT, this repository): 24 x 24 viewBox, stroke paths. Name -> path data.
+const ICONS = Object.freeze({
+  home: 'M3 11l9-7 9 7M5 10v10h14V10',
+  search: 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M21 21l-5-5',
+  user: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c1-4 4-6 8-6s7 2 8 6',
+  settings: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
+  check: 'M5 12l5 5L20 7',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10',
+  star: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z',
+  mail: 'M3 6h18v12H3zM3 6l9 7 9-7',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  'chevron-right': 'M9 5l7 7-7 7',
+  'arrow-left': 'M19 12H5M11 6l-6 6 6 6',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+});
+const ICON_NAMES = Object.keys(ICONS);
+
+// Lines of a lines prop, without empty lines at the end.
+const propLines = v => (typeof v === 'string' ? v.split('\n').map(l => l.trim()) : []).filter((l, i, a) => l || i < a.length - 1).slice(0, LIMITS.maxLines);
+// Cells of a table row: separated by "|".
+const tableRows = v => propLines(v).filter(Boolean).map(r => r.split('|').map(c => c.trim()).slice(0, LIMITS.maxTableCols));
 
 // Props of a direct child of a frame. Origin: top left of the frame (padding box).
 // A frame with units "pct" uses x_pct and w_pct (percent of the frame width) in place of x_px and w_px.
@@ -360,6 +451,16 @@ const PICKER = [
   ['link', 'Link', { props: { text: 'Link' } }], ['input', 'Input', { props: { placeholder: 'Input', label: 'Input', kind: 'text' } }],
   ['image', 'Image', { props: { alt: 'Image' } }], ['divider', 'Divider', {}],
   ['themeswitch', 'Theme switch', { props: { text: 'Dark mode' } }],
+  ['select', 'Select', { props: { label: 'Choose', options: 'Option 1\nOption 2\nOption 3' } }],
+  ['checkbox', 'Checkbox', { props: { text: 'Remember me', checked: false } }],
+  ['radio', 'Radio', { props: { text: 'Option', checked: false, group: 'group-1' } }],
+  ['toggle', 'Toggle', { props: { text: 'Notifications', checked: true } }],
+  ['textarea', 'Text area', { props: { placeholder: 'Message', label: 'Message', rows: 4 } }],
+  ['table', 'Table', { props: { cells: 'Name | Qty | Place\nResistor 10k | 230 | A1\nCapacitor 100n | 3 | A2' } }],
+  ['tabs', 'Tabs', { props: { items: 'Overview\nDetails\nHistory', active: 0 } }],
+  ['badge', 'Badge', { props: { text: 'New' } }],
+  ['icon', 'Icon', { props: { name: 'star', label: 'Star' } }],
+  ['modal', 'Modal', { props: { title: 'Dialog' }, children: [] }],
 ];
 
 // Inspector fields for each prop.
@@ -375,6 +476,15 @@ const FIELD = {
   alt: { label: 'Alt text' },
   target: { label: 'Link to page', ui: 'page' },
   ref: { label: 'Component', ui: 'comp' },
+  options: { label: 'Options (one for each line)', ui: 'textarea' },
+  checked: { label: 'Checked', ui: 'check' },
+  group: { label: 'Group (radios with the same group)' },
+  rows: { label: 'Rows', ui: 'number' },
+  cells: { label: 'Cells (one row for each line, cells with "|"; the first row is the header)', ui: 'textarea' },
+  items: { label: 'Tabs (one for each line)', ui: 'textarea' },
+  active: { label: 'Active tab (0 = first)', ui: 'number' },
+  name: { label: 'Icon', ui: 'select', options: ICON_NAMES },
+  title: { label: 'Title' },
 };
 
 // See claude/integration.md, section 5.1.
@@ -385,7 +495,7 @@ const CSS_PROPS = ('color background background-color border border-top border-r
   'max-width height min-height max-height aspect-ratio font-family font-size font-weight ' +
   'font-style line-height letter-spacing text-align text-transform text-decoration white-space ' +
   'align-items justify-content align-self justify-self place-items flex flex-grow flex-shrink ' +
-  'flex-basis overflow cursor transition list-style').split(' ');
+  'flex-basis flex-wrap overflow cursor transition list-style').split(' ');
 const CSS_PROP_SET = new Set(CSS_PROPS);
 
 const COMMENT_KINDS = ['note', 'change', 'question'];
@@ -433,6 +543,7 @@ const CANVAS_BASE_CSS = `
 const DOC = Object.freeze({
   schema: 'meta/schema', style: 'ui/style', components: 'ui/components', pages: 'ui/pages',
   page: id => 'pages/' + id, comments: 'comments', comment: id => 'comments/' + id,
+  changesets: 'changesets', changeset: id => 'changesets/' + id,
 });
 
 // ================================================================ pure helpers
@@ -546,6 +657,10 @@ function cleanTree(raw, where, errors) {
     if (!spec) { err(here, 'unknown type "' + prim(n.type).slice(0, 40) + '"'); return null; }
 
     const out = { id: n.id, type: n.type, classes: [], props: {}, children: [] };
+    // Layer fields (data model 2). They change the editor and the export, not the design.
+    if (n.name !== undefined) { if (typeof n.name === 'string' && n.name.length <= LIMITS.maxName) out.name = n.name; else err(here, 'bad name'); }
+    if (n.hidden !== undefined) { if (n.hidden === true) out.hidden = true; else if (n.hidden !== false) err(here, 'hidden is not a boolean'); }
+    if (n.locked !== undefined) { if (n.locked === true) out.locked = true; else if (n.locked !== false) err(here, 'locked is not a boolean'); }
     if (n.class !== undefined) {
       if (typeof n.class !== 'string') err(here, 'class is not a string');
       else {
@@ -616,6 +731,31 @@ function cleanPageIndex(raw, errors) {
 }
 
 const cleanStr = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
+
+// Database paths that a changeset may name: the design documents only, never comments or changesets.
+const isDesignPath = p => typeof p === 'string' && (p === DOC.schema || p === DOC.style || p === DOC.components ||
+  p === DOC.pages || (p.startsWith('pages/') && RE.pageId.test(p.slice(6))));
+
+// Returns a clean changeset, or null. See claude/integration.md, section 10.
+function cleanChangeset(id, d) {
+  if (!RE.changesetId.test(id) || !isObj(d) || !Array.isArray(d.items) || !d.items.length || d.items.length > LIMITS.maxChangesetItems) return null;
+  const items = [];
+  for (const it of d.items) {
+    if (!isObj(it) || !isDesignPath(it.path)) return null;
+    const okDoc = v => v === null || isObj(v);
+    if (!okDoc(it.before) || !okDoc(it.after)) return null;
+    if (items.some(x => x.path === it.path)) return null;
+    items.push({ path: it.path, before: it.before, after: it.after });
+  }
+  return {
+    id, items,
+    summary: cleanStr(d.summary, LIMITS.maxSummary) || '',
+    at: cleanStr(d.at, 40) || '',
+    by: cleanBy(d.by),
+    state: d.state === 'undone' ? 'undone' : 'applied',
+    comments: Array.isArray(d.comments) ? d.comments.filter(c => typeof c === 'string' && RE.commentId.test(c)).slice(0, 50) : [],
+  };
+}
 const cleanBy = v => (v === 'claude' ? 'claude' : 'user');
 
 // Returns a clean comment, or null. See claude/integration.md, section 7.
@@ -647,6 +787,31 @@ function cleanComment(id, d) {
 
 // ================================================================ export
 // Pure functions: they also run in Node (claude/mui-export.js). No DOM here.
+
+// Structural CSS of the element types of data model 2. Used by the canvas and the export.
+const TYPES2_CSS = `
+.t-checkbox, .t-radio, .t-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.t-toggle input { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; margin: 0; border-radius: 10px;
+  background: #cbd5e1; position: relative; flex: none; cursor: pointer; transition: background .15s; }
+.t-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+.t-toggle input:checked { background: #0e7c86; }
+.t-toggle input:checked::after { left: 18px; }
+.t-table { border-collapse: collapse; width: 100%; }
+.t-table th, .t-table td { border: 1px solid rgba(127,127,127,.35); padding: 6px 10px; text-align: left; }
+.t-table th { font-weight: 600; }
+.t-tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(127,127,127,.35); }
+.t-tabs .mui-tab { border: 0; background: none; padding: 8px 12px; color: inherit; font: inherit; border-bottom: 2px solid transparent; cursor: pointer; }
+.t-tabs .mui-tab[aria-selected="true"] { border-bottom-color: currentColor; font-weight: 600; }
+.t-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: rgba(127,127,127,.18); }
+.t-icon { display: inline-flex; width: 24px; height: 24px; }
+.t-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.t-modal { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 12px; background: #fff; color: #111;
+  box-shadow: 0 10px 40px rgba(0,0,0,.25); max-width: 480px; }
+.mui-dark .t-modal { background: #1d2026; color: #e8e8e8; }
+.mui-modal-title { font-weight: 700; font-size: 18px; }
+.mui-modal-title:empty { display: none; }
+`;
 
 // Structural CSS of an exported design. The design from ui/style comes after it.
 const EXPORT_BASE_CSS = `*, *::before, *::after { box-sizing: border-box; }
@@ -785,8 +950,41 @@ function exportNode(node, ctx, parent, extraStyle, extraClass) {
       return '<input' + attrs + '>';
     case 'image': attrs += ' role="img" aria-label="' + escHtml(p.alt || 'Image') + '"'; inner = escHtml(p.alt || 'Image'); break;
     case 'divider': return '<hr' + attrs + '>';
+    case 'select':
+      if (p.label) attrs += ' aria-label="' + escHtml(p.label) + '"';
+      inner = propLines(p.options).map(o => '<option>' + escHtml(o) + '</option>').join('');
+      break;
+    case 'checkbox': case 'radio': case 'toggle':
+      inner = '<input type="' + (node.type === 'radio' ? 'radio' : 'checkbox') + '"' + (node.type === 'toggle' ? ' role="switch"' : '') +
+        (node.type === 'radio' && p.group ? ' name="' + p.group + '"' : '') + (p.checked ? ' checked' : '') + '> <span>' + escHtml(p.text || '') + '</span>';
+      break;
+    case 'textarea':
+      attrs += ' rows="' + (p.rows || 3) + '"';
+      if (p.placeholder) attrs += ' placeholder="' + escHtml(p.placeholder) + '"';
+      if (p.label) attrs += ' aria-label="' + escHtml(p.label) + '"';
+      break;
+    case 'table': {
+      const rows = tableRows(p.cells);
+      inner = (rows.length ? '<thead><tr>' + rows[0].map(c => '<th>' + escHtml(c) + '</th>').join('') + '</tr></thead>' : '') +
+        '<tbody>' + rows.slice(1).map(r => '<tr>' + r.map(c => '<td>' + escHtml(c) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+      break;
+    }
+    case 'tabs':
+      attrs += ' role="tablist"';
+      inner = propLines(p.items).map((t, i) => '<button type="button" role="tab" class="mui-tab" aria-selected="' + (i === (p.active || 0)) + '">' + escHtml(t) + '</button>').join('');
+      break;
+    case 'badge': inner = escHtml(p.text || ''); break;
+    case 'icon':
+      attrs += ' role="img" aria-label="' + escHtml(p.label || p.name || 'icon') + '"';
+      inner = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[p.name || 'star'] + '"/></svg>';
+      break;
+    case 'modal':
+      attrs += ' role="dialog"' + (p.title ? ' aria-label="' + escHtml(p.title) + '"' : '');
+      inner = '<div class="mui-modal-title">' + escHtml(p.title || '') + '</div>';
+      break;
   }
   for (const ch of node.children) {
+    if (ch.hidden) continue;   // hidden layers are not exported
     const c = exportNode(ch, ctx, node, '', '');
     inner += node.type === 'list' ? '<li>' + c + '</li>' : c;
   }
@@ -809,7 +1007,7 @@ function exportDesign(docs) {
     if (!isObj(d)) { errors.push(DOC.page(pg.id) + ': page document is missing'); return { pg, tree: null }; }
     return { pg, tree: cleanTree(d.root, DOC.page(pg.id), errors) };
   });
-  const css = EXPORT_BASE_CSS + '\n/* Design (ui/style) */\n' + style.css + '\n';
+  const css = EXPORT_BASE_CSS + TYPES2_CSS + '\n/* Design (ui/style) */\n' + style.css + '\n';
   const body = (tree, href, where) => tree ? exportNode(tree, { components, refStack: [], href, rootId: null, errors, where,
     budget: { left: LIMITS.maxRendered, reported: false } }, null, '', '') : '';
   const head = title => '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
@@ -1009,9 +1207,57 @@ function renderNode(node, ctx, parent) {
       break;
     case 'grid': el.style.gridTemplateColumns = 'repeat(' + (p.cols || 2) + ', minmax(0, 1fr))'; break;
     case 'frame': if (p.h_px !== undefined) el.style.height = p.h_px + 'px'; break;
+    case 'select':
+      if (p.label) el.setAttribute('aria-label', p.label);
+      for (const o of propLines(p.options)) el.append(h('option', null, o));
+      break;
+    case 'checkbox': case 'radio': case 'toggle': {
+      const inp = h('input', { type: node.type === 'radio' ? 'radio' : 'checkbox', role: node.type === 'toggle' ? 'switch' : undefined,
+        name: node.type === 'radio' && p.group ? 'mui-' + p.group : undefined, tabindex: '-1' });
+      inp.checked = !!p.checked;
+      el.append(inp, h('span', null, p.text || ''));
+      break;
+    }
+    case 'textarea':
+      if (p.placeholder) el.placeholder = p.placeholder;
+      if (p.label) el.setAttribute('aria-label', p.label);
+      el.rows = p.rows || 3;
+      break;
+    case 'table': {
+      const rows = tableRows(p.cells);
+      if (rows.length) el.append(h('thead', null, h('tr', null, rows[0].map(c => h('th', null, c)))));
+      el.append(h('tbody', null, rows.slice(1).map(r => h('tr', null, r.map(c => h('td', null, c))))));
+      break;
+    }
+    case 'tabs':
+      el.setAttribute('role', 'tablist');
+      propLines(p.items).forEach((t, i) => el.append(h('button', { type: 'button', role: 'tab', class: 'mui-tab',
+        'aria-selected': String(i === (p.active || 0)) }, t)));
+      break;
+    case 'badge': el.textContent = p.text || ''; break;
+    case 'icon': {
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', p.label || p.name || 'icon');
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', ICONS[p.name || 'star']);
+      svg.append(path);
+      el.append(svg);
+      break;
+    }
+    case 'modal':
+      el.setAttribute('role', 'dialog');
+      if (p.title) el.setAttribute('aria-label', p.title);
+      el.append(h('div', { class: 'mui-modal-title' }, p.title || ''));
+      break;
   }
   if (p.target) el.dataset.target = p.target;
+  if (node.locked && !ctx.refStack.length) el.dataset.locked = '';
   for (const ch of node.children) {
+    if (ch.hidden) continue;   // hidden layers are not shown (and not exported)
     const c = renderNode(ch, ctx, node);
     if (node.type === 'list') { const li = document.createElement('li'); li.appendChild(c); el.appendChild(li); }
     else el.appendChild(c);
@@ -1125,12 +1371,19 @@ const state = {
   target: null,             // { kind: 'page' | 'comp', id }
   unwatchPage: null,
   lastPage: null,           // page to open when the index arrives (per viewer)
-  sel: null,                // selected node id in the target tree
+  sel: null,                // selected node id in the target tree (the primary selection)
+  multi: [],                // all selected node ids (includes sel)
+  clipboard: null,          // copied raw nodes
   tab: 'inspect',
   preview: false,
   canvasDark: false,        // the design is shown in dark mode (per viewer)
   viewport_px: 0,           // 0 = fill the work area
+  zoom: 1,                  // scale of the canvas (1 = 100 %)
+  spaceDown: false,         // Space is held: a drag on the canvas pans
+  overCanvas: false,        // the pointer is over the work area (Space pans, also if a button has the focus)
+  changesets: new Map(),    // changeset id -> stored data
   cmFilter: 'open',         // 'open' | 'done' | 'all'
+  layerQuery: '',           // search text of the layer tree
   commentMode: false,       // a click comments on an element, a drag on an area
   pendingArea: null,        // area of the new comment: { x_pct, y_px, w_pct, h_px }
   activeComment: null,      // comment whose area is outlined on the canvas
@@ -1230,11 +1483,15 @@ async function writeSequence(items) {
   }
 }
 
+// Comments and changesets live in maps (one entry per document); all other documents in state.docs.
+function colMap(path) {
+  if (path.startsWith(DOC.comments + '/')) return [state.comments, path.slice(DOC.comments.length + 1)];
+  if (path.startsWith(DOC.changesets + '/')) return [state.changesets, path.slice(DOC.changesets.length + 1)];
+  return null;
+}
+
 function applyRemote(path, data) {
-  if (path.startsWith(DOC.comments + '/')) {
-    const id = path.slice(DOC.comments.length + 1);
-    if (data) state.comments.set(id, data); else state.comments.delete(id);
-  } else state.docs[path] = data;
+  setLocal(path, data);
   queueRender();
 }
 
@@ -1243,16 +1500,16 @@ const redoStack = [];
 let tx = null;
 
 function localDoc(path) {
-  if (path.startsWith(DOC.comments + '/')) return state.comments.get(path.slice(DOC.comments.length + 1)) || null;
+  const cm = colMap(path);
+  if (cm) return cm[0].get(cm[1]) || null;
   const d = state.docs[path];
   return d === undefined ? null : d;
 }
 
 function setLocal(path, data) {
-  if (path.startsWith(DOC.comments + '/')) {
-    const id = path.slice(DOC.comments.length + 1);
-    if (data) state.comments.set(id, data); else state.comments.delete(id);
-  } else state.docs[path] = data;
+  const cm = colMap(path);
+  if (cm) { if (data) cm[0].set(cm[1], data); else cm[0].delete(cm[1]); }
+  else state.docs[path] = data;
 }
 
 // Change one document. mutate(draft) changes the draft in place, or returns a new document,
@@ -1277,8 +1534,19 @@ function editDoc(path, mutate, opts) {
     if (ex) ex.data = clone(after); else tx.writes.push({ path, data: clone(after) });
   } else enqueueWrite(path, clone(after));
   if (opts.undo !== false) recordUndo({ path, before, after }, opts.merge);
+  if (isDesignPath(path) && path !== DOC.schema) upgradeSchema();
   queueRender();
   return true;
+}
+
+// The first edit of a design of an older data model writes the current version (no undo).
+// A page of the older version then opens the design read-only. No data is deleted.
+function upgradeSchema() {
+  const d = state.docs[DOC.schema];
+  if (!isObj(d) || !Number.isInteger(d.version) || d.version >= SCHEMA_VERSION) return;
+  const up = Object.assign({}, d, { version: SCHEMA_VERSION });
+  setLocal(DOC.schema, up);
+  if (tx) tx.writes.unshift({ path: DOC.schema, data: clone(up) }); else enqueueWrite(DOC.schema, clone(up));
 }
 
 function recordUndo(item, mergeKey) {
@@ -1427,30 +1695,192 @@ function addByClick(node) {
   else insertNode(root.id, { before: null }, node);
 }
 
-function deleteSelected() {
+// ---------------------------------------------------------------- selection (M8)
+
+// The selected ids in document order, without ids inside another selected element.
+function selection() {
   const root = targetTreeRaw();
-  const f = root && state.sel ? findRaw(root, state.sel) : null;
-  if (!f) return;
-  if (!f.parent) { setStatus('The root element cannot be deleted.', true); return; }
-  const parentId = f.parent.id;
-  editTree(r => { const g = findRaw(r, state.sel); if (!g || !g.parent) return false; g.parent.children.splice(g.index, 1); });
-  state.sel = parentId;
+  if (!isObj(root) || !state.sel) return [];
+  const want = new Set(state.multi.includes(state.sel) ? state.multi : [state.sel]);
+  const ids = [];
+  walkRaw(root, n => { if (want.has(n.id)) ids.push(n.id); });
+  const nodes = ids.map(id => findRaw(root, id).node);
+  return ids.filter((id, i) => !nodes.some((n, j) => j !== i && findRaw(n, id)));
 }
 
-const DUP_OFFSET_px = 16;   // a duplicate in a frame is placed this far right and down
+function deleteSelected() {
+  const root = targetTreeRaw();
+  const ids = selection();
+  if (!ids.length) return;
+  if (ids.includes(root.id)) { setStatus('The root element cannot be deleted.', true); return; }
+  const f = findRaw(root, state.sel);
+  const parentId = f && f.parent ? f.parent.id : null;
+  editTree(r => {
+    let n = 0;
+    for (const id of ids) { const g = findRaw(r, id); if (g && g.parent) { g.parent.children.splice(g.index, 1); n++; } }
+    if (!n) return false;
+  });
+  state.sel = parentId;
+  state.multi = parentId ? [parentId] : [];
+}
+
+const DUP_OFFSET_px = 16;   // a duplicate or a paste in a frame is placed this far right and down
+
+// Position in CSS px of a frame child, for a copy of it.
+function frameXYOf(node, frame, offset_px) {
+  const p = isObj(node.props) ? node.props : {};
+  const num = v => (typeof v === 'number' ? v : 0);
+  const x_px = framePct(frame) ? num(p.x_pct) / 100 * frameWidth_px(frame.id) : num(p.x_px);
+  return [x_px + offset_px, num(p.y_px) + offset_px];
+}
 
 function duplicateSelected() {
   const root = targetTreeRaw();
+  const ids = selection().filter(id => id !== (isObj(root) ? root.id : null));
+  if (!ids.length) return;
+  const added = [];
+  transact(() => {
+    for (const id of ids) {
+      const f = findRaw(targetTreeRaw(), id);
+      if (!f || !f.parent) continue;
+      const xy = f.parent.type === 'frame' ? frameXYOf(f.node, f.parent, DUP_OFFSET_px) : null;
+      if (insertNode(f.parent.id, { after: f.node.id }, f.node, xy, f.parent)) added.push(state.sel);
+    }
+  });
+  if (added.length) { state.multi = added; state.sel = added[added.length - 1]; }
+}
+
+// ---------------------------------------------------------------- clipboard (M8)
+
+const CLIP_KEY = 'mini-ui:clipboard';   // per viewer, so that a copy also works across pages and reloads
+
+function copySelection(cut) {
+  const root = targetTreeRaw();
+  const ids = selection();
+  if (!ids.length) return;
+  if (cut && ids.includes(root.id)) { setStatus('The root element cannot be cut.', true); return; }
+  const nodes = ids.map(id => clone(findRaw(root, id).node));
+  state.clipboard = nodes;
+  try { localStorage.setItem(CLIP_KEY, JSON.stringify(nodes)); } catch (e) { /* the in-page clipboard still works */ }
+  try { navigator.clipboard.writeText(JSON.stringify({ miniUi: 1, nodes })).catch(() => {}); } catch (e) { /* not allowed here */ }
+  setStatus((cut ? 'Cut ' : 'Copied ') + nodes.length + (nodes.length === 1 ? ' element.' : ' elements.'));
+  if (cut) deleteSelected();
+}
+
+function pasteClipboard() {
+  let nodes = state.clipboard;
+  if (!nodes) { try { nodes = JSON.parse(localStorage.getItem(CLIP_KEY)); } catch (e) { nodes = null; } }
+  // The clipboard is data from this viewer, but check it as any other data: only valid trees are pasted.
+  nodes = Array.isArray(nodes) ? nodes.filter(n => cleanTree(n, 'clipboard', [])).slice(0, LIMITS.maxNodes) : [];
+  if (!nodes.length) { setStatus('The clipboard is empty.', true); return; }
+  const root = targetTreeRaw();
+  if (!isObj(root)) { setStatus('Select or add a page first.', true); return; }
+  const f = state.sel ? findRaw(root, state.sel) : null;
+  let parentId = root.id, pos = { before: null };
+  if (f && isContainerRaw(f.node)) parentId = f.node.id;
+  else if (f && f.parent) { parentId = f.parent.id; pos = { after: f.node.id }; }
+  const parent = findRaw(root, parentId).node;
+  const added = [];
+  transact(() => {
+    nodes.forEach((n, i) => {
+      const xy = parent.type === 'frame' ? frameXYOf(n, { type: 'frame', props: {}, id: null }, DUP_OFFSET_px * (i + 1)) : null;
+      if (insertNode(parentId, pos, n, xy, null)) { added.push(state.sel); pos = { after: state.sel }; }
+    });
+  });
+  if (added.length) { state.multi = added; state.sel = added[added.length - 1]; setStatus('Pasted ' + added.length + (added.length === 1 ? ' element.' : ' elements.')); }
+}
+
+// ---------------------------------------------------------------- wrap and unwrap (M8)
+
+// Wrap the selection (same parent) in a new container. Default: a row in a vertical parent, else a stack.
+function wrapSelection(type) {
+  const root = targetTreeRaw();
+  const ids = selection();
+  if (!ids.length) return;
+  if (ids.includes(root.id)) { setStatus('The root element cannot be wrapped.', true); return; }
+  const parents = new Set(ids.map(id => findRaw(root, id).parent.id));
+  if (parents.size !== 1) { setStatus('Wrap: select elements with the same parent.', true); return; }
+  const parentId = [...parents][0];
+  const ptype = findRaw(root, parentId).node.type;
+  const wtype = type || (axisOf(ptype) === 'y' ? 'row' : 'stack');
+  let boxId = null;
+  editTree(r => {
+    const par = findRaw(r, parentId).node;
+    const idx = ids.map(id => par.children.findIndex(c => isObj(c) && c.id === id)).sort((a, b) => a - b);
+    if (idx.some(i => i < 0)) return false;
+    const moved = idx.map(i => par.children[i]);
+    const box = { id: newId(idsOf(r), wtype), type: wtype, children: [] };
+    if (par.type === 'frame') {   // the box takes the place of the first element in the frame
+      const p0 = isObj(moved[0].props) ? moved[0].props : {};
+      box.props = {};
+      for (const k of ['x_px', 'y_px', 'x_pct']) if (typeof p0[k] === 'number') box.props[k] = p0[k];
+    }
+    for (const m of moved) { setPlacement(m, box, null, par); box.children.push(m); }
+    for (const i of idx.slice().reverse()) par.children.splice(i, 1);
+    par.children.splice(idx[0], 0, box);
+    boxId = box.id;
+  });
+  if (boxId) { state.sel = boxId; state.multi = [boxId]; }
+}
+
+// Replace the selected container with its children.
+function unwrapSelection() {
+  const root = targetTreeRaw();
   const f = root && state.sel ? findRaw(root, state.sel) : null;
-  if (!f || !f.parent) return;
-  let xy = null;
-  if (f.parent.type === 'frame') {
-    const p = isObj(f.node.props) ? f.node.props : {};
-    const num = v => (typeof v === 'number' ? v : 0);
-    const x_px = framePct(f.parent) ? num(p.x_pct) / 100 * frameWidth_px(f.parent.id) : num(p.x_px);
-    xy = [x_px + DUP_OFFSET_px, num(p.y_px) + DUP_OFFSET_px];
-  }
-  insertNode(f.parent.id, { after: f.node.id }, f.node, xy, f.parent);
+  if (!f || !f.parent || !isContainerRaw(f.node)) { setStatus('Unwrap: select a container that is not the root.', true); return; }
+  let kids = [];
+  editTree(r => {
+    const g = findRaw(r, state.sel);
+    if (!g || !g.parent) return false;
+    const children = (Array.isArray(g.node.children) ? g.node.children : []).filter(validRaw);
+    const base = g.parent.type === 'frame' ? frameXYOf(g.node, g.parent, 0) : null;
+    children.forEach((k, i) => setPlacement(k, g.parent, base ? [base[0] + i * DUP_OFFSET_px, base[1] + i * DUP_OFFSET_px] : null, g.node));
+    g.parent.children.splice(g.index, 1, ...children);
+    kids = children.map(k => k.id);
+  });
+  if (kids.length) { state.multi = kids; state.sel = kids[kids.length - 1]; }
+  else { const p = f.parent.id; state.sel = p; state.multi = [p]; }
+}
+
+// Move several elements to one place. ids: in document order. Keeps their order.
+function moveNodes(ids, parentId, pos, frameXY) {
+  editTree(r => {
+    const dst = findRaw(r, parentId);
+    if (!dst || !isContainerRaw(dst.node)) return false;
+    for (const id of ids) { const g = findRaw(r, id); if (!g || !g.parent || findRaw(g.node, parentId)) return false; }
+    if (!Array.isArray(dst.node.children)) dst.node.children = [];
+    const inFrame = dst.node.type === 'frame';
+    let idx = inFrame ? null : rawIndex(dst.node.children, pos);
+    const moved = [];
+    for (const id of ids) {
+      const g = findRaw(r, id);
+      if (g.parent === dst.node && idx !== null && g.index < idx) idx--;
+      g.parent.children.splice(g.index, 1);
+      moved.push({ node: g.node, src: g.parent });
+    }
+    moved.forEach((m, i) => setPlacement(m.node, dst.node, frameXY ? [frameXY[0] + i * DUP_OFFSET_px, frameXY[1] + i * DUP_OFFSET_px] : null, m.src));
+    const list = moved.map(m => m.node);
+    if (idx === null) dst.node.children.push(...list); else dst.node.children.splice(idx, 0, ...list);
+  });
+}
+
+// Add or remove a class on all selected elements.
+function classOnSelection(name, add) {
+  if (!RE.className.test(name)) { setStatus('Class: lowercase letters, digits and "-", starting with a letter.', true); return; }
+  const ids = selection();
+  editTree(r => {
+    let n = 0;
+    for (const id of ids) {
+      const g = findRaw(r, id);
+      if (!g || g.node.type === 'instance') continue;
+      const list = typeof g.node.class === 'string' ? g.node.class.split(/\s+/).filter(Boolean) : [];
+      const has = list.includes(name);
+      if (add && !has && list.length < LIMITS.maxClasses) { list.push(name); n++; }
+      if (!add && has) { list.splice(list.indexOf(name), 1); n++; }
+      if (list.length) g.node.class = list.join(' '); else delete g.node.class;
+    }
+    if (!n) return false;
+  });
 }
 
 function reorderSelected(delta) {
@@ -1470,18 +1900,18 @@ function reorderSelected(delta) {
 
 function nudgeSelected(dx_px, dy_px) {
   const root = targetTreeRaw();
-  const f = root && state.sel ? findRaw(root, state.sel) : null;
-  if (!f || !f.parent || f.parent.type !== 'frame') return false;
-  editTree(r => {
-    const g = findRaw(r, state.sel);
-    if (!g) return false;
+  const ids = selection().filter(id => { const f = findRaw(root, id); return f && f.parent && f.parent.type === 'frame'; });
+  if (!ids.length) return false;
+  editTree(r => { for (const id of ids) {
+    const g = findRaw(r, id);
+    if (!g) continue;
     const p = isObj(g.node.props) ? g.node.props : (g.node.props = {});
     if (framePct(g.parent)) {
       const W = frameWidth_px(g.parent.id);
       if (W) p.x_pct = round2(Math.max(0, Math.min(100, (typeof p.x_pct === 'number' ? p.x_pct : 0) + dx_px / W * 100)));
     } else p.x_px = clampInt((typeof p.x_px === 'number' ? p.x_px : 0) + dx_px, 0, LIMITS.maxGeom_px);
     p.y_px = clampInt((typeof p.y_px === 'number' ? p.y_px : 0) + dy_px, 0, LIMITS.maxGeom_px);
-  }, { merge: 'nudge:' + state.sel });
+  } }, { merge: 'nudge:' + ids.join(',') });
   return true;
 }
 
@@ -1490,7 +1920,8 @@ function setNodeField(id, key, value) {
     const f = findRaw(root, id);
     if (!f) return false;
     const n = f.node;
-    if (key === 'class') { if (value) n.class = value; else delete n.class; return; }
+    if (key === 'class' || key === 'name') { if (value) n[key] = value; else delete n[key]; return; }
+    if (key === 'hidden' || key === 'locked') { if (value) n[key] = true; else delete n[key]; return; }
     const props = isObj(n.props) ? n.props : {};
     if (value === undefined) delete props[key]; else props[key] = value;
     if (Object.keys(props).length) n.props = props; else delete n.props;
@@ -1736,6 +2167,11 @@ function renderAll() {
     comments.push(c);
   }
   comments.sort((a, b) => a.n - b.n);
+  let applied = 0;
+  for (const [id, d] of state.changesets) {
+    const c = cleanChangeset(id, d);
+    if (!c) errors.push(DOC.changeset(id) + ': not a valid changeset'); else if (c.state === 'applied') applied++;
+  }
 
   // Schema state.
   // Read-only: a higher version (written by a newer page), or a version this page cannot read.
@@ -1767,8 +2203,12 @@ function renderAll() {
     else if (isObj(d)) tree = cleanTree(d.root, DOC.page(t.id), errors);
   } else if (t && t.kind === 'comp') tree = components.get(t.id).root;
   if (state.sel && !(tree && findRaw(tree, state.sel))) state.sel = null;
+  // Keep the multi-selection valid: existing ids only, and always with the primary selection.
+  state.multi = state.multi.filter(id => tree && findRaw(tree, id));
+  if (!state.sel) state.multi = [];
+  else if (!state.multi.includes(state.sel)) state.multi = [state.sel];
 
-  state.view = { style, components, pages, comments, tree, errors };
+  state.view = { style, components, pages, comments, tree, errors, applied };
 
   const cb = $('#comp-banner');
   cb.style.display = t && t.kind === 'comp' ? 'flex' : 'none';
@@ -1786,6 +2226,7 @@ function renderAll() {
   $('#canvas-dark').setAttribute('aria-pressed', String(state.canvasDark));
   const open = comments.filter(c => c.page === targetId() && c.status === 'open').length;
   $('#cm-count').textContent = open ? '(' + open + ')' : '';
+  $('#cs-count').textContent = state.view.applied ? '(' + state.view.applied + ')' : '';
 }
 
 function renderPageList() {
@@ -1827,7 +2268,7 @@ function renderCompList() {
 
 function nodeLabel(n) {
   const p = n.props || {};
-  let s = p.text || p.alt || p.placeholder || '';
+  let s = p.text || p.title || p.label || p.alt || p.placeholder || (p.items || p.options || p.cells || '').split('\n')[0] || '';
   if (n.type === 'instance') { const c = state.view.components.get(p.ref); s = c ? c.name : p.ref; }
   else if (!s && n.classes && n.classes.length) s = '.' + n.classes[0];
   return s.length > 28 ? s.slice(0, 27) + '…' : s;
@@ -1835,16 +2276,57 @@ function nodeLabel(n) {
 
 function renderLayers() {
   const box = $('#layers');
+  if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // a rename is open
   box.replaceChildren();
   const { tree } = state.view;
   if (!tree) return;
-  const walk = (n, depth) => {
-    box.append(h('button', { type: 'button', class: 'row-btn', 'aria-current': n.id === state.sel ? 'true' : 'false',
-      style: 'padding-left:' + (6 + depth * 12) + 'px', onclick: () => select(n.id) },
-      n.type, ' ', h('span', { class: 'lt' }, nodeLabel(n))));
-    for (const c of n.children) walk(c, depth + 1);
+  const q = state.layerQuery.trim().toLowerCase();
+  // With a search: the matching layers and their parents.
+  const show = new Set();
+  const match = n => !q || (n.type + ' ' + (n.name || '') + ' ' + nodeLabel(n) + ' ' + n.id).toLowerCase().includes(q);
+  const mark = (n, path) => {
+    let any = match(n);
+    for (const c of n.children) if (mark(c, path.concat(n.id))) any = true;
+    if (any) { show.add(n.id); for (const p of path) show.add(p); }
+    return any;
   };
-  walk(tree, 0);
+  mark(tree, []);
+  const isRoot = n => n === tree;
+  const walk = (n, depth, hiddenAbove) => {
+    if (!show.has(n.id)) return;
+    const hidden = hiddenAbove || !!n.hidden;
+    const label = h('button', { type: 'button', class: 'row-btn', 'aria-current': state.multi.includes(n.id) ? 'true' : 'false',
+      title: 'Double-click to rename', style: 'padding-left:' + (6 + depth * 12) + 'px',
+      onclick: e => select(n.id, e.shiftKey || e.ctrlKey || e.metaKey),
+      ondblclick: () => renameLayer(n, row) },
+      n.name ? h('b', null, n.name) : n.type, ' ', h('span', { class: 'lt' }, n.name ? n.type : nodeLabel(n)));
+    const row = h('div', { class: 'layer' + (hidden ? ' is-hidden' : ''), dataset: { layer: n.id } }, label,
+      isRoot(n) ? null : h('button', { type: 'button', class: 'lnk lyr', 'aria-pressed': String(!!n.hidden), title: n.hidden ? 'Show' : 'Hide',
+        onclick: () => setNodeField(n.id, 'hidden', !n.hidden) }, n.hidden ? 'Show' : 'Hide'),
+      isRoot(n) ? null : h('button', { type: 'button', class: 'lnk lyr', 'aria-pressed': String(!!n.locked), title: n.locked ? 'Unlock' : 'Lock',
+        onclick: () => setNodeField(n.id, 'locked', !n.locked) }, n.locked ? 'Unlock' : 'Lock'));
+    box.append(row);
+    for (const c of n.children) walk(c, depth + 1, hidden);
+  };
+  walk(tree, 0, false);
+  if (!box.children.length) box.append(h('p', { class: 'hint' }, 'No layer matches.'));
+}
+
+function renameLayer(n, row) {
+  const inp = h('input', { type: 'text', class: 'layer-rename', value: n.name || '', maxlength: String(LIMITS.maxName), 'aria-label': 'Layer name' });
+  let done = false;
+  const finish = ok => {
+    if (done) return;
+    done = true;
+    if (ok && inp.value.trim() !== (n.name || '')) setNodeField(n.id, 'name', inp.value.trim().slice(0, LIMITS.maxName));
+    inp.blur();
+    queueRender();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') { e.stopPropagation(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+  row.replaceChildren(inp);
+  inp.focus();
+  inp.select();
 }
 
 function renderProblems() {
@@ -1863,16 +2345,107 @@ function renderCanvas() {
   $('#empty').style.display = empty ? 'block' : 'none';
   $('#load-sample').disabled = state.readOnly;
   const host = $('#canvas-host');
-  host.style.display = empty || !loaded ? 'none' : 'block';
-  host.style.width = state.viewport_px ? state.viewport_px + 'px' : '100%';
+  $('#stage').style.display = empty || !loaded ? 'none' : 'block';
+  // The design has its CSS width (viewport, or the work area at 100 %); the zoom scales it.
+  const avail_px = Math.max(320, $('.ed-scroll').clientWidth - 2 * SCROLL_PAD_px - RULER_px);
+  host.style.width = (state.viewport_px || avail_px) + 'px';
+  host.style.transform = 'scale(' + state.zoom + ')';
+  $('#zoom-val').textContent = Math.round(state.zoom * 100) + '%';
 
   const root = h('div', { class: 'mui-root' + (state.canvasDark ? ' mui-dark' : '') + (state.preview ? '' : ' mui-edit') +
     (state.commentMode && !state.preview ? ' mui-cmode' : '') });
   if (tree) root.appendChild(renderNode(tree, { components, refStack: [], dark: state.canvasDark, budget: { left: LIMITS.maxRendered, reported: false } }, null));
-  shadow.replaceChildren(h('style', { text: CANVAS_BASE_CSS }), h('style', { text: style.css }), root);
-  if (state.sel) { const el = nodeEl(state.sel); if (el) el.classList.add('mui-sel'); }
+  shadow.replaceChildren(h('style', { text: CANVAS_BASE_CSS + TYPES2_CSS }), h('style', { text: style.css }), root);
+  for (const id of state.multi) { const el = nodeEl(id); if (el) el.classList.add('mui-sel'); }
   if (!state.preview) renderPins(root);
   if (press && press.active) makeDragGhost();   // a render during a drag replaced the canvas
+  updateStage();
+}
+
+// ---------------------------------------------------------------- zoom, rulers, pan (M11)
+
+const RULER_px = 18;        // width of the rulers (editor px)
+const SCROLL_PAD_px = 16;   // padding of the work area
+const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const SNAP = Object.freeze({ grid_px: 8, edge_px: 6 });   // free frames: grid, and distance to the edge of a sibling (CSS px)
+
+function setZoom(z) {
+  state.zoom = Math.max(ZOOM_STEPS[0], Math.min(ZOOM_STEPS[ZOOM_STEPS.length - 1], z));
+  queueRender();
+}
+
+function zoomStep(dir) {
+  const z = state.zoom;
+  const next = dir > 0 ? ZOOM_STEPS.find(s => s > z + 0.001) : ZOOM_STEPS.slice().reverse().find(s => s < z - 0.001);
+  if (next) setZoom(next);
+}
+
+function zoomFit() {
+  const avail_px = $('.ed-scroll').clientWidth - 2 * SCROLL_PAD_px - RULER_px;
+  const w = $('#canvas-host').offsetWidth;
+  setZoom(w ? Math.min(1, avail_px / w) : 1);
+}
+
+// The sizer has the zoomed size of the design, so that the work area scrolls; the rulers follow it.
+function updateStage() {
+  const host = $('#canvas-host');
+  const z = state.zoom;
+  const w = host.offsetWidth, hgt = host.offsetHeight;
+  const sizer = $('#sizer');
+  sizer.style.width = w * z + 'px';
+  sizer.style.height = hgt * z + 'px';
+  const step_px = z < 0.5 ? 200 : 100;   // label every step_px CSS px, tick every step_px / 10
+  const tick = (dir, len) => 'repeating-linear-gradient(' + dir + ', var(--ed-muted) 0 1px, transparent 1px ' + step_px * z + 'px) ' +
+    (dir === 'to right' ? 'left bottom / 100% 8px' : 'right top / 8px 100%') + ' no-repeat, repeating-linear-gradient(' + dir +
+    ', var(--ed-line) 0 1px, transparent 1px ' + step_px * z / 10 + 'px) ' + (dir === 'to right' ? 'left bottom / 100% 4px' : 'right top / 4px 100%') + ' no-repeat';
+  const top = $('#ruler-top'), left = $('#ruler-left');
+  top.style.width = w * z + 'px';
+  left.style.height = hgt * z + 'px';
+  top.style.background = tick('to right');
+  left.style.background = tick('to bottom');
+  const key = [w, hgt, z].join(',');
+  if (top.dataset.key === key) return;   // the labels only change with the size or the zoom
+  top.dataset.key = key;
+  const labels = (n, side) => { const out = []; for (let v = 0; v <= n; v += step_px) out.push(h('span', { style: side + ':' + (v * z + 2) + 'px' }, String(v))); return out; };
+  top.replaceChildren(...labels(w, 'left'));
+  left.replaceChildren(...labels(hgt, 'top'));
+}
+
+let panPress = null;   // { x0, y0, left, top }
+
+function startPan(e) {
+  const sc = $('.ed-scroll');
+  panPress = { x0: e.clientX, y0: e.clientY, left: sc.scrollLeft, top: sc.scrollTop };
+}
+
+// Snap a free-frame position (CSS px from the frame's top left): to the edges and centers of
+// the other children (with a guide line), else to the grid. Alt during the drag: no snapping.
+function snapInFrame(frameEl, xy, p) {
+  let [x, y] = xy;
+  const guides = [];
+  if (p.noSnap) return { x, y, guides };
+  const z = state.zoom;
+  const fr = frameEl.getBoundingClientRect();
+  const moving = new Set(p.ids || (p.id ? [p.id] : []));
+  const w = p.size ? p.size[0] : 0, hgt = p.size ? p.size[1] : 0;
+  let bx = null, by = null;
+  for (const c of childEls(frameEl)) {
+    if (moving.has(c.dataset.node)) continue;
+    const r = c.getBoundingClientRect();
+    const L = (r.left - fr.left) / z - frameEl.clientLeft, T = (r.top - fr.top) / z - frameEl.clientTop;
+    const W = r.width / z, H = r.height / z;
+    for (const line of [L, L + W, L + W / 2]) for (const off of [0, w, w / 2]) {
+      const d = Math.abs(x + off - line);
+      if (d <= SNAP.edge_px && (!bx || d < bx.d)) bx = { d, v: line - off, line };
+    }
+    for (const line of [T, T + H, T + H / 2]) for (const off of [0, hgt, hgt / 2]) {
+      const d = Math.abs(y + off - line);
+      if (d <= SNAP.edge_px && (!by || d < by.d)) by = { d, v: line - off, line };
+    }
+  }
+  if (bx) { x = bx.v; guides.push({ axis: 'x', pos: bx.line }); } else x = Math.round(x / SNAP.grid_px) * SNAP.grid_px;
+  if (by) { y = by.v; guides.push({ axis: 'y', pos: by.line }); } else y = Math.round(y / SNAP.grid_px) * SNAP.grid_px;
+  return { x, y, guides };
 }
 
 const nodeEl = id => shadow.querySelector('.mui-root [data-node="' + id + '"]');
@@ -1905,13 +2478,14 @@ function positionPins() {
   const root = shadow && shadow.querySelector('.mui-root');
   if (!root) return;
   const rr = root.getBoundingClientRect();
+  const z = state.zoom;   // pins and areas are inside the zoomed canvas: CSS px = screen px / zoom
   for (const box of shadow.querySelectorAll('.mui-area[data-area]')) {
-    const r = areaRect(JSON.parse(box.dataset.area), rr.width);
+    const r = areaRect(JSON.parse(box.dataset.area), rr.width / z);
     Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   }
   for (const pin of shadow.querySelectorAll('.mui-pin')) {
     if (pin.dataset.area) {
-      const r = areaRect(JSON.parse(pin.dataset.area), rr.width);
+      const r = areaRect(JSON.parse(pin.dataset.area), rr.width / z);
       pin.style.left = Math.max(0, r.left + r.width - 24 - Number(pin.dataset.slot) * 26) + 'px';
       pin.style.top = Math.max(0, r.top - 8) + 'px';
       continue;
@@ -1920,8 +2494,8 @@ function positionPins() {
     if (!el) { pin.style.display = 'none'; continue; }
     const r = el.getBoundingClientRect();
     pin.style.display = '';
-    pin.style.left = Math.max(0, r.right - rr.left - 24 - Number(pin.dataset.slot) * 26) + 'px';
-    pin.style.top = Math.max(0, r.top - rr.top - 8) + 'px';
+    pin.style.left = Math.max(0, (r.right - rr.left) / z - 24 - Number(pin.dataset.slot) * 26) + 'px';
+    pin.style.top = Math.max(0, (r.top - rr.top) / z - 8) + 'px';
   }
 }
 
@@ -1935,7 +2509,7 @@ function renderPanel() {
   if (ae && panel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { panelDirty = true; return; }
   panelDirty = false;
   const scroll = panel.parentElement.scrollTop;
-  panel.replaceChildren(...(state.tab === 'style' ? styleTab() : state.tab === 'comments' ? commentsTab() : inspectTab()));
+  panel.replaceChildren(...(state.tab === 'style' ? styleTab() : state.tab === 'comments' ? commentsTab() : state.tab === 'activity' ? activityTab() : inspectTab()));
   panel.parentElement.scrollTop = scroll;
   if (state.flashComment) {
     const el = panel.querySelector('[data-cm="' + state.flashComment + '"]');
@@ -1962,7 +2536,10 @@ function propControl(id, key, raw, check) {
   let ctl;
   const ui = f.ui || 'text';
   if (ui === 'textarea') ctl = h('textarea', { value: String(cur), onchange: e => commit(e.target.value) });
-  else if (ui === 'number') ctl = h('input', { type: 'number', step: '1', value: String(cur), onchange: e => commit(e.target.value === '' ? '' : Number(e.target.value)) });
+  else if (ui === 'check') {
+    ctl = h('input', { type: 'checkbox', onchange: e => setNodeField(id, key, e.target.checked) });
+    ctl.checked = raw === true;
+  } else if (ui === 'number') ctl = h('input', { type: 'number', step: '1', value: String(cur), onchange: e => commit(e.target.value === '' ? '' : Number(e.target.value)) });
   else if (ui === 'select') {
     ctl = h('select', { onchange: e => commit(f.num ? Number(e.target.value) : e.target.value) },
       key === 'units' ? null : h('option', { value: '' }, '(default)'),
@@ -1990,15 +2567,20 @@ function inspectTab() {
   if (!f) {
     out.push(h('h3', null, 'Selection'), h('p', { class: 'meta' }, 'Nothing selected. Click an element on the canvas or in Layers.'));
     out.push(h('h3', null, 'Keys'), h('ul', { class: 'keys' },
+      h('li', null, h('kbd', null, 'Shift'), '/', h('kbd', null, 'Ctrl'), '+click: select several'),
+      h('li', null, h('kbd', null, 'Ctrl+C/X/V'), ' copy, cut, paste'), h('li', null, h('kbd', null, 'Ctrl+G'), ' wrap, ', h('kbd', null, 'Ctrl+Shift+G'), ' unwrap'),
+      h('li', null, 'Double-click or ', h('kbd', null, 'Enter'), ': edit the text'),
       h('li', null, h('kbd', null, 'Del'), ' delete'), h('li', null, h('kbd', null, 'Ctrl+D'), ' duplicate'),
       h('li', null, h('kbd', null, 'Alt+↑/↓'), ' move earlier or later'), h('li', null, h('kbd', null, 'Arrows'), ' nudge in a free frame (Shift: 10 px)'),
       h('li', null, h('kbd', null, 'Esc'), ' select the parent'), h('li', null, h('kbd', null, 'Ctrl+Z'), ' undo, ', h('kbd', null, 'Ctrl+Shift+Z'), ' redo')));
     return out;
   }
+  const sel = selection();
+  if (sel.length > 1) return multiInspect(sel);
   const n = f.node;
   const spec = typeSpec(n.type);
   if (!spec) { out.push(h('p', { class: 'meta' }, 'Unknown type. See Problems.')); return out; }
-  out.push(h('h3', null, n.type), h('p', { class: 'meta' }, 'id ', h('code', null, n.id)));
+  out.push(h('h3', null, n.type + (typeof n.name === 'string' && n.name ? ': ' + n.name : '')), h('p', { class: 'meta' }, 'id ', h('code', null, n.id)));
   const isRoot = !f.parent;
   out.push(h('div', { class: 'actions' },
     h('button', { type: 'button', class: 'btn sm', disabled: isRoot || !f.parent.children.slice(0, f.index).some(validRaw), onclick: () => reorderSelected(-1) }, 'Up'),
@@ -2009,10 +2591,14 @@ function inspectTab() {
       ? h('button', { type: 'button', class: 'btn sm', onclick: () => editComponent(n.props && n.props.ref) }, 'Edit component')
       : h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: makeComponent }, 'Make component'),
     h('button', { type: 'button', class: 'btn sm', onclick: () => { state.tab = 'comments'; queueRender(); setTimeout(() => { const t = $('#new-cm'); if (t) t.focus(); }, 30); } }, 'Comment'),
+    h('button', { type: 'button', class: 'btn sm', onclick: () => copySelection(false) }, 'Copy'),
+    h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: () => wrapSelection() }, 'Wrap'),
+    isContainerRaw(n) ? h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: unwrapSelection }, 'Unwrap') : null,
     h('button', { type: 'button', class: 'btn sm danger', disabled: isRoot, onclick: deleteSelected }, 'Delete')));
 
   const props = isObj(n.props) ? n.props : {};
   for (const [key, check] of Object.entries(spec.props)) out.push(propControl(n.id, key, props[key], check));
+  if (LAYOUT_PANEL_TYPES.includes(n.type)) out.push(...layoutSection(n));
 
   if (n.type !== 'instance') {
     const errBox = h('div', { class: 'err' });
@@ -2048,6 +2634,150 @@ function inspectTab() {
   }
   out.push(h('p', { class: 'hint' }, 'Style the type and the classes in the Style tab.'));
   return out;
+}
+
+// ---------------------------------------------------------------- several selected (M8)
+
+function multiInspect(ids) {
+  const out = [h('h3', null, ids.length + ' elements selected'),
+    h('p', { class: 'meta' }, 'Shift or Ctrl + click adds or removes an element.'),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn sm', onclick: duplicateSelected }, 'Duplicate'),
+      h('button', { type: 'button', class: 'btn sm', onclick: () => copySelection(false) }, 'Copy'),
+      h('button', { type: 'button', class: 'btn sm', onclick: () => copySelection(true) }, 'Cut'),
+      h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('stack') }, 'Wrap in stack'),
+      h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('row') }, 'Wrap in row'),
+      h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('card') }, 'Wrap in card'),
+      h('button', { type: 'button', class: 'btn sm danger', onclick: deleteSelected }, 'Delete'))];
+  const inp = h('input', { type: 'text', placeholder: 'class name', 'aria-label': 'Class name' });
+  out.push(h('h3', null, 'Class on all'), h('div', { class: 'kv' }, inp,
+    h('button', { type: 'button', class: 'lnk', onclick: () => classOnSelection(inp.value.trim(), true) }, 'Add'),
+    h('button', { type: 'button', class: 'lnk danger', onclick: () => classOnSelection(inp.value.trim(), false) }, 'Remove')));
+  return out;
+}
+
+// ---------------------------------------------------------------- layout panel (M9)
+// The panel writes into the class rule of the container, so layout and design stay separate.
+
+const LAYOUT_PANEL_TYPES = ['stack', 'row', 'grid', 'card', 'nav', 'list', 'modal'];
+const LAYOUT_TYPES = ['stack', 'row', 'grid'];
+const LAYOUT_SELECTS = {
+  'align-items': ['', 'stretch', 'flex-start', 'center', 'flex-end', 'baseline'],
+  'justify-content': ['', 'flex-start', 'center', 'flex-end', 'space-between', 'space-around'],
+  'flex-wrap': ['', 'wrap', 'nowrap'],
+};
+
+const firstClass = n => (typeof n.class === 'string' ? n.class.split(/\s+/).filter(c => RE.className.test(c))[0] : null) || null;
+
+function layoutSection(n) {
+  const out = [h('h3', null, 'Layout')];
+  if (LAYOUT_TYPES.includes(n.type)) {
+    out.push(h('div', { class: 'field' }, h('label', null, 'Direction'),
+      h('select', { 'aria-label': 'Direction', onchange: e => setNodeType(n.id, e.target.value) },
+        LAYOUT_TYPES.map(t => h('option', { value: t, selected: t === n.type }, { stack: 'Stack (vertical)', row: 'Row (horizontal)', grid: 'Grid' }[t])))));
+  }
+  const cls = firstClass(n);
+  const st = isObj(state.docs[DOC.style]) && isObj(state.docs[DOC.style].classes) ? state.docs[DOC.style].classes : {};
+  const rule = cls && isObj(st[cls]) ? st[cls] : {};
+  const geo = h('div', { class: 'geo' });
+  for (const prop of ['gap', 'padding']) {
+    geo.append(h('div', { class: 'field' }, h('label', null, prop[0].toUpperCase() + prop.slice(1)),
+      h('input', { type: 'text', value: prim(rule[prop]), placeholder: '16px or {space.3}', 'aria-label': prop,
+        onchange: e => setLayoutProp(n.id, prop, e.target.value) })));
+  }
+  out.push(geo);
+  const sels = ['align-items', 'justify-content'].concat(n.type === 'row' || n.type === 'nav' ? ['flex-wrap'] : []);
+  for (const prop of sels) {
+    out.push(h('div', { class: 'field' }, h('label', null, { 'align-items': 'Align (cross axis)', 'justify-content': 'Distribute (main axis)', 'flex-wrap': 'Wrap' }[prop]),
+      h('select', { 'aria-label': prop, onchange: e => setLayoutProp(n.id, prop, e.target.value) },
+        LAYOUT_SELECTS[prop].map(o => h('option', { value: o, selected: o === prim(rule[prop]) }, o || '(design default)')))));
+  }
+  out.push(h('p', { class: 'hint' }, cls ? 'Writes into the class rule "' + cls + '". All elements with this class change.'
+    : 'The first change makes a new class for this element.'));
+  return out;
+}
+
+function setLayoutProp(id, prop, value) {
+  const v = String(value).trim();
+  if (v) {
+    const r = cleanCssValue(v, state.view.style.tokens);
+    if (r.err) { setStatus('Layout ' + prop + ': ' + r.err, true); return; }
+  }
+  const root = targetTreeRaw();
+  const f = root ? findRaw(root, id) : null;
+  if (!f) return;
+  let cls = firstClass(f.node);
+  transact(() => {
+    if (!cls) {
+      if (!v) return;
+      cls = f.node.type + '-' + rand(4);
+      setNodeField(id, 'class', (prim(f.node.class) + ' ' + cls).trim());
+    }
+    editStyle(s => {
+      s.classes[cls] = isObj(s.classes[cls]) ? s.classes[cls] : {};
+      if (v) s.classes[cls][prop] = v;
+      else if (own(s.classes[cls], prop)) delete s.classes[cls][prop];
+      else return false;
+    });
+  });
+}
+
+function setNodeType(id, type) {
+  if (!LAYOUT_TYPES.includes(type)) return;
+  editTree(r => {
+    const g = findRaw(r, id);
+    if (!g || !LAYOUT_TYPES.includes(g.node.type) || g.node.type === type) return false;
+    g.node.type = type;
+    const p = isObj(g.node.props) ? g.node.props : {};
+    if (type === 'grid') p.cols = Number.isInteger(p.cols) ? p.cols : 2; else delete p.cols;
+    if (Object.keys(p).length) g.node.props = p; else delete g.node.props;
+  });
+}
+
+// ---------------------------------------------------------------- text on the canvas (M9)
+
+const TEXT_KEYS = { heading: 'text', text: 'text', button: 'text', link: 'text', badge: 'text', themeswitch: 'text',
+  checkbox: 'text', radio: 'text', toggle: 'text', modal: 'title' };
+const textKey = n => (isObj(n) && own(TEXT_KEYS, n.type) ? TEXT_KEYS[n.type] : null);
+let inlineEdit = null;   // { id, key, ta }
+
+function startInlineEdit(id) {
+  if (state.readOnly || state.preview) return;
+  const root = targetTreeRaw();
+  const f = root ? findRaw(root, id) : null;
+  const key = f ? textKey(f.node) : null;
+  const el = nodeEl(id);
+  if (!key || !el || f.node.locked) return;
+  endInlineEdit(true);
+  const r = el.getBoundingClientRect();
+  const cs = getComputedStyle(el);
+  const ta = h('textarea', { id: 'inline-edit', 'aria-label': 'Edit the text' });
+  ta.value = prim(isObj(f.node.props) ? f.node.props[key] : '');
+  const transparent = cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent';
+  Object.assign(ta.style, {
+    left: r.left + 'px', top: r.top + 'px', width: Math.max(r.width, 80) + 'px', height: Math.max(r.height, 24) + 'px',
+    fontFamily: cs.fontFamily, fontWeight: cs.fontWeight, fontSize: parseFloat(cs.fontSize) * state.zoom + 'px',
+    lineHeight: 'normal', color: cs.color, textAlign: cs.textAlign,
+    background: transparent ? 'var(--ed-input)' : cs.backgroundColor,
+  });
+  document.body.append(ta);
+  inlineEdit = { id, key, ta };
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); endInlineEdit(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endInlineEdit(false); }
+  });
+  ta.addEventListener('blur', () => endInlineEdit(true));
+  ta.focus();
+  ta.select();
+}
+
+function endInlineEdit(save) {
+  const ie = inlineEdit;
+  if (!ie) return;
+  inlineEdit = null;
+  const v = ie.ta.value;
+  ie.ta.remove();
+  if (save) { const c = P.str(v); if (c !== undefined) setNodeField(ie.id, ie.key, c); }
 }
 
 // One editable rule set (types.<type> or classes.<key>).
@@ -2201,8 +2931,18 @@ function setCanvasDark(on) {
   queueRender();
 }
 
-function select(id) {
-  state.sel = id || null;
+// add: Shift or Ctrl click: add the element to the selection, or remove it.
+function select(id, add) {
+  if (add && id) {
+    const base = state.sel && state.multi.includes(state.sel) ? state.multi.slice() : (state.sel ? [state.sel] : []);
+    const i = base.indexOf(id);
+    if (i >= 0) base.splice(i, 1); else base.push(id);
+    state.multi = base;
+    state.sel = base.length ? base[base.length - 1] : null;
+  } else {
+    state.sel = id || null;
+    state.multi = id ? [id] : [];
+  }
   if (id) state.pendingArea = null;
   queueRender();
 }
@@ -2252,6 +2992,7 @@ function startPress(e, p) {
 }
 
 function onCanvasPointerDown(e) {
+  if (e.button === 1 || (e.button === 0 && state.spaceDown)) { e.preventDefault(); startPan(e); return; }
   if (state.preview) return;
   const pin = e.target.closest('.mui-pin');
   if (pin) {
@@ -2266,15 +3007,31 @@ function onCanvasPointerDown(e) {
   e.preventDefault();   // no focus, no text selection in edit mode
   blurFields();
   if (state.commentMode) { startAreaPress(e); return; }
-  const el = e.target.closest('[data-node]');
+  const el = pickEl(e.target);
   if (!el) { select(null); return; }
   const id = el.dataset.node;
-  select(id);
+  if (e.shiftKey || e.ctrlKey || e.metaKey) { select(id, true); return; }
+  // A press on an element of a multi-selection keeps the selection and moves all of it.
+  const keep = state.multi.length > 1 && state.multi.includes(id);
+  if (keep) state.sel = id; else select(id);
   const root = targetTreeRaw();
   const f = root ? findRaw(root, id) : null;
   if (!f || !f.parent) return;   // the root does not move
+  const ids = keep ? selection().filter(x => x !== root.id) : [id];
   const r = el.getBoundingClientRect();
-  startPress(e, { kind: 'move', id, label: f.node.type, grab: [e.clientX - r.left, e.clientY - r.top], size: [r.width, r.height] });
+  startPress(e, { kind: 'move', id, ids, label: f.node.type + (ids.length > 1 ? ' + ' + (ids.length - 1) : ''),
+    grab: [(e.clientX - r.left) / state.zoom, (e.clientY - r.top) / state.zoom], size: [r.width / state.zoom, r.height / state.zoom] });
+}
+
+// The element that a click on the canvas selects: not a locked one, and not one inside a locked one.
+function pickEl(target) {
+  let el = target && target.closest ? target.closest('[data-node]') : null;
+  for (;;) {
+    if (!el) return null;
+    const locked = el.closest('[data-locked]');
+    if (!locked) return el;
+    el = locked.parentElement ? locked.parentElement.closest('[data-node]') : null;
+  }
 }
 
 const axisOf = type => (type === 'row' || type === 'nav' ? 'x' : type === 'grid' ? 'grid' : 'y');
@@ -2305,9 +3062,10 @@ function dropAt(x, y) {
     const parentEl = el.parentElement && el.parentElement.closest('[data-node]');
     const moving = press.kind === 'move' ? findRaw(root, press.id) : null;
     if (press.kind === 'move' && !moving) return null;
-    if (!f || (moving && findRaw(moving.node, id))) { el = parentEl; continue; }
+    const movedAll = press.kind === 'move' ? (press.ids || [press.id]).map(i => findRaw(root, i)).filter(Boolean) : [];
+    if (!f || movedAll.some(m => findRaw(m.node, id))) { el = parentEl; continue; }
     const r = el.getBoundingClientRect();
-    const container = isContainerRaw(f.node);
+    const container = isContainerRaw(f.node) && !f.node.locked;   // nothing is dropped into a locked container
     const pAxis = f.parent ? axisOf(f.parent.type) : 'y';
     const nearX = x < r.left + TIMING.edgeZone_px || x > r.right - TIMING.edgeZone_px;
     const nearY = y < r.top + TIMING.edgeZone_px || y > r.bottom - TIMING.edgeZone_px;
@@ -2317,9 +3075,12 @@ function dropAt(x, y) {
       (pAxis === 'x' ? nearX : pAxis === 'y' ? nearY : nearX || nearY);
     if (container && !nearEdge) {
       if (f.node.type === 'frame') {
-        const fx = clampInt(x - r.left - el.clientLeft - press.grab[0], 0, LIMITS.maxGeom_px);
-        const fy = clampInt(y - r.top - el.clientTop - press.grab[1], 0, LIMITS.maxGeom_px);
-        return { parent: id, pos: { before: null }, frameXY: [fx, fy], el };
+        // Screen px -> CSS px of the canvas (zoom), then snapping (M11).
+        const raw_px = [(x - r.left) / state.zoom - el.clientLeft - press.grab[0], (y - r.top) / state.zoom - el.clientTop - press.grab[1]];
+        const snapped = snapInFrame(el, raw_px, press);
+        const fx = clampInt(snapped.x, 0, LIMITS.maxGeom_px);
+        const fy = clampInt(snapped.y, 0, LIMITS.maxGeom_px);
+        return { parent: id, pos: { before: null }, frameXY: [fx, fy], el, guides: snapped.guides };
       }
       const axis = axisOf(f.node.type);
       const index = indexAt(el, axis, x, y);
@@ -2350,8 +3111,17 @@ let dropEl = null;
 function showDrop(d) {
   if (dropEl && (!d || d.el !== dropEl)) { dropEl.classList.remove('mui-drop'); dropEl = null; }
   const line = $('#drop-line');
+  const gx = $('#guide-x'), gy = $('#guide-y');
+  gx.style.display = gy.style.display = 'none';
   if (!d) { line.style.display = 'none'; return; }
   if (d.el) { d.el.classList.add('mui-drop'); dropEl = d.el; }
+  if (d.guides && d.el) {
+    const fr = d.el.getBoundingClientRect(), z = state.zoom;
+    for (const g of d.guides) {
+      if (g.axis === 'x') Object.assign(gx.style, { display: 'block', left: fr.left + (d.el.clientLeft + g.pos) * z + 'px', top: fr.top + 'px', width: '1px', height: fr.height + 'px' });
+      else Object.assign(gy.style, { display: 'block', top: fr.top + (d.el.clientTop + g.pos) * z + 'px', left: fr.left + 'px', height: '1px', width: fr.width + 'px' });
+    }
+  }
   if (d.line) Object.assign(line.style, { display: 'block', left: d.line.x + 'px', top: d.line.y + 'px', width: d.line.w + 'px', height: d.line.h + 'px' });
   else line.style.display = 'none';
 }
@@ -2360,15 +3130,20 @@ function showDrop(d) {
 // The copy is in the canvas shadow root, so the design CSS applies to it.
 let dragGhost = null;
 
+// The copy lives in its own shadow root outside the zoomed canvas (a transform would move a fixed element),
+// with the same CSS, and is scaled with the zoom.
+let ghostShadow = null;
+const GHOST_CSS = '.mui-ghost-root { background: none !important; min-height: 0 !important; position: static !important; }';
+
 function makeDragGhost() {
-  dragGhost = null;   // a copy from before a render is gone with the old canvas
-  const root = shadow && shadow.querySelector('.mui-root');
-  if (!root || !press) return;
+  if (ghostShadow) ghostShadow.replaceChildren();
+  dragGhost = null;
+  if (!press || !ghostShadow) return;
   let el = null;
   if (press.kind === 'move') {
     const src = nodeEl(press.id);
     if (!src) return;
-    src.classList.add('mui-dragging');
+    for (const id of press.ids || [press.id]) { const o = nodeEl(id); if (o) o.classList.add('mui-dragging'); }
     el = src.cloneNode(true);
   } else {
     const n = cleanTree(Object.assign({}, press.node, { id: 'drag-ghost' }), 'drag', []);
@@ -2380,7 +3155,10 @@ function makeDragGhost() {
   el.classList.remove('mui-sel', 'mui-hov', 'mui-drop', 'mui-dragging', 'mui-free');
   el.classList.add('mui-drag-ghost');
   if (press.size) { el.style.width = press.size[0] + 'px'; el.style.height = press.size[1] + 'px'; }
-  root.appendChild(el);
+  el.style.transform = 'scale(' + state.zoom + ')';
+  el.style.transformOrigin = '0 0';
+  const wrap = h('div', { class: 'mui-root mui-ghost-root' + (state.canvasDark ? ' mui-dark' : '') }, el);
+  ghostShadow.replaceChildren(h('style', { text: CANVAS_BASE_CSS + TYPES2_CSS + GHOST_CSS }), h('style', { text: state.view.style.css }), wrap);
   const r = el.getBoundingClientRect();
   if (r.width < 4 || r.height < 4) el.classList.add('mui-drag-empty');   // an empty new container has no size
   dragGhost = el;
@@ -2389,12 +3167,12 @@ function makeDragGhost() {
 
 function moveDragGhost() {
   if (!dragGhost || !press) return;
-  dragGhost.style.left = (press.lx - press.grab[0]) + 'px';
-  dragGhost.style.top = (press.ly - press.grab[1]) + 'px';
+  dragGhost.style.left = (press.lx - press.grab[0] * state.zoom) + 'px';
+  dragGhost.style.top = (press.ly - press.grab[1] * state.zoom) + 'px';
 }
 
 function removeDragGhost() {
-  if (dragGhost) dragGhost.remove();
+  if (ghostShadow) ghostShadow.replaceChildren();
   dragGhost = null;
   if (shadow) for (const x of shadow.querySelectorAll('.mui-dragging')) x.classList.remove('mui-dragging');
 }
@@ -2411,9 +3189,11 @@ function startAreaPress(e) {
 
 function areaFromPoints(x0, y0, x1, y1) {
   const root = shadow.querySelector('.mui-root');
-  const rr = root.getBoundingClientRect();
-  const left = Math.max(0, Math.min(x0, x1) - rr.left), top = Math.max(0, Math.min(y0, y1) - rr.top);
-  const right = Math.min(rr.width, Math.max(x0, x1) - rr.left), bottom = Math.max(y0, y1) - rr.top;
+  const b = root.getBoundingClientRect();
+  const z = state.zoom;   // result in CSS px of the canvas
+  const rr = { left: b.left, top: b.top, width: b.width / z };
+  const left = Math.max(0, (Math.min(x0, x1) - b.left) / z), top = Math.max(0, (Math.min(y0, y1) - b.top) / z);
+  const right = Math.min(rr.width, (Math.max(x0, x1) - b.left) / z), bottom = (Math.max(y0, y1) - b.top) / z;
   return { root, rr, left, top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
 }
 
@@ -2457,7 +3237,14 @@ function setCommentMode(on) {
 }
 
 function onPointerMove(e) {
+  if (panPress) {
+    const sc = $('.ed-scroll');
+    sc.scrollLeft = panPress.left - (e.clientX - panPress.x0);
+    sc.scrollTop = panPress.top - (e.clientY - panPress.y0);
+    return;
+  }
   if (areaPress) { moveAreaPress(e); return; }
+  if (press) press.noSnap = e.altKey;
   if (!press) {
     if (state.preview || !shadow) return;
     const hit = e.composedPath && e.composedPath()[0];
@@ -2488,6 +3275,7 @@ function onPointerMove(e) {
 }
 
 function endPress(e, cancel) {
+  if (panPress) { panPress = null; return; }
   if (areaPress) { endAreaPress(e, cancel); return; }
   if (!press) return;
   const p = press;
@@ -2497,10 +3285,15 @@ function endPress(e, cancel) {
   removeDragGhost();
   showDrop(null);
   if (cancel) return;
-  if (!p.active) { if (p.kind === 'new') addByClick(p.node); return; }
+  if (!p.active) {
+    if (p.kind === 'new') placeNew(p, null);
+    else if (p.ids && p.ids.length > 1) select(p.id);   // a click without a drag selects only this element
+    return;
+  }
   const d = p.drop;
   if (!d) return;
-  if (p.kind === 'new') insertNode(d.parent, d.pos, p.node, d.frameXY);
+  if (p.kind === 'new') placeNew(p, d);
+  else if (p.ids && p.ids.length > 1) moveNodes(p.ids, d.parent, d.pos, d.frameXY);
   else moveNode(p.id, d.parent, d.pos, d.frameXY);
 }
 
@@ -2525,12 +3318,22 @@ function onKey(e) {
   const tag = t0 && t0.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   const mod = e.ctrlKey || e.metaKey;
+  if (e.code === 'Space' && !mod && (tag !== 'BUTTON' || state.overCanvas)) { e.preventDefault(); if (!state.spaceDown) { state.spaceDown = true; document.body.classList.add('pan-ready'); } return; }
+  if (mod && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoomStep(1); return; }
+  if (mod && e.key === '-') { e.preventDefault(); zoomStep(-1); return; }
+  if (mod && e.key === '0') { e.preventDefault(); setZoom(1); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
   if (e.key === 'Escape' && state.commentMode) { setCommentMode(false); return; }
-  if (state.preview || !state.sel) return;
+  if (state.preview) return;
+  if (mod && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteClipboard(); return; }
+  if (!state.sel) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
   if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+  if (mod && e.key.toLowerCase() === 'c') { e.preventDefault(); copySelection(false); return; }
+  if (mod && e.key.toLowerCase() === 'x') { e.preventDefault(); copySelection(true); return; }
+  if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) unwrapSelection(); else wrapSelection(); return; }
+  if (e.key === 'Enter' && !mod) { const n = findRaw(targetTreeRaw() || {}, state.sel); if (n && textKey(n.node)) { e.preventDefault(); startInlineEdit(state.sel); } return; }
   if (e.key === 'Escape') {
     const root = targetTreeRaw();
     const f = root ? findRaw(root, state.sel) : null;
@@ -2733,6 +3536,149 @@ function loadSample() {
 
 // ================================================================ start
 
+// ---------------------------------------------------------------- starter blocks (M10)
+// A block is a small tree plus the class rules it needs. Rules that exist already stay unchanged.
+
+const BLOCKS = [
+  { label: 'Navbar', node: { id: 'x', type: 'row', class: 'nb-bar', children: [
+      { id: 'x', type: 'text', class: 'nb-brand', props: { text: 'Brand' } },
+      { id: 'x', type: 'nav', class: 'nb-links', children: [
+        { id: 'x', type: 'link', props: { text: 'Home' } }, { id: 'x', type: 'link', props: { text: 'Products' } },
+        { id: 'x', type: 'link', props: { text: 'About' } }] },
+      { id: 'x', type: 'themeswitch', props: { text: 'Dark mode' } }] },
+    classes: { 'nb-bar': { 'justify-content': 'space-between', padding: '12px 24px', 'border-bottom': '1px solid rgba(127, 127, 127, 0.25)' },
+      'nb-brand': { 'font-weight': '700', margin: '0' }, 'nb-links': { gap: '16px', 'align-items': 'center' } } },
+  { label: 'Hero', node: { id: 'x', type: 'stack', class: 'hero-block', children: [
+      { id: 'x', type: 'heading', props: { level: 1, text: 'A clear headline' } },
+      { id: 'x', type: 'text', props: { text: 'One sentence that says what the product does and for whom.' } },
+      { id: 'x', type: 'row', class: 'hero-actions', children: [
+        { id: 'x', type: 'button', class: 'hero-primary', props: { text: 'Get started' } }, { id: 'x', type: 'button', props: { text: 'Learn more' } }] }] },
+    classes: { 'hero-block': { padding: '48px 24px', gap: '16px', 'max-width': '720px' }, 'hero-actions': { gap: '8px' },
+      'hero-primary': { background: '#0e7c86', color: '#fff', 'border-color': '#0e7c86' } } },
+  { label: 'Form', node: { id: 'x', type: 'card', class: 'form-block', children: [
+      { id: 'x', type: 'stack', class: 'form-fields', children: [
+        { id: 'x', type: 'heading', props: { level: 2, text: 'Sign in' } },
+        { id: 'x', type: 'input', props: { kind: 'email', label: 'Email', placeholder: 'Email' } },
+        { id: 'x', type: 'input', props: { kind: 'password', label: 'Password', placeholder: 'Password' } },
+        { id: 'x', type: 'checkbox', props: { text: 'Remember me', checked: false } },
+        { id: 'x', type: 'button', class: 'hero-primary', props: { text: 'Sign in' } }] }] },
+    classes: { 'form-block': { 'max-width': '380px', padding: '24px' }, 'form-fields': { gap: '12px' },
+      'hero-primary': { background: '#0e7c86', color: '#fff', 'border-color': '#0e7c86' } } },
+  { label: 'Card list', node: { id: 'x', type: 'grid', class: 'cards-block', props: { cols: 3 }, children: [1, 2, 3].map(i => (
+      { id: 'x', type: 'card', children: [{ id: 'x', type: 'stack', class: 'cards-body', children: [
+        { id: 'x', type: 'image', props: { alt: 'Picture ' + i } }, { id: 'x', type: 'heading', props: { level: 3, text: 'Card ' + i } },
+        { id: 'x', type: 'text', props: { text: 'A short description of this item.' } }, { id: 'x', type: 'button', props: { text: 'Open' } }] }] })) },
+    classes: { 'cards-block': { gap: '16px' }, 'cards-body': { gap: '8px' } } },
+];
+
+// Add a new element (picker or block): drop d, or after the selection (d = null).
+function placeNew(p, d) {
+  transact(() => {
+    if (p.classes) editStyle(st => {
+      let n = 0;
+      for (const [k, v] of Object.entries(p.classes)) if (!own(st.classes, k)) { st.classes[k] = clone(v); n++; }
+      if (!n) return false;
+    });
+    if (d) insertNode(d.parent, d.pos, p.node, d.frameXY);
+    else addByClick(p.node);
+  });
+}
+
+function buildBlocks() {
+  const box = $('#blocks');
+  for (const b of BLOCKS) {
+    const btn = h('button', { type: 'button', class: 'pick', title: 'Click or drag to add a ' + b.label.toLowerCase() + ' block' }, b.label);
+    const press = () => ({ kind: 'new', label: b.label, node: clone(b.node), classes: b.classes });
+    btn.addEventListener('pointerdown', e => startPress(e, press()));
+    btn.addEventListener('click', e => { if (e.detail === 0 && !state.readOnly && !state.preview) placeNew(press(), null); });
+    box.append(btn);
+  }
+}
+
+// ---------------------------------------------------------------- changesets of Claude (M12)
+
+// A short list of what changed in one document: for a page, the nodes added, removed and changed.
+function diffDoc(path, before, after) {
+  if (path.startsWith('pages/') || path === DOC.components) {
+    const nodes = doc => {
+      const m = new Map();
+      const roots = !isObj(doc) ? [] : path === DOC.components ? Object.values(isObj(doc.items) ? doc.items : {}).map(i => isObj(i) ? i.root : null) : [doc.root];
+      for (const r of roots) if (isObj(r)) walkRaw(r, n => { const c = Object.assign({}, n); delete c.children; m.set(n.id, JSON.stringify(c)); });
+      return m;
+    };
+    const a = nodes(before), b = nodes(after);
+    const added = [...b.keys()].filter(k => !a.has(k)), removed = [...a.keys()].filter(k => !b.has(k));
+    const changed = [...b.keys()].filter(k => a.has(k) && a.get(k) !== b.get(k));
+    return { added, removed, changed, text: added.length + ' added, ' + removed.length + ' removed, ' + changed.length + ' changed' };
+  }
+  if (path === DOC.style) {
+    const keys = [];
+    for (const part of ['tokens', 'dark', 'types', 'classes']) {
+      const x = isObj(before) && isObj(before[part]) ? before[part] : {}, y = isObj(after) && isObj(after[part]) ? after[part] : {};
+      for (const k of new Set(Object.keys(x).concat(Object.keys(y)))) if (!same(x[k], y[k])) keys.push(part + '.' + k);
+    }
+    return { keys, text: keys.length ? keys.slice(0, 6).join(', ') + (keys.length > 6 ? ' … (' + keys.length + ')' : '') : 'no change' };
+  }
+  return { text: before === null ? 'created' : after === null ? 'deleted' : 'changed' };
+}
+
+function docLabel(path) {
+  if (path.startsWith('pages/')) { const pg = state.view.pages.find(p => 'pages/' + p.id === path); return 'Page ' + (pg ? pg.name : path.slice(6)); }
+  return { 'ui/style': 'Design (style)', 'ui/components': 'Components', 'ui/pages': 'Page list', 'meta/schema': 'Data model version' }[path] || path;
+}
+
+async function undoChangeset(cs) {
+  if (!loaded() || state.readOnly) { setStatus(state.readOnly ? 'Read-only.' : 'Still loading.', true); return; }
+  // Compare each document with Claude's result. A document that changed since then is not undone.
+  const current = {};
+  try {
+    for (const it of cs.items) current[it.path] = state.docs[it.path] !== undefined ? state.docs[it.path] : await state.store.get(it.path);
+  } catch (e) { setStatus('Read failed: ' + errText(e), true); return; }
+  const norm = v => (v === undefined ? null : v);
+  const ok = cs.items.filter(it => same(norm(current[it.path]), norm(it.after)));
+  const changed = cs.items.filter(it => !ok.includes(it));
+  if (!ok.length) { setStatus('Nothing to undo: all documents of this change were changed later.', true); return; }
+  const msg = changed.length
+    ? changed.length + ' of ' + cs.items.length + ' documents changed after this change (' + changed.map(it => docLabel(it.path)).join(', ') + '). Undo only the other ' + ok.length + '?'
+    : 'Undo this change of Claude (' + ok.length + (ok.length === 1 ? ' document' : ' documents') + ')? Ctrl+Z can redo it.';
+  if (!(await ask({ title: 'Undo change', text: msg, ok: 'Undo' }))) return;
+  for (const it of ok) if (state.docs[it.path] === undefined) setLocal(it.path, clone(norm(current[it.path])));
+  transact(() => { for (const it of ok) editDoc(it.path, () => clone(it.before)); });
+  editDoc(DOC.changeset(cs.id), d => {
+    if (!isObj(d)) return false;
+    d.state = 'undone'; d.undoneAt = nowUtc(); d.undoneBy = 'user';
+    if (changed.length) d.undoNotes = 'Not undone (changed later): ' + changed.map(it => it.path).join(', ');
+  }, { undo: false });
+  setStatus('Undone: ' + ok.length + (ok.length === 1 ? ' document.' : ' documents.'));
+}
+
+function activityTab() {
+  const out = [h('p', { class: 'hint' }, 'Changes of Claude, newest first. Claude writes one change for each turn.')];
+  const list = [];
+  for (const [id, d] of state.changesets) { const c = cleanChangeset(id, d); if (c) list.push(c); }
+  list.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  if (!list.length) out.push(h('p', { class: 'meta' }, 'No changes of Claude yet.'));
+  for (const cs of list) {
+    const items = cs.items.map(it => {
+      const df = diffDoc(it.path, it.before, it.after);
+      const go = it.path.startsWith('pages/') && df.changed ? () => {
+        selectPage(it.path.slice(6));
+        const ids = df.added.concat(df.changed);
+        setTimeout(() => { state.multi = ids.slice(); state.sel = ids[ids.length - 1] || null; queueRender(); }, 60);
+      } : null;
+      return h('li', null, h('b', null, docLabel(it.path)), ': ', df.text,
+        go && (df.added.length || df.changed.length) ? h('button', { type: 'button', class: 'lnk', onclick: go }, 'Show') : null);
+    });
+    out.push(h('div', { class: 'cs' + (cs.state === 'undone' ? ' undone' : ''), dataset: { cs: cs.id } },
+      h('div', { class: 'cm-h' }, h('b', null, cs.by), '·', cs.at.replace('T', ' ').slice(0, 16), cs.at ? 'UTC' : '', '·', cs.state === 'undone' ? 'undone' : 'applied',
+        cs.comments.length ? h('span', null, '· comments ' + cs.comments.map(c => { const x = state.view.comments.find(k => k.id === c); return x ? '#' + x.n : c; }).join(', ')) : null),
+      h('div', { class: 'cm-t' }, cs.summary || '(no summary)'),
+      h('ul', { class: 'cs-items' }, items),
+      cs.state === 'applied' ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn sm', onclick: () => undoChangeset(cs) }, 'Undo this change')) : null));
+  }
+  return out;
+}
+
 function buildPicker() {
   const box = $('#picker');
   for (const [type, label, extra] of PICKER) {
@@ -2754,8 +3700,23 @@ async function start() {
   window.addEventListener('pointercancel', e => endPress(e, true));
   window.addEventListener('blur', () => endPress(null, true));
   document.addEventListener('keydown', onKey);
-  new ResizeObserver(positionPins).observe($('#canvas-host'));
+  new ResizeObserver(() => { positionPins(); updateStage(); }).observe($('#canvas-host'));
+  new ResizeObserver(() => { if (!state.viewport_px) queueRender(); }).observe($('.ed-scroll'));
+  ghostShadow = $('#ghost-host').attachShadow({ mode: 'open' });
+  shadow.addEventListener('dblclick', e => { if (state.preview || state.commentMode) return; const el = pickEl(e.target); if (el) startInlineEdit(el.dataset.node); });
+  $('.ed-scroll').addEventListener('pointerenter', () => { state.overCanvas = true; });
+  $('.ed-scroll').addEventListener('pointerleave', () => { state.overCanvas = false; });
+  $('#layer-search').addEventListener('input', e => { state.layerQuery = e.target.value; queueRender(); });
+  $('#zoom').addEventListener('click', e => {
+    const b = e.target.closest('button[data-z]');
+    if (!b) return;
+    if (b.dataset.z === '+') zoomStep(1); else if (b.dataset.z === '-') zoomStep(-1); else if (b.dataset.z === 'fit') zoomFit(); else setZoom(1);
+  });
+  $('.ed-scroll').addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomStep(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
+  document.addEventListener('keyup', e => { if (e.code === 'Space') { state.spaceDown = false; document.body.classList.remove('pan-ready'); } });
+  window.addEventListener('blur', () => { state.spaceDown = false; document.body.classList.remove('pan-ready'); });
   buildPicker();
+  buildBlocks();
 
   $('#vp').addEventListener('click', e => {
     const b = e.target.closest('button[data-vp]');
@@ -2821,6 +3782,18 @@ async function start() {
     }
     state.comments = next;
     state.commentsLoaded = true;
+    queueRender();
+  });
+  state.store.watchCol(DOC.changesets, list => {
+    const next = new Map();
+    for (const { id, data } of list) next.set(id, data);
+    for (const path of writers.keys()) {
+      if (!isWriting(path) || !path.startsWith(DOC.changesets + '/')) continue;
+      const id = path.slice(DOC.changesets.length + 1);
+      const local = state.changesets.get(id);
+      if (local) next.set(id, local); else next.delete(id);
+    }
+    state.changesets = next;
     queueRender();
   });
 }

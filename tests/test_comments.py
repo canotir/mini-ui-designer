@@ -67,9 +67,9 @@ with sync_playwright() as p:
     check('R2-4: area cleared on page switch', 'the selected area' not in pg.text_content('#panel') and sh(pg,"return s.querySelectorAll('.mui-area').length")==0)
     pg.click('#comment-mode'); pg.wait_for_timeout(100)
     # R2-2: container from picker shows a visible copy
-    pk=pg.locator('#picker .pick:has-text("Stack")').bounding_box()
+    pk=pg.locator('#picker .pick:text-is("Stack")').bounding_box()
     pg.mouse.move(pk['x']+5,pk['y']+5); pg.mouse.down(); pg.mouse.move(pk['x']+30,pk['y']+30,steps=3); pg.mouse.move(600,300,steps=6)
-    gs=sh(pg,"const g=s.querySelector('.mui-drag-ghost'); return g ? [g.getBoundingClientRect().width, g.getBoundingClientRect().height] : null")
+    gs=sh(pg,"const g=document.querySelector('#ghost-host').shadowRoot.querySelector('.mui-drag-ghost'); return g ? [g.getBoundingClientRect().width, g.getBoundingClientRect().height] : null")
     check('R2-2: empty container copy visible', gs and gs[0]>=100 and gs[1]>=36, gs)
     pg.keyboard.press('Escape'); pg.mouse.up(); pg.wait_for_timeout(200)
     pg.screenshot(path=tmp('t6.png'))

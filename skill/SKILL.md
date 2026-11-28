@@ -81,7 +81,7 @@ Use a question with selectable options if the chat has one. These questions have
 ### 2.5 Read the project
 
 1. Read `meta/schema`, `ui/style`, `ui/components` and `ui/pages`, with their versions.
-2. Read all `pages/*` and all `comments/*`. Use all pages of each list.
+2. Read all `pages/*`, all `comments/*` and all `changesets/*`. Use all pages of each list.
 3. If `meta/schema` has a version that `claude/integration.md` does not describe, tell the user and stop. Do not write.
 
 ### 2.6 Write a design
@@ -94,6 +94,8 @@ Follow section 8 of `claude/integration.md` (first draft) or section 9 (comments
 - Use components for parts that two or more pages share.
 - Use flow layout (stack, row, grid). Use a `frame` only for free placement; give it `units: "pct"` if its children must follow the viewport width.
 - New pages: `rev` 1. Changed pages: `rev` + 1. Set `by` to `"claude"` and `at` to the time in UTC.
+- Write one changeset for each turn that changes the design (section 10 of `claude/integration.md`), last, with the documents before and after. The user can review and undo it in the Activity tab.
+- Do not set or change the layer fields `hidden` and `locked` unless the user asks.
 
 ## 3 `/mini-ui new`
 
@@ -120,7 +122,8 @@ Follow section 8 of `claude/integration.md` (first draft) or section 9 (comments
 5. Give a short status:
    - the pages in their order, with `rev` and who changed them last;
    - the components, and the number of tokens with and without a dark value;
-   - the open comments, with number, kind, anchor (element, area or page) and "waiting for".
+   - the open comments, with number, kind, anchor (element, area or page) and "waiting for";
+   - the newest 3 changesets, with their summary and state (applied or undone).
 6. Continue the work as the user asks. Write changes as 2.6 tells you.
 
 ## 5 `/mini-ui list`

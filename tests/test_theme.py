@@ -82,7 +82,7 @@ with sync_playwright() as p:
     # drag in pct frame
     a=center(pg,'board-img')
     pg.mouse.move(a[2]+10,a[3]+10); pg.mouse.down(); pg.mouse.move(a[2]+20,a[3]+20,steps=3); pg.mouse.move(a[2]+110,a[3]+20,steps=8)
-    ghost=sh(pg,"const g=s.querySelector('.mui-drag-ghost'); return g ? [g.getBoundingClientRect().left, g.getBoundingClientRect().width, g.hasAttribute('data-node')] : null")
+    ghost=sh(pg,"const g=document.querySelector('#ghost-host').shadowRoot.querySelector('.mui-drag-ghost'); return g ? [g.getBoundingClientRect().left, g.getBoundingClientRect().width, g.hasAttribute('data-node')] : null")
     dim=sh(pg,"return s.querySelector('[data-node=board-img]').classList.contains('mui-dragging')")
     check('drag preview follows cursor', ghost and abs(ghost[0]-(a[2]+100))<2 and abs(ghost[1]-(a[4]-a[2]))<1 and not ghost[2], (ghost, a))
     check('original dimmed during drag', dim)
@@ -107,9 +107,9 @@ with sync_playwright() as p:
     check('back to px', 'units' not in frame(pg).get('props',{}) and abs(bd['board-note']['x_px']-260)<=1 and 'x_pct' not in bd['board-note'], bd['board-note'])
     # move out of a pct frame into flow: geometry removed
     # drag new item from picker shows preview
-    pk=pg.locator('#picker .pick:has-text("Button")').bounding_box()
+    pk=pg.locator('#picker .pick:text-is("Button")').bounding_box()
     pg.mouse.move(pk['x']+5,pk['y']+5); pg.mouse.down(); pg.mouse.move(pk['x']+30,pk['y']+30,steps=3); pg.mouse.move(600,300,steps=6)
-    g=sh(pg,"const g=s.querySelector('.mui-drag-ghost'); return g ? [g.tagName, g.textContent] : null")
+    g=sh(pg,"const g=document.querySelector('#ghost-host').shadowRoot.querySelector('.mui-drag-ghost'); return g ? [g.tagName, g.textContent] : null")
     check('picker drag preview is a real button', g==['BUTTON','Button'], g)
     pg.keyboard.press('Escape'); pg.mouse.up(); pg.wait_for_timeout(200)
     check('escape removes preview', sh(pg,"return s.querySelectorAll('.mui-drag-ghost').length")==0)

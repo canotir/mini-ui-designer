@@ -89,8 +89,8 @@ with sync_playwright() as p:
         check('problem: ' + needle, needle in joined)
     pg2.screenshot(path=tmp('evil.png'))
     # read-only
-    pg2.evaluate("() => window.__set('meta/schema', {version: 2})"); pg2.wait_for_timeout(300)
-    check('schema 2: banner', pg2.is_visible('#ro-banner'))
+    pg2.evaluate("() => window.__set('meta/schema', {version: 3})"); pg2.wait_for_timeout(300)
+    check('schema 3 (newer): banner', pg2.is_visible('#ro-banner'))
     check('artifact: no js errors', not errs2, errs2)
     b.close()
 

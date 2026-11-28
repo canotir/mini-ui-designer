@@ -71,3 +71,4 @@ Procedure:
 - `docs/screenshots/*.png` are generated binary files in the repository. Reason: the owner wants screenshots in the README. Keep each file under 250 KB.
 - `artifact/index.html` is above 100 KB (jelk shows a size warning). Mini Code has the same warning.
 - The exported page script uses `location.assign` for button links. It runs only in an exported design, never in the editor.
+- jelk flags `page: external URL www.w3.org`: the SVG namespace `http://www.w3.org/2000/svg` of the icons. It is an identifier for `createElementNS` and the exported SVG; the page loads nothing from it.

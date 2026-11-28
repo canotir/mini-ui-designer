@@ -61,7 +61,7 @@ with sync_playwright() as p:
     check('F11: Backspace in canvas input keeps node', sh(pg,"return !!s.querySelector('[data-node=t]')"))
     # F10: invisible raw sibling
     setj(pg,'pages/p_a','{"root":{"id":"r","type":"stack","children":[{"id":"BAD","type":"text"},{"id":"a","type":"text","props":{"text":"A"}},{"id":"b","type":"text","props":{"text":"B"}}]}}'); pg.wait_for_timeout(300)
-    bb=center(pg,'b'); pk=pg.locator('#picker .pick:has-text("Heading")').bounding_box()
+    bb=center(pg,'b'); pk=pg.locator('#picker .pick:text-is("Heading")').bounding_box()
     pg.mouse.move(pk['x']+5,pk['y']+5); pg.mouse.down(); pg.mouse.move(pk['x']+20,pk['y']+20,steps=3); pg.mouse.move(bb[0],bb[3]+3,steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
     ids=[c['id'] for c in pg.evaluate("__get('pages/p_a')")['root']['children']]
     check('F10: drop before b with hidden sibling', ids[0]=='BAD' and ids[1]=='a' and ids[2].startswith('heading-') and ids[3]=='b', ids)

@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Version: 0.1.0-dev. Data model version: **1** (`meta/schema`).
+Version: 0.1.0-dev. Data model version: **2** (`meta/schema`). The page also reads version 1.
 
 This file tells Claude how to read and change a Mini UI Designer project. It is the contract between the page and Claude: Claude reads and writes these documents with the artifact database tools, and the page validates all data before it renders it. It is complete for this work: you do not need `docs/specification.md`.
 
@@ -26,12 +26,13 @@ The database stores documents at paths with two segments (`collection/document`)
 
 | Path | Content |
 |---|---|
-| `meta/schema` | `{ "version": 1 }`. If the version is higher than the page knows, or is not an integer of 1 or more, the page opens in read-only mode. |
+| `meta/schema` | `{ "version": 2 }`. If the version is higher than the page knows, or is not an integer of 1 or more, the page opens in read-only mode. The page reads version 1 and writes version 2 at the first edit. |
 | `ui/style` | Tokens and style rules. See section 5. |
 | `ui/components` | Shared components. See section 6. |
 | `ui/pages` | Page index: `{ "order": ["p_home", ...], "items": { "p_home": { "name": "Home" } } }` |
 | `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>" }` |
 | `comments/<comment id>` | One comment. See section 7. |
+| `changesets/<changeset id>` | One change of Claude, with the documents before and after. See section 10. |
 
 Concurrent edits: the page writes the whole document. The last write wins. The page writes one write at a time for each document and reads it back after the write. A step that changes several documents (for example "add page") writes them one after the other, in the order of section 8; if one write fails, the later ones are not written.
 
@@ -59,6 +60,9 @@ Concurrent edits: the page writes the whole document. The last write wins. The p
 | `class` | string | Optional. Class names separated by spaces. Max. 8. |
 | `props` | object | Optional. Only the props of the type, plus the frame props (below). |
 | `children` | array | Only for container types. |
+| `name` | string | Optional. Layer name, max. 80 characters. Only for the layer tree. |
+| `hidden` | boolean | Optional. `true`: the element and its children are not on the canvas and not in the export. |
+| `locked` | boolean | Optional. `true`: a click on the canvas does not select the element or its children, and nothing is dropped into it. |
 
 ### 4.1 Types
 
@@ -79,6 +83,16 @@ Concurrent edits: the page writes the whole document. The last write wins. The p
 | `image` | no | `div` placeholder, role `img` | `alt`. No external images. |
 | `divider` | no | `hr` | — |
 | `themeswitch` | no | `button` | `text`. Switches the design between light and dark mode in preview mode. Put it in the menu bar of the design. |
+| `select` | no | `select` | `label`, `options`: lines (one option for each line) |
+| `checkbox` | no | `label` with a checkbox | `text`, `checked`: boolean |
+| `radio` | no | `label` with a radio button | `text`, `checked`: boolean, `group`: `^[a-z0-9-]{1,40}$` (radios with the same group) |
+| `toggle` | no | `label` with a switch | `text`, `checked`: boolean |
+| `textarea` | no | `textarea` | `placeholder`, `label`, `rows`: integer 1–20 |
+| `table` | no | `table` | `cells`: lines; one row for each line, cells separated by `\|`; the first row is the header |
+| `tabs` | no | `div` with tab buttons | `items`: lines (one tab for each line), `active`: integer, 0 = first tab. Static: no tab switching. |
+| `badge` | no | `span` | `text` |
+| `icon` | no | `span` with an SVG | `name`: one of `home`, `search`, `user`, `settings`, `plus`, `close`, `check`, `menu`, `heart`, `star`, `mail`, `bell`, `chevron-right`, `arrow-left`, `trash`, `edit`; `label` (accessible name) |
+| `modal` | yes | `div` role `dialog` | `title`. A static dialog box. |
 | `instance` | no | the component tree | `ref`: component id |
 
 `text`, `placeholder`, `label` and `alt` are strings with max. 2000 characters.
@@ -105,6 +119,7 @@ y and height stay in px in both modes, because the frame height is in px. With `
 | Tree depth | 32 |
 | Nodes in one tree | 5000 |
 | Nested instances | 8 |
+| Lines in a lines prop (`options`, `cells`, `items`) | 50, each max. 200 characters; table rows max. 12 cells |
 | Elements of one page after the components are expanded (canvas and export) | 20000. The rest is left out, with a Problem. |
 
 ## 5 Style (`ui/style`)
@@ -134,7 +149,7 @@ Light and dark mode: rules refer to tokens, and only token values change between
 
 ### 5.1 Allowed CSS properties
 
-`color`, `background`, `background-color`, `border`, `border-top`, `border-right`, `border-bottom`, `border-left`, `border-color`, `border-width`, `border-style`, `border-radius`, `box-shadow`, `opacity`, `outline`, `padding`, `padding-top`, `padding-right`, `padding-bottom`, `padding-left`, `margin`, `margin-top`, `margin-right`, `margin-bottom`, `margin-left`, `gap`, `row-gap`, `column-gap`, `width`, `min-width`, `max-width`, `height`, `min-height`, `max-height`, `aspect-ratio`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `letter-spacing`, `text-align`, `text-transform`, `text-decoration`, `white-space`, `align-items`, `justify-content`, `align-self`, `justify-self`, `place-items`, `flex`, `flex-grow`, `flex-shrink`, `flex-basis`, `overflow`, `cursor`, `transition`, `list-style`.
+`color`, `background`, `background-color`, `border`, `border-top`, `border-right`, `border-bottom`, `border-left`, `border-color`, `border-width`, `border-style`, `border-radius`, `box-shadow`, `opacity`, `outline`, `padding`, `padding-top`, `padding-right`, `padding-bottom`, `padding-left`, `margin`, `margin-top`, `margin-right`, `margin-bottom`, `margin-left`, `gap`, `row-gap`, `column-gap`, `width`, `min-width`, `max-width`, `height`, `min-height`, `max-height`, `aspect-ratio`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `letter-spacing`, `text-align`, `text-transform`, `text-decoration`, `white-space`, `align-items`, `justify-content`, `align-self`, `justify-self`, `place-items`, `flex`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex-wrap`, `overflow`, `cursor`, `transition`, `list-style`.
 
 ### 5.2 Allowed values
 
@@ -186,13 +201,14 @@ Each node keeps its id as `data-node`; an instance gives its id to the root elem
 
 ## 8 Procedure for Claude: first draft
 
-1. Read `meta/schema`. If the version is not 1, stop and tell the user.
+1. Read `meta/schema`. If the version is higher than 2, stop and tell the user. Write version 2 data.
 2. Write `ui/style` first: tokens, then type rules, then class rules.
 3. Write `ui/components` for parts that two or more pages share.
 4. Write each page to `pages/<page id>` with `rev` 1, `by` `"claude"`, `at` in UTC.
 5. Write `ui/pages` last, so that the page shows the pages only when their trees exist.
-6. Write `meta/schema` with `{ "version": 1 }` if it does not exist.
+6. Write `meta/schema` with `{ "version": 2 }` if it does not exist, or if it has version 1.
 7. Use semantic class names (`btn-primary`, `card-muted`), not visual names (`blue-box`).
+8. Write a changeset for the draft (section 10).
 
 ## 9 Procedure for Claude: review the comments
 
@@ -201,3 +217,32 @@ Each node keeps its id as `data-node`; an instance gives its id to the root elem
 3. Make the change in `pages/<id>`, `ui/components` or `ui/style`. Raise `rev` of a page by 1, and set `by` to `"claude"` and `at`.
 4. Add a reply `{ by: "claude", text, at }` that says what changed. Set `waiting` to `"user"`. Do not set `status` to `done`: the user does that.
 5. For a question, reply and set `waiting` to `"user"`. Change nothing else.
+6. Write one changeset for all changes of this turn (section 10), with the ids of the comments that you worked on.
+
+## 10 Changesets (`changesets/<changeset id>`)
+
+Claude writes one changeset for each turn that changes design documents. The user sees it in the **Activity** tab, sees what changed, and can undo it.
+
+```json
+{ "at": "2026-11-28T18:05:00Z", "by": "claude", "summary": "Larger main button; new footer.", "state": "applied",
+  "comments": ["c_m1x2"],
+  "items": [ { "path": "pages/p_home", "before": { "root": … }, "after": { "root": … } },
+             { "path": "ui/style", "before": { … }, "after": { … } } ] }
+```
+
+| Field | Rule |
+|---|---|
+| id | `^cs_[a-z0-9]{1,30}$`, for example `cs_` + the time in base 36 |
+| `at` | Time in UTC (ISO 8601). The Activity tab sorts by it. |
+| `summary` | Max. 2000 characters. What changed and why, in one or two sentences. |
+| `items` | 1 to 50 documents. `path`: `meta/schema`, `ui/style`, `ui/components`, `ui/pages` or `pages/<page id>` (never comments or changesets). `before`: the whole document before the change, or `null` if it did not exist. `after`: the whole document after the change, or `null` if it was deleted. One item for each path. |
+| `comments` | Optional. The comment ids that this change answers. |
+| `state` | `applied`. The page sets `undone` (with `undoneAt`, `undoneBy`, and `undoNotes` for documents it skipped). |
+
+Procedure:
+
+1. Read each document that you change, with its version. Keep the data as `before`.
+2. Write the documents.
+3. Write the changeset with `before` and the data that you wrote as `after`. Write it last.
+
+Undo in the page: a document is undone only if it still equals `after`. A document that changed later is skipped and named in `undoNotes`.

@@ -23,12 +23,16 @@ Owner decisions of 2026-11-28:
 | 9 | Light and dark | The editor follows the system setting. The design has a manual switch: a Dark switch in the editor toolbar, dark token values, and a `themeswitch` element for the menu bar of the design. The export keeps both modes. |
 | 10 | Drag | A copy of the dragged element follows the cursor. |
 | 11 | Comments | Comment mode: a comment on an element or on a marked area. Filters Open, Resolved, All. |
+| 12 | No minified build | The page stays readable and unminified (measured saving: small; the user does not notice it). |
+| 13 | Feature set 2 | Multi-select and clipboard, wrap and unwrap, text on the canvas, layout panel, Claude's changes with undo, more element types, zoom and snapping, layer tools, starter blocks (M8–M12). Not now: persistent history, image upload, breakpoints, accessibility check, variants, interactions, touch. |
+| 14 | Layout panel | Writes into the class rule of the container (a new class if it has none), so that layout and design stay separate. |
+| 15 | Data model 2 | New types, layer fields and changesets. The page reads version 1 and writes version 2 at the first edit; a page of version 1 then opens the design read-only. |
 
 ## 1 Goal and scope
 
 Claude makes a first draft of a UI design. The user selects elements from a picker, places, moves and deletes them on a canvas, styles them, and comments on them. Claude reads the comments and answers them. Version 1 has these functions:
 
-- A canvas with 16 element types (section 3) in a shadow root, and the viewport widths Fill, 360 px, 768 px and 1280 px.
+- A canvas with 26 element types (section 3) in a shadow root, and the viewport widths Fill, 360 px, 768 px and 1280 px.
 - Several pages with one shared design and shared components.
 - Editing with the mouse and the keyboard, a layer tree, an inspector, a style panel, undo and redo.
 - Comments on elements, areas and pages, with replies and "waiting for".
@@ -53,7 +57,7 @@ The page carries `<meta name="jelk-package" content="mini-ui@<version>">` in lin
 
 ## 3 Data model
 
-Data model version 1. The full rules are in `claude/integration.md`, sections 2 to 7.
+Data model version 2. The full rules are in `claude/integration.md`, sections 2 to 7 and 10.
 
 | Path | Content |
 |---|---|
@@ -63,8 +67,9 @@ Data model version 1. The full rules are in `claude/integration.md`, sections 2 
 | `ui/pages` | `{order, items}` |
 | `pages/<p_id>` | `{root, rev, by, at}` |
 | `comments/<c_id>` | One comment with replies |
+| `changesets/<cs_id>` | One change of Claude: documents before and after |
 
-Element types: `stack`, `row`, `grid`, `frame`, `card`, `nav`, `list`, `heading`, `text`, `button`, `link`, `input`, `image`, `divider`, `themeswitch`, `instance`.
+Element types: `stack`, `row`, `grid`, `frame`, `card`, `nav`, `list`, `heading`, `text`, `button`, `link`, `input`, `image`, `divider`, `themeswitch`, `instance`; since data model 2 also `select`, `checkbox`, `radio`, `toggle`, `textarea`, `table`, `tabs`, `badge`, `icon`, `modal`. Layer fields: `name`, `hidden`, `locked`.
 
 Safety rules of the page:
 
@@ -79,8 +84,9 @@ Safety rules of the page:
 
 - Top bar: name, version, mode (artifact, browser, memory), status.
 - Left panel: pages, picker (Add), components, layers, problems.
-- Center: toolbar (viewports, Undo, Redo, Comment, Dark, Preview, Export) and the canvas.
-- Right panel: tabs Inspect, Style, Comments.
+- Center: toolbar (viewports, zoom, Undo, Redo, Comment, Dark, Preview, Export), rulers and the canvas.
+- Right panel: tabs Inspect, Style, Comments, Activity.
+- Left panel also: starter blocks, and a search, rename, hide and lock in the layer tree.
 - Below 1100 px the right panel goes below the canvas; below 640 px all panels stack.
 
 ### 4.2 Editing
@@ -88,7 +94,11 @@ Safety rules of the page:
 - Click to select. `Esc` selects the parent. The root does not move and cannot be deleted.
 - Picker: a click adds into the selected container or after the selected element; a drag drops at the line that the canvas shows. A copy of the element follows the cursor; the original stays dimmed.
 - Drop rules: into a container (index from the pointer position), before or after an element (edge zones of 8 px), at x and y in a free frame. A child moved inside its own frame stays in it.
-- Keys: `Del`, `Ctrl+D`, `Alt+↑/↓`, arrows in a free frame (1 px, `Shift` 10 px), `Ctrl+Z`, `Ctrl+Shift+Z`.
+- Keys: `Del`, `Ctrl+D`, `Alt+↑/↓`, arrows in a free frame (1 px, `Shift` 10 px), `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+C/X/V`, `Ctrl+G`, `Ctrl+Shift+G`, `Enter` (edit text), `Space` + drag (pan), `Ctrl` + `+` `-` `0` (zoom).
+- Multi-select: `Shift` or `Ctrl` + click. A drag on a selected element moves all; a click without a drag selects only it. Wrap needs elements with the same parent.
+- Clipboard: in the page and in the browser storage of the viewer (also across pages and reloads); the system clipboard gets JSON text where the sandbox allows it. A paste checks the data as any other data.
+- Text on the canvas: double-click or `Enter`; `Enter` saves, `Shift+Enter` makes a new line, `Esc` cancels.
+- Zoom 25–200 %. Free-frame drops snap to the edges and centers of other children (6 px), else to an 8 px grid; `Alt` turns snapping off.
 - Undo and redo cover the design documents. A step that changes several documents is one undo step, and its writes go out in order.
 - The page writes one document at a time, only the newest state, and reads it back after the write. Edits wait until the shared documents are loaded.
 
@@ -105,6 +115,11 @@ Safety rules of the page:
 
 - Comment mode: a click on an element, or a drag over an area. A pin on the canvas shows each open comment.
 - Replies, resolve, reopen, delete. A new comment and a reply of the user wait for Claude.
+
+### 4.5a Changes of Claude
+
+- Claude writes a changeset for each turn (`claude/integration.md`, section 10). The Activity tab lists them, newest first, with the changes for each document (nodes added, removed and changed; style keys).
+- Show selects the changed elements. Undo writes `before` back for each document that still equals `after`, and names the others; Ctrl+Z redoes it.
 
 ### 4.6 Preview and theme
 
@@ -134,6 +149,11 @@ Commands `new`, `open`, `list`, `review`, `export`. Updates only through jelk (`
 | M5 | Page links and preview mode | done |
 | M6 | Skill and jelk package | done |
 | M7 | Export | done |
+| M8 | Multi-select, clipboard, wrap and unwrap | done |
+| M9 | Text on the canvas, layout panel, layer tools | done |
+| M10 | Element types of data model 2, starter blocks | done |
+| M11 | Zoom, rulers, pan, snapping | done |
+| M12 | Changesets of Claude, Activity, undo | done |
 
 Tests: `tests/run_all.py` runs the package check and the browser tests with a mock database (Playwright, Chrome). Three clean-context reviews were done during development; their findings are covered by `test_safety.py`, `test_theme.py`, `test_comments.py` and `test_export_limits.py`.
 

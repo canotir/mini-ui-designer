@@ -9,7 +9,7 @@ You can use Mini UI Designer in two modes:
 - **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Installation](#installation).
 - **Browser-only mode.** Open `artifact/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.1.0-dev (milestones M1 to M7). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
+Status: version 0.1.0-dev (milestones M1 to M12). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
 
 ## Screenshots
 
@@ -26,6 +26,10 @@ Screenshots of the page, made with headless Chrome from `tests/make_screenshots.
 ![Comment mode: a numbered pin on a button, a marked area around three cards, and the comments panel](docs/screenshots/comments.png)
 
 *Comments on an element (#1) and on a marked area (#2). Refer to a comment as `#n` in the chat.*
+
+![The Activity tab: a change of Claude with its summary, the changes on the page, Show and Undo this change](docs/screenshots/activity.png)
+
+*Activity: each change of Claude, with what changed on each page, and Undo.*
 
 ![The editor in dark mode, with the design in dark mode and a selected card in a free frame](docs/screenshots/dark.png)
 
@@ -114,6 +118,13 @@ If the database is not available, the page starts in browser-only mode. The top 
 | `Alt+↑` `Alt+↓` | Move the selection earlier or later |
 | Arrow keys | Move a free-frame child by 1 px (`Shift`: 10 px) |
 | `Ctrl+Z`, `Ctrl+Shift+Z` | Undo, redo. Comments are not part of undo. |
+| `Shift` or `Ctrl` + click | Select several elements (also in **Layers**). A drag moves all of them. |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste. Also between pages and components. |
+| `Ctrl+G`, `Ctrl+Shift+G` | Wrap the selection in a container, unwrap a container |
+| Double-click, `Enter` | Edit the text on the canvas. `Enter` saves, `Esc` cancels. |
+| Zoom buttons, `Ctrl` + wheel, `Ctrl` + `+` `-` `0` | Zoom 25–200 %. **Fit** fits the width. |
+| `Space` + drag, middle button | Move the view |
+| `Alt` during a drag | No snapping in a free frame |
 | **Comment** | Comment mode: click an element, or drag over an area. `Ctrl+Enter` sends. |
 | **Dark** | Show the design in dark mode. The token list then edits the dark values. |
 | **Preview** | Buttons and links go to their pages. The theme switch switches light and dark. |
@@ -123,6 +134,11 @@ If the database is not available, the page starts in browser-only mode. The top 
 - **Layout and design are separate.** An element has a type, text and class names. Its look comes from the shared style: rules for each type, rules for each class (also `:hover`, `:focus`, `:active`), and tokens such as `{color.primary}`.
 - **Inspect** edits the text and the other properties of the selection, its classes, and its position in a free frame. **Style** edits the rules and the tokens, or all style data as JSON.
 - **Free frames** place their children with x and y. Select the frame and set **Child x and width in** to px, or to % of the frame width. % follows the width of the viewport.
+- **Layout panel** (Inspect, for containers): direction, gap, padding, alignment and wrap. It writes into the class rule of the container, so the layout stays in the shared design.
+- **Layers:** double-click a layer to rename it. **Hide** and **Lock** appear on hover. The search box filters the layers.
+- **Blocks:** navbar, hero, form and card list. Click or drag them like elements. They bring their class rules.
+- **Activity** lists the changes of Claude: a summary, what changed on each page, **Show** and **Undo this change**. Undo skips a document that changed later and says so.
+- **Free frames** snap to the edges of the other children (with a guide line) and to an 8 px grid.
 - **Components:** select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages.
 - **Pages:** **+ Add**, then Rename, Duplicate, Up, Down or Delete for the current page.
 - **Comments:** a pin on the canvas shows each open comment. Reply, **Resolve** or **Reopen**. The filters show open, resolved and all comments. A new comment waits for Claude.
@@ -151,11 +167,14 @@ python3 tests/test_theme.py           # light and dark mode, frame units, drag p
 python3 tests/test_comments.py        # comment mode, areas, filters
 python3 tests/test_export.py          # export dialog, files, prototype, Node tool
 python3 tests/test_export_limits.py   # element budget, nested instances, file names, tool errors
+python3 tests/test_select.py          # multi-select, clipboard, wrap, text on the canvas, layout panel, layers
+python3 tests/test_elements.py        # element types of data model 2, starter blocks
+python3 tests/test_canvas.py          # zoom, rulers, pan, snapping, changes of Claude, data model upgrade
 ```
 
 The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets the path of the browser.
 
-Last run (2026-11-28, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py` and 14 of 14 in `test_export_limits.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
+Last run (2026-11-28, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 32 of 32 in `test_select.py`, 33 of 33 in `test_elements.py` and 25 of 25 in `test_canvas.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
 ## Skill for Claude
 
@@ -177,6 +196,8 @@ To install the skill, see [Installation](#installation). The skill uses only rel
 
 - Component instances have no overrides: a change to a component changes all its instances.
 - Images are placeholders. The page loads no image files or URLs.
+- No persistent history of a page: undo works in one session; the Activity tab can undo a change of Claude.
+- Tabs and modals are static (no interactions in the preview).
 - No rules for each viewport: free frames in % follow the width, flow layout wraps.
 - Two people who edit the same page at the same time: the last write wins.
 - Browser-only mode keeps the design in the local storage of one browser. Other devices cannot see it. Export the design to keep a copy.
