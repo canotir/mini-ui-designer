@@ -24,8 +24,9 @@ The database stores documents at paths with two segments (`collection/document`)
 | `ui/components` | Shared components. See section 6. |
 | `ui/pages` | Page index: `{ "order": ["p_home", ...], "items": { "p_home": { "name": "Home" } } }` |
 | `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>" }` |
+| `comments/<comment id>` | One comment. See section 7. |
 
-Comments (`comments/<n>`) come in milestone 4.
+Concurrent edits: the page writes the whole document. The last write wins. The page writes one document at a time and reads it back after each write.
 
 ## 3 Identifiers
 
@@ -34,6 +35,7 @@ Comments (`comments/<n>`) come in milestone 4.
 | Page id | `^p_[a-z0-9]{1,20}$` |
 | Node id | `^[a-z0-9_-]{1,40}$`. Unique in one page tree or one component tree. |
 | Component id | `^k_[a-z0-9]{1,20}$` |
+| Comment id | `^c_[a-z0-9]{1,30}$` |
 | Class name | `^[a-z][a-z0-9-]{0,39}$` |
 | Token name | `^[a-z][a-z0-9]*(\.[a-z0-9]+){0,3}$`, for example `color.primary`, `space.2` |
 
@@ -129,7 +131,27 @@ A value can refer to a token as `{token.name}`. The page writes it as `var(--t-t
 
 A page uses a component with an `instance` node (`props.ref`). A change to the component changes all pages. An instance has no overrides. An instance of a component inside the same component is an error.
 
-## 7 Procedure for Claude: first draft
+## 7 Comments (`comments/<comment id>`)
+
+```json
+{ "n": 3, "page": "p_home", "node": "cta", "kind": "change", "text": "Make this bigger.",
+  "status": "open", "waiting": "claude", "by": "user", "at": "2026-11-28T18:00:00Z",
+  "replies": [ { "by": "claude", "text": "Done: font-size 18px.", "at": "2026-11-28T18:05:00Z" } ] }
+```
+
+| Field | Rule |
+|---|---|
+| `n` | Integer ≥ 1. The number shown as `#n`. Use the highest `n` + 1. |
+| `page` | The anchor: a page id, or a component id for a comment on a component. |
+| `node` | Node id in that tree, or `null` for the whole page or component. |
+| `kind` | `note` \| `change` \| `question` |
+| `text` | Max. 4000 characters. Plain text. |
+| `status` | `open` \| `done` |
+| `waiting` | `claude` \| `user` \| `null`. Who must act next. A new comment or a reply from the user sets `claude`. |
+| `by` | `user` \| `claude` |
+| `replies` | Max. 100 items `{ by, text, at }`. |
+
+## 8 Procedure for Claude: first draft
 
 1. Read `meta/schema`. If the version is not 1, stop and tell the user.
 2. Write `ui/style` first: tokens, then type rules, then class rules.
@@ -138,3 +160,11 @@ A page uses a component with an `instance` node (`props.ref`). A change to the c
 5. Write `ui/pages` last, so that the page shows the pages only when their trees exist.
 6. Write `meta/schema` with `{ "version": 1 }` if it does not exist.
 7. Use semantic class names (`btn-primary`, `card-muted`), not visual names (`blue-box`).
+
+## 9 Procedure for Claude: review the comments
+
+1. List `comments`. Take the comments with `status` `open` and `waiting` `claude`.
+2. For each comment, read the anchored page (or component) and the node.
+3. Make the change in `pages/<id>`, `ui/components` or `ui/style`. Raise `rev` of a page by 1, and set `by` to `"claude"` and `at`.
+4. Add a reply `{ by: "claude", text, at }` that says what changed. Set `waiting` to `"user"`. Do not set `status` to `done`: the user does that.
+5. For a question, reply and set `waiting` to `"user"`. Change nothing else.

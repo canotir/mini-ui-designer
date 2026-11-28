@@ -14,46 +14,135 @@
 -->
 <style>
   :root {
+    color-scheme: light;
     --ed-bg: #f4f5f7; --ed-panel: #ffffff; --ed-text: #1f2328; --ed-muted: #6a737d;
-    --ed-line: #d8dde3; --ed-accent: #0e7c86; --ed-err: #c62828; --ed-warn: #a15c00;
+    --ed-line: #d8dde3; --ed-accent: #0e7c86; --ed-accent-bg: #e3f3f4; --ed-err: #c62828;
+    --ed-warn: #a15c00; --ed-pin: #d9480f;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
   html, body { margin: 0; height: 100%; background: var(--ed-bg); color: var(--ed-text); }
   body { display: flex; flex-direction: column; }
+  body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 1px; }
+  .btn { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 6px; padding: 3px 10px; }
+  .btn:hover:not(:disabled) { border-color: var(--ed-accent); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn[aria-pressed="true"] { border-color: var(--ed-accent); color: var(--ed-accent); background: var(--ed-accent-bg); }
+  .btn.primary { background: var(--ed-accent); border-color: var(--ed-accent); color: #fff; }
+  .btn.danger { color: var(--ed-err); }
+  .btn.sm { padding: 1px 7px; font-size: 12px; }
+  .lnk { border: 0; background: none; padding: 0 2px; color: var(--ed-accent); font-size: 12px; }
+  .lnk.danger { color: var(--ed-err); }
+
   header.ed-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px;
     background: var(--ed-panel); border-bottom: 1px solid var(--ed-line); }
   .ed-title { font-weight: 700; }
   .ed-ver, .ed-badge { color: var(--ed-muted); font-size: 12px; }
   .ed-badge { border: 1px solid var(--ed-line); border-radius: 10px; padding: 1px 8px; }
-  #status { margin-left: auto; color: var(--ed-muted); font-size: 12px; }
+  #status { margin-left: auto; color: var(--ed-muted); font-size: 12px; text-align: right; }
   #status.err { color: var(--ed-err); }
-  #ro-banner { display: none; padding: 6px 14px; background: #fff4e0; color: var(--ed-warn);
-    border-bottom: 1px solid #f0d9b0; }
-  .ed-main { flex: 1; display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
-  aside { background: var(--ed-panel); border-right: 1px solid var(--ed-line); overflow: auto; padding: 10px; }
-  aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted); margin: 12px 4px 6px; }
-  #page-list { list-style: none; margin: 0; padding: 0; }
-  #page-list button { width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px;
-    border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
-  #page-list button:hover { background: var(--ed-bg); }
-  #page-list button[aria-current="page"] { background: #e3f3f4; color: var(--ed-accent); font-weight: 600; }
-  #problems { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+  .banner { display: none; padding: 6px 14px; border-bottom: 1px solid var(--ed-line); align-items: center; gap: 10px; }
+  #ro-banner { background: #fff4e0; color: var(--ed-warn); }
+  #comp-banner { background: #eef2ff; color: #3730a3; }
+
+  .ed-main { flex: 1; display: grid; grid-template-columns: 230px minmax(0, 1fr) 300px; min-height: 0; }
+  .ed-left, .ed-right { background: var(--ed-panel); overflow: auto; }
+  .ed-left { border-right: 1px solid var(--ed-line); padding: 4px 10px 16px; }
+  .ed-right { border-left: 1px solid var(--ed-line); display: flex; flex-direction: column; }
+  .ed-left h2 { display: flex; align-items: center; justify-content: space-between; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted); margin: 14px 4px 6px; }
+  .ed-left ul { list-style: none; margin: 0; padding: 0; }
+  .row-btn { width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 6px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-btn:hover { background: var(--ed-bg); }
+  .row-btn[aria-current="true"] { background: var(--ed-accent-bg); color: var(--ed-accent); font-weight: 600; }
+  .page-actions { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 0 8px 4px 16px; }
+  .page-actions .lnk { flex: none; }
+  .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .pick { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 6px; padding: 5px 6px;
+    text-align: left; font-size: 12px; cursor: grab; touch-action: none; }
+  .pick:hover { border-color: var(--ed-accent); color: var(--ed-accent); }
+  .hint { color: var(--ed-muted); font-size: 11px; margin: 6px 4px 0; }
+  .comp-row { display: flex; align-items: center; gap: 2px; }
+  .comp-row .pick { flex: 1; }
+  #layers .row-btn { font-size: 12px; padding: 2px 6px; }
+  #layers .lt { color: var(--ed-muted); }
+  #problems { font-size: 12px; }
   #problems li { padding: 4px 6px; color: var(--ed-err); border-left: 2px solid var(--ed-err); margin-bottom: 4px;
     background: #fdf0f0; word-break: break-word; }
   #problems li.none { color: var(--ed-muted); border-color: var(--ed-line); background: none; }
-  .ed-work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .ed-tools { display: flex; gap: 6px; align-items: center; padding: 6px 10px;
+
+  .ed-work { display: flex; flex-direction: column; min-height: 0; }
+  .ed-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 10px;
     border-bottom: 1px solid var(--ed-line); background: var(--ed-panel); }
-  .ed-tools button { font: inherit; border: 1px solid var(--ed-line); background: var(--ed-panel);
-    border-radius: 6px; padding: 3px 10px; cursor: pointer; }
-  .ed-tools button[aria-pressed="true"] { border-color: var(--ed-accent); color: var(--ed-accent); }
+  .ed-tools .sep { flex: 1; }
   .ed-scroll { flex: 1; overflow: auto; padding: 16px; }
   #canvas-host { margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); min-height: 400px; }
   #empty { display: none; max-width: 420px; margin: 60px auto; text-align: center; color: var(--ed-muted); }
-  #empty button { margin-top: 12px; font: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;
-    border: 1px solid var(--ed-accent); background: var(--ed-accent); color: #fff; }
-  #empty button:disabled { opacity: .5; cursor: default; }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; background: var(--ed-panel); z-index: 1; }
+  .tabs button { flex: 1; border: 0; background: none; padding: 9px 4px; border-bottom: 2px solid transparent; color: var(--ed-muted); }
+  .tabs button[aria-selected="true"] { color: var(--ed-accent); border-bottom-color: var(--ed-accent); font-weight: 600; }
+  .tab { padding: 10px 12px 20px; }
+  .tab h3 { font-size: 12px; margin: 14px 0 6px; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
+  .tab h3:first-child { margin-top: 2px; }
+  .field { display: grid; gap: 3px; margin-bottom: 8px; }
+  .field label { font-size: 12px; color: var(--ed-muted); }
+  .field input, .field select, .field textarea, .kv input, .kv select, textarea.raw {
+    border: 1px solid var(--ed-line); border-radius: 6px; padding: 4px 6px; background: #fff; width: 100%; }
+  .field textarea { min-height: 56px; resize: vertical; }
+  .field .err, .ferr { color: var(--ed-err); font-size: 11px; }
+  .geo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; }
+  .meta { color: var(--ed-muted); font-size: 12px; margin: 0 0 8px; }
+  .meta code { color: var(--ed-text); }
+  .kv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 4px; align-items: center; margin-bottom: 4px; }
+  .kv .k { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kv .vv { display: flex; gap: 3px; }
+  .kv input[type=color] { width: 28px; padding: 0 2px; flex: none; }
+  .rule { border: 1px solid var(--ed-line); border-radius: 8px; padding: 6px; margin-bottom: 8px; }
+  .rule-h { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  textarea.raw { font: 12px ui-monospace, Menlo, Consolas, monospace; min-height: 180px; resize: vertical; }
+  .keys { color: var(--ed-muted); font-size: 12px; padding-left: 16px; margin: 4px 0; }
+  .keys kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--ed-line); border-radius: 3px; padding: 0 3px; background: var(--ed-bg); }
+
+  .cm { border: 1px solid var(--ed-line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+  .cm.flash { border-color: var(--ed-pin); }
+  .cm.done { opacity: .65; }
+  .cm-h { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 12px; color: var(--ed-muted); }
+  .cm-n { font-weight: 700; color: var(--ed-pin); }
+  .cm-t { white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
+  .cm-r { border-left: 2px solid var(--ed-line); padding-left: 8px; margin: 4px 0; font-size: 13px; }
+  .cm-r b { font-size: 12px; color: var(--ed-muted); font-weight: 600; }
+  .wait { border-radius: 8px; padding: 0 6px; font-size: 11px; background: #fff1e6; color: var(--ed-pin); }
+  .wait.user { background: var(--ed-accent-bg); color: var(--ed-accent); }
+  .new-cm textarea { width: 100%; min-height: 60px; border: 1px solid var(--ed-line); border-radius: 6px; padding: 6px; resize: vertical; }
+  .seg { display: inline-flex; border: 1px solid var(--ed-line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: none; padding: 2px 10px; font-size: 12px; }
+  .seg button[aria-pressed="true"] { background: var(--ed-accent-bg); color: var(--ed-accent); }
+
+  #drop-line { position: fixed; display: none; background: var(--ed-pin); pointer-events: none; z-index: 50; border-radius: 2px; }
+  #ghost { position: fixed; display: none; pointer-events: none; z-index: 51; background: var(--ed-text); color: #fff;
+    font-size: 12px; padding: 3px 8px; border-radius: 6px; opacity: .9; }
+  #dlg { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  #dlg[hidden] { display: none; }
+  .dlg-box { background: var(--ed-panel); border-radius: 10px; padding: 16px; width: min(380px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+  .dlg-box h3 { margin: 0 0 8px; font-size: 16px; }
+  .dlg-box p { margin: 0 0 10px; color: var(--ed-muted); }
+  .dlg-box input { width: 100%; border: 1px solid var(--ed-line); border-radius: 6px; padding: 6px 8px; margin-bottom: 12px; }
+  .dlg-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
+  @media (max-width: 1100px) {
+    .ed-main { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 38vh); }
+    .ed-right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--ed-line); }
+  }
+  @media (max-width: 640px) {
+    .ed-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(360px, 1fr) auto; overflow: auto; }
+    .ed-left { max-height: 32vh; border-right: 0; border-bottom: 1px solid var(--ed-line); }
+  }
 </style>
 </head>
 <body>
@@ -61,37 +150,76 @@
   <span class="ed-title">Mini UI Designer</span>
   <span class="ed-ver" id="ver"></span>
   <span class="ed-badge" id="mode">starting</span>
-  <span id="status" role="status"></span>
+  <span id="status" role="status">Loading…</span>
 </header>
-<div id="ro-banner" role="alert"></div>
+<div id="ro-banner" class="banner" role="alert"></div>
+<div id="comp-banner" class="banner">
+  <span>Editing component <b id="comp-name"></b>. Changes apply to all pages.</span>
+  <button type="button" class="btn sm" id="comp-rename">Rename</button>
+  <button type="button" class="btn sm primary" id="comp-done">Done</button>
+</div>
 <div class="ed-main">
-  <aside>
-    <h2>Pages</h2>
+  <aside class="ed-left">
+    <h2>Pages <button type="button" class="lnk" id="page-add" title="Add a page">+ Add</button></h2>
     <ul id="page-list"></ul>
+    <h2>Add</h2>
+    <div id="picker" class="picker"></div>
+    <p class="hint">Click: add after the selection. Drag: drop on the canvas.</p>
+    <h2>Components</h2>
+    <ul id="comp-list"></ul>
+    <h2>Layers</h2>
+    <div id="layers"></div>
     <h2>Problems</h2>
     <ul id="problems"></ul>
   </aside>
   <section class="ed-work">
-    <div class="ed-tools" role="toolbar" aria-label="Viewport width">
-      <button type="button" data-vp="0" aria-pressed="true">Fill</button>
-      <button type="button" data-vp="360">360 px</button>
-      <button type="button" data-vp="768">768 px</button>
-      <button type="button" data-vp="1280">1280 px</button>
+    <div class="ed-tools" role="toolbar" aria-label="Canvas">
+      <span class="seg" id="vp" aria-label="Viewport width">
+        <button type="button" data-vp="0" aria-pressed="true">Fill</button>
+        <button type="button" data-vp="360">360 px</button>
+        <button type="button" data-vp="768">768 px</button>
+        <button type="button" data-vp="1280">1280 px</button>
+      </span>
+      <span class="sep"></span>
+      <button type="button" class="btn" id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+      <button type="button" class="btn" id="redo" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+      <button type="button" class="btn" id="preview" aria-pressed="false" title="Click through the page links">Preview</button>
     </div>
     <div class="ed-scroll">
       <div id="empty">
         <p>No design yet.</p>
-        <p>Ask Claude for a first draft (<code>/mini-ui new</code>), or load the sample design.</p>
-        <button type="button" id="load-sample">Load sample design</button>
+        <p>Ask Claude for a first draft (<code>/mini-ui new</code>), add a page, or load the sample design.</p>
+        <button type="button" class="btn primary" id="load-sample">Load sample design</button>
       </div>
       <div id="canvas-host"></div>
     </div>
   </section>
+  <aside class="ed-right">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="inspect" aria-selected="true">Inspect</button>
+      <button type="button" role="tab" data-tab="style" aria-selected="false">Style</button>
+      <button type="button" role="tab" data-tab="comments" aria-selected="false">Comments <span id="cm-count"></span></button>
+    </div>
+    <div id="panel" class="tab" role="tabpanel"></div>
+  </aside>
+</div>
+<div id="drop-line"></div>
+<div id="ghost"></div>
+<div id="dlg" hidden>
+  <div class="dlg-box" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h3 id="dlg-title"></h3>
+    <p id="dlg-text"></p>
+    <input id="dlg-input" type="text" maxlength="80">
+    <div class="dlg-btns">
+      <button type="button" class="btn" id="dlg-cancel">Cancel</button>
+      <button type="button" class="btn primary" id="dlg-ok">OK</button>
+    </div>
+  </div>
 </div>
 <script>
 'use strict';
-
-// ---------------------------------------------------------------- constants
+{
+// ================================================================ constants
 
 const APP_VERSION = '0.1.0-dev';
 // Data model version this page can write. A higher version opens read-only.
@@ -102,23 +230,36 @@ const LIMITS = Object.freeze({
   maxNodes: 5000,        // nodes in one tree
   maxInstanceDepth: 8,   // nested component instances
   maxText: 2000,         // characters in a text prop
-  maxPageName: 80,       // characters
+  maxComment: 4000,      // characters in a comment or reply
+  maxReplies: 100,       // replies on one comment
+  maxName: 80,           // characters in a page or component name
   maxClasses: 8,         // class names on one node
   maxGeom_px: 10000,     // free-frame geometry, CSS px
   maxCols: 12,           // grid columns
   maxCssValue: 200,      // characters in one CSS value
+  maxUndo: 100,          // undo entries
+  maxProblems: 200,      // shown problems
+});
+
+const TIMING = Object.freeze({
+  dragStart_px: 4,       // pointer travel before a press becomes a drag
+  undoMerge_ms: 1500,    // nudges within this time make one undo entry
+  loadTimeout_ms: 10000, // runtime contract: claude.use resolves null after 10 s
+  edgeZone_px: 8,        // container edge: drop before/after it, not into it
 });
 
 const RE = Object.freeze({
   pageId: /^p_[a-z0-9]{1,20}$/,
   nodeId: /^[a-z0-9_-]{1,40}$/,
   compId: /^k_[a-z0-9]{1,20}$/,
+  commentId: /^c_[a-z0-9]{1,30}$/,
   className: /^[a-z][a-z0-9-]{0,39}$/,
   classKey: /^([a-z][a-z0-9-]{0,39})(:hover|:focus|:active)?$/,
   token: /^[a-z][a-z0-9]*(\.[a-z0-9]+){0,3}$/,
   tokenRef: /\{([a-z0-9.]+)\}/g,
   cssChars: /^[A-Za-z0-9\s#%(),.\-+*\/_'"]*$/,
   cssForbidden: /url\s*\(|image\s*\(|image-set\s*\(|expression|@import/i,
+  hexColor: /^#[0-9a-fA-F]{6}$/,
 });
 
 // Prop value checkers. Each returns the clean value, or undefined if the value is not valid.
@@ -129,6 +270,8 @@ const P = {
   pageId: v => (typeof v === 'string' && RE.pageId.test(v)) ? v : undefined,
   compId: v => (typeof v === 'string' && RE.compId.test(v)) ? v : undefined,
 };
+
+const INPUT_KINDS = ['text', 'email', 'password', 'number', 'search'];
 
 // The only node types the page renders. See docs/data-model.md, section 4.1.
 const NODE_TYPES = Object.freeze({
@@ -143,8 +286,7 @@ const NODE_TYPES = Object.freeze({
   text:    { tag: 'p',       container: false, props: { text: P.str } },
   button:  { tag: 'button',  container: false, props: { text: P.str, target: P.pageId } },
   link:    { tag: 'a',       container: false, props: { text: P.str, target: P.pageId } },
-  input:   { tag: 'input',   container: false, props: { placeholder: P.str, label: P.str,
-             kind: P.oneOf(['text', 'email', 'password', 'number', 'search']) } },
+  input:   { tag: 'input',   container: false, props: { placeholder: P.str, label: P.str, kind: P.oneOf(INPUT_KINDS) } },
   image:   { tag: 'div',     container: false, props: { alt: P.str } },
   divider: { tag: 'hr',      container: false, props: {} },
   instance:{ tag: null,      container: false, props: { ref: P.compId } },
@@ -158,20 +300,49 @@ const FRAME_CHILD_PROPS = Object.freeze({
   h_px: P.int(1, LIMITS.maxGeom_px),
 });
 
+// Picker entries and the new node for each. Order = order in the picker.
+const PICKER = [
+  ['stack', 'Stack', { children: [] }], ['row', 'Row', { children: [] }],
+  ['grid', 'Grid', { props: { cols: 2 }, children: [] }], ['frame', 'Free frame', { props: { h_px: 200 }, children: [] }],
+  ['card', 'Card', { children: [] }], ['nav', 'Nav', { children: [] }],
+  ['list', 'List', { children: [] }], ['heading', 'Heading', { props: { text: 'Heading', level: 2 } }],
+  ['text', 'Text', { props: { text: 'Text' } }], ['button', 'Button', { props: { text: 'Button' } }],
+  ['link', 'Link', { props: { text: 'Link' } }], ['input', 'Input', { props: { placeholder: 'Input', label: 'Input', kind: 'text' } }],
+  ['image', 'Image', { props: { alt: 'Image' } }], ['divider', 'Divider', {}],
+];
+
+// Inspector fields for each prop.
+const FIELD = {
+  text: { label: 'Text', ui: 'textarea' },
+  level: { label: 'Level', ui: 'select', options: [1, 2, 3, 4, 5, 6], num: true },
+  cols: { label: 'Columns', ui: 'number' },
+  h_px: { label: 'Height (px)', ui: 'number' },
+  placeholder: { label: 'Placeholder' },
+  label: { label: 'Accessible name' },
+  kind: { label: 'Input kind', ui: 'select', options: INPUT_KINDS },
+  alt: { label: 'Alt text' },
+  target: { label: 'Link to page', ui: 'page' },
+  ref: { label: 'Component', ui: 'comp' },
+};
+
 // See docs/data-model.md, section 5.1.
-const CSS_PROPS = new Set(('color background background-color border border-top border-right ' +
+const CSS_PROPS = ('color background background-color border border-top border-right ' +
   'border-bottom border-left border-color border-width border-style border-radius box-shadow ' +
   'opacity outline padding padding-top padding-right padding-bottom padding-left margin ' +
   'margin-top margin-right margin-bottom margin-left gap row-gap column-gap width min-width ' +
   'max-width height min-height max-height aspect-ratio font-family font-size font-weight ' +
   'font-style line-height letter-spacing text-align text-transform text-decoration white-space ' +
   'align-items justify-content align-self justify-self place-items flex flex-grow flex-shrink ' +
-  'flex-basis overflow cursor transition list-style').split(' '));
+  'flex-basis overflow cursor transition list-style').split(' ');
+const CSS_PROP_SET = new Set(CSS_PROPS);
 
-// Structural CSS of the canvas. The design in ui/style comes after it.
+const COMMENT_KINDS = ['note', 'change', 'question'];
+
+// Structural and editor CSS of the canvas. The design in ui/style comes after it.
+// Editor marks use !important: design values cannot contain "!", so the design cannot hide them.
 const CANVAS_BASE_CSS = `
   :host { display: block; }
-  .mui-root { font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 400px; }
+  .mui-root { position: relative; font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 400px; }
   .mui-root * { box-sizing: border-box; }
   .t-stack { display: flex; flex-direction: column; }
   .t-row, .t-nav { display: flex; flex-direction: row; flex-wrap: wrap; }
@@ -184,18 +355,54 @@ const CANVAS_BASE_CSS = `
   .mui-free { position: absolute; }
   .mui-error { outline: 2px dashed #c62828; color: #c62828; background: #fdf0f0;
     font: 12px system-ui, sans-serif; padding: 4px 6px; }
+  .mui-edit { user-select: none; -webkit-user-select: none; }
+  .mui-edit :is(.t-stack, .t-row, .t-grid, .t-card, .t-nav, .t-list, .t-frame):empty {
+    min-height: 48px; outline: 1px dashed #94a3b8; outline-offset: -1px; }
+  .mui-edit .t-frame { outline: 1px dashed #cbd5e1; outline-offset: -1px; }
+  .mui-hov { outline: 1px dashed #0e7c86 !important; outline-offset: -1px !important; }
+  .mui-sel { outline: 2px solid #0e7c86 !important; outline-offset: -2px !important; }
+  .mui-drop { outline: 2px dashed #d9480f !important; outline-offset: -2px !important; }
+  .mui-pins { position: absolute; inset: 0; pointer-events: none; }
+  .mui-pin { position: absolute; pointer-events: auto; min-width: 22px; height: 22px; padding: 0 5px;
+    border-radius: 11px 11px 11px 2px; border: 0; background: #d9480f; color: #fff;
+    font: 600 11px system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .mui-pin.user { background: #0e7c86; }
 `;
 
 const DOC = Object.freeze({
   schema: 'meta/schema', style: 'ui/style', components: 'ui/components', pages: 'ui/pages',
-  page: id => 'pages/' + id,
+  page: id => 'pages/' + id, comments: 'comments', comment: id => 'comments/' + id,
 });
 
-// ---------------------------------------------------------------- helpers
+// ================================================================ helpers
 
 const $ = sel => document.querySelector(sel);
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const nowUtc = () => new Date().toISOString();
+const rand = n => { let s = ''; while (s.length < n) s += Math.random().toString(36).slice(2); return s.slice(0, n); };
+const errText = e => String((e && (e.message || e.code)) || e).slice(0, 200);
+const clampInt = (v, min, max) => Math.max(min, Math.min(max, Math.round(v)));
+
+// DOM builder. Strings become text nodes; nothing is parsed as HTML.
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'dataset') Object.assign(el.dataset, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : String(kid));
+  }
+  return el;
+}
 
 function setStatus(msg, isError) {
   const el = $('#status');
@@ -203,7 +410,7 @@ function setStatus(msg, isError) {
   el.className = isError ? 'err' : '';
 }
 
-// ---------------------------------------------------------------- storage
+// ================================================================ storage
 
 // Artifact mode: the project database (claude.use('db')). Browser mode: localStorage,
 // or memory if localStorage is not available.
@@ -212,21 +419,24 @@ async function openStore() {
     try {
       const db = await window.claude.use('db');
       if (db) return dbStore(db);
+      setStatus('No database in this view. Changes stay in this browser.', true);
     } catch (e) {
-      setStatus('Database not available. Browser mode.', true);
+      setStatus('Database not available. Changes stay in this browser.', true);
     }
   }
   return localStore();
 }
 
 function dbStore(db) {
+  const onErr = path => err => setStatus('Read error on ' + path + ': ' + errText(err), true);
   return {
     mode: 'artifact',
     async get(path) { const s = await db.doc(path).get(); return s.exists ? s.data() : null; },
     set(path, data) { return db.doc(path).set(data); },
-    watch(path, cb) {
-      return db.doc(path).onSnapshot(s => cb(s.exists ? s.data() : null),
-        err => setStatus('Read error on ' + path + ': ' + (err && err.message || err), true));
+    del(path) { return db.doc(path).delete(); },
+    watch(path, cb) { return db.doc(path).onSnapshot(s => cb(s.exists ? s.data() : null), onErr(path)); },
+    watchCol(path, cb) {
+      return db.collection(path).onSnapshot(qs => cb(qs.docs.map(d => ({ id: d.id, data: d.data() }))), onErr(path));
     },
   };
 }
@@ -234,12 +444,29 @@ function dbStore(db) {
 function localStore() {
   const PREFIX = 'mini-ui:';
   const mem = new Map();
-  const listeners = new Map();
+  const docL = new Map();
+  const colL = new Map();
   let ls = null;
   try { ls = window.localStorage; ls.getItem(PREFIX); } catch (e) { ls = null; }
-  const read = path => {
-    if (ls) { try { const t = ls.getItem(PREFIX + path); return t === null ? null : JSON.parse(t); } catch (e) { return null; } }
-    return mem.has(path) ? JSON.parse(mem.get(path)) : null;
+  const parse = t => { try { return t === null || t === undefined ? null : JSON.parse(t); } catch (e) { return null; } };
+  const read = path => parse(ls ? ls.getItem(PREFIX + path) : mem.get(path));
+  const keys = () => {
+    if (!ls) return [...mem.keys()];
+    const out = [];
+    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX)) out.push(k.slice(PREFIX.length)); }
+    return out;
+  };
+  const readCol = col => keys().filter(k => k.startsWith(col + '/') && k.split('/').length === 2)
+    .map(k => ({ id: k.split('/')[1], data: read(k) })).filter(d => d.data);
+  const notify = path => {
+    for (const cb of docL.get(path) || []) setTimeout(() => cb(read(path)), 0);
+    const col = path.split('/')[0];
+    for (const cb of colL.get(col) || []) setTimeout(() => cb(readCol(col)), 0);
+  };
+  const add = (map, path, cb) => {
+    if (!map.has(path)) map.set(path, new Set());
+    map.get(path).add(cb);
+    return () => map.get(path).delete(cb);
   };
   return {
     mode: ls ? 'browser' : 'memory',
@@ -247,18 +474,15 @@ function localStore() {
     async set(path, data) {
       const text = JSON.stringify(data);
       if (ls) ls.setItem(PREFIX + path, text); else mem.set(path, text);
-      for (const cb of listeners.get(path) || []) setTimeout(() => cb(read(path)), 0);
+      notify(path);
     },
-    watch(path, cb) {
-      if (!listeners.has(path)) listeners.set(path, new Set());
-      listeners.get(path).add(cb);
-      setTimeout(() => cb(read(path)), 0);
-      return () => listeners.get(path).delete(cb);
-    },
+    async del(path) { if (ls) ls.removeItem(PREFIX + path); else mem.delete(path); notify(path); },
+    watch(path, cb) { setTimeout(() => cb(read(path)), 0); return add(docL, path, cb); },
+    watchCol(col, cb) { setTimeout(() => cb(readCol(col)), 0); return add(colL, col, cb); },
   };
 }
 
-// ---------------------------------------------------------------- style compiler
+// ================================================================ style compiler
 
 const tokenVar = name => '--t-' + name.replace(/\./g, '-');
 
@@ -286,7 +510,7 @@ function compileRuleSet(selector, decls, where, tokens, errors) {
   if (!isObj(decls)) { errors.push(where + ': not an object'); return ''; }
   const out = [];
   for (const [prop, raw] of Object.entries(decls)) {
-    if (!CSS_PROPS.has(prop)) { errors.push(where + ': property "' + prop + '" not allowed'); continue; }
+    if (!CSS_PROP_SET.has(prop)) { errors.push(where + ': property "' + prop + '" not allowed'); continue; }
     const r = cleanCssValue(raw, tokens);
     if (r.err) { errors.push(where + ' ' + prop + ': ' + r.err); continue; }
     out.push(prop + ':' + r.v);
@@ -294,12 +518,12 @@ function compileRuleSet(selector, decls, where, tokens, errors) {
   return out.length ? selector + '{' + out.join(';') + '}' : '';
 }
 
-// ui/style -> { css, errors }. See docs/data-model.md, section 5.
+// ui/style -> { css, errors, tokens }. See docs/data-model.md, section 5.
 function compileStyle(raw) {
   const errors = [];
-  if (raw === null || raw === undefined) return { css: '', errors };
-  if (!isObj(raw)) return { css: '', errors: [DOC.style + ': not an object'] };
   const tokens = new Set();
+  if (raw === null || raw === undefined) return { css: '', errors, tokens };
+  if (!isObj(raw)) return { css: '', errors: [DOC.style + ': not an object'], tokens };
   const tokenDecls = [];
   for (const [name, value] of Object.entries(isObj(raw.tokens) ? raw.tokens : {})) {
     if (!RE.token.test(name)) { errors.push(DOC.style + ': bad token name "' + name + '"'); continue; }
@@ -319,10 +543,10 @@ function compileStyle(raw) {
     if (!m) { errors.push(DOC.style + ': bad class key "' + key + '"'); continue; }
     parts.push(compileRuleSet('.mui-root .c-' + m[1] + (m[2] || ''), decls, DOC.style + ' classes.' + key, tokens, errors));
   }
-  return { css: parts.filter(Boolean).join('\n'), errors };
+  return { css: parts.filter(Boolean).join('\n'), errors, tokens };
 }
 
-// ---------------------------------------------------------------- tree validator
+// ================================================================ validators
 
 // Returns a clean copy of the tree, or null. Bad nodes are dropped; each problem goes to errors.
 function cleanTree(raw, where, errors) {
@@ -378,6 +602,10 @@ function cleanTree(raw, where, errors) {
   return walk(raw, 1, null, '');
 }
 
+function cleanName(v, fallback) {
+  return typeof v === 'string' && v.trim() ? v.trim().slice(0, LIMITS.maxName) : fallback;
+}
+
 function cleanComponents(raw, errors) {
   const map = new Map();
   if (raw === null || raw === undefined) return map;
@@ -386,7 +614,7 @@ function cleanComponents(raw, errors) {
     if (!RE.compId.test(id)) { errors.push(DOC.components + ': bad component id'); continue; }
     if (!isObj(c)) { errors.push(DOC.components + ' › ' + id + ': not an object'); continue; }
     const root = cleanTree(c.root, DOC.components + ' › ' + id, errors);
-    if (root) map.set(id, { name: typeof c.name === 'string' ? c.name.slice(0, LIMITS.maxPageName) : id, root });
+    if (root) map.set(id, { name: cleanName(c.name, id), root });
   }
   return map;
 }
@@ -401,14 +629,34 @@ function cleanPageIndex(raw, errors) {
     if (typeof id !== 'string' || !RE.pageId.test(id)) { errors.push(DOC.pages + ': bad page id'); continue; }
     if (seen.has(id)) { errors.push(DOC.pages + ': duplicate page ' + id); continue; }
     seen.add(id);
-    const it = isObj(items[id]) ? items[id] : {};
-    const name = typeof it.name === 'string' && it.name.trim() ? it.name.slice(0, LIMITS.maxPageName) : id;
-    list.push({ id, name });
+    list.push({ id, name: cleanName(isObj(items[id]) ? items[id].name : undefined, id) });
   }
   return list;
 }
 
-// ---------------------------------------------------------------- renderer
+const cleanStr = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
+const cleanBy = v => (v === 'claude' ? 'claude' : 'user');
+
+// Returns a clean comment, or null. See docs/data-model.md, section 6.
+function cleanComment(id, d) {
+  if (!RE.commentId.test(id) || !isObj(d)) return null;
+  const text = cleanStr(d.text, LIMITS.maxComment);
+  const anchorOk = typeof d.page === 'string' && (RE.pageId.test(d.page) || RE.compId.test(d.page));
+  if (!Number.isInteger(d.n) || d.n < 1 || text === undefined || !anchorOk) return null;
+  const replies = Array.isArray(d.replies) ? d.replies.slice(0, LIMITS.maxReplies)
+    .filter(r => isObj(r) && cleanStr(r.text, LIMITS.maxComment) !== undefined)
+    .map(r => ({ by: cleanBy(r.by), text: r.text, at: cleanStr(r.at, 40) || '' })) : [];
+  return {
+    id, n: d.n, page: d.page, text, replies,
+    node: typeof d.node === 'string' && RE.nodeId.test(d.node) ? d.node : null,
+    kind: COMMENT_KINDS.includes(d.kind) ? d.kind : 'note',
+    status: d.status === 'done' ? 'done' : 'open',
+    waiting: d.waiting === 'claude' || d.waiting === 'user' ? d.waiting : null,
+    by: cleanBy(d.by), at: cleanStr(d.at, 40) || '',
+  };
+}
+
+// ================================================================ renderer
 
 function errorBox(text) {
   const el = document.createElement('div');
@@ -424,10 +672,11 @@ function applyFreeGeometry(el, node, parentType) {
   el.style.left = (p.x_px || 0) + 'px';
   el.style.top = (p.y_px || 0) + 'px';
   if (p.w_px !== undefined) el.style.width = p.w_px + 'px';
-  if (p.h_px !== undefined) el.style.height = p.h_px + 'px';
+  if (p.h_px !== undefined && node.type !== 'frame') el.style.height = p.h_px + 'px';
 }
 
 // node: a clean node from cleanTree. All text goes in with textContent.
+// Nodes inside an instance get no data-node: the instance is selected as one part.
 function renderNode(node, ctx, parentType) {
   const p = node.props;
   if (node.type === 'instance') {
@@ -441,7 +690,7 @@ function renderNode(node, ctx, parentType) {
       el = renderNode(comp.root, ctx, null);
       ctx.refStack.pop();
     }
-    el.dataset.node = node.id;
+    if (!ctx.refStack.length) el.dataset.node = node.id;
     el.dataset.instance = p.ref;
     applyFreeGeometry(el, node, parentType);
     return el;
@@ -469,6 +718,7 @@ function renderNode(node, ctx, parentType) {
     case 'grid': el.style.gridTemplateColumns = 'repeat(' + (p.cols || 2) + ', minmax(0, 1fr))'; break;
     case 'frame': if (p.h_px !== undefined) el.style.height = p.h_px + 'px'; break;
   }
+  if (p.target) el.dataset.target = p.target;
   for (const ch of node.children) {
     const c = renderNode(ch, ctx, node.type);
     if (node.type === 'list') { const li = document.createElement('li'); li.appendChild(c); el.appendChild(li); }
@@ -478,21 +728,64 @@ function renderNode(node, ctx, parentType) {
   return el;
 }
 
-// ---------------------------------------------------------------- application
+// ================================================================ raw tree operations
+// These work on the stored (raw) trees. They find nodes by id and change them in place.
+
+function walkRaw(root, fn) {
+  const stack = [[root, null, -1]];
+  while (stack.length) {
+    const [n, parent, index] = stack.pop();
+    if (!isObj(n)) continue;
+    if (fn(n, parent, index) === false) return;
+    if (Array.isArray(n.children)) for (let i = n.children.length - 1; i >= 0; i--) stack.push([n.children[i], n, i]);
+  }
+}
+function findRaw(root, id) {
+  let hit = null;
+  walkRaw(root, (n, parent, index) => { if (n.id === id) { hit = { node: n, parent, index }; return false; } });
+  return hit;
+}
+function idsOf(root) { const s = new Set(); walkRaw(root, n => { if (typeof n.id === 'string') s.add(n.id); }); return s; }
+function newId(used, type) {
+  const base = NODE_TYPES[type] ? type : 'node';
+  for (;;) { const id = base + '-' + rand(4); if (!used.has(id)) { used.add(id); return id; } }
+}
+function withNewIds(node, used) { const c = clone(node); walkRaw(c, n => { n.id = newId(used, n.type); }); return c; }
+const isContainerRaw = n => isObj(n) && NODE_TYPES[n.type] && NODE_TYPES[n.type].container;
+
+// Frame-child geometry: set when the node is in a frame, remove when it is not.
+function setPlacement(node, inFrame, x_px, y_px) {
+  const props = isObj(node.props) ? node.props : {};
+  const own = NODE_TYPES[node.type] ? NODE_TYPES[node.type].props : {};
+  if (inFrame) { props.x_px = x_px; props.y_px = y_px; }
+  else for (const k of Object.keys(FRAME_CHILD_PROPS)) if (!own[k]) delete props[k];
+  if (Object.keys(props).length) node.props = props; else delete node.props;
+}
+
+// ================================================================ state
 
 const state = {
   store: null,
   readOnly: false,
-  raw: { schema: undefined, style: undefined, components: undefined, pages: undefined },
+  docs: {},                 // path -> stored data (null = missing, undefined = not loaded)
+  comments: new Map(),      // comment id -> stored data
   pageId: null,
-  pageRaw: undefined,
+  target: null,             // { kind: 'page' | 'comp', id }
   unwatchPage: null,
-  lastPage: null,   // page to open when the index arrives (per viewer)
-  viewport_px: 0,   // 0 = fill the work area
+  lastPage: null,           // page to open when the index arrives (per viewer)
+  sel: null,                // selected node id in the target tree
+  tab: 'inspect',
+  preview: false,
+  viewport_px: 0,           // 0 = fill the work area
+  cmFilter: 'open',
+  replyOpen: null,
+  flashComment: null,
+  view: null,               // results of the last render
 };
 
 let shadow = null;
 let renderQueued = false;
+let panelDirty = false;
 
 function queueRender() {
   if (renderQueued) return;
@@ -500,100 +793,1118 @@ function queueRender() {
   requestAnimationFrame(() => { renderQueued = false; render(); });
 }
 
-function render() {
-  const errors = [];
-  const style = compileStyle(state.raw.style);
-  errors.push(...style.errors);
-  const components = cleanComponents(state.raw.components, errors);
-  const pages = cleanPageIndex(state.raw.pages, errors);
-
-  // Schema state.
-  const sv = state.raw.schema && state.raw.schema.version;
-  state.readOnly = state.raw.schema !== null && state.raw.schema !== undefined && sv !== SCHEMA_VERSION;
-  const banner = $('#ro-banner');
-  banner.style.display = state.readOnly ? 'block' : 'none';
-  banner.textContent = state.readOnly
-    ? 'Read-only: the design uses data model version ' + String(sv).slice(0, 20) +
-      '. This page knows version ' + SCHEMA_VERSION + '. Update Mini UI Designer.' : '';
-
-  // Page list.
-  if (!pages.some(pg => pg.id === state.pageId)) selectPage(pages.length ? pages[0].id : null);
-  const ul = $('#page-list');
-  ul.replaceChildren();
-  for (const pg of pages) {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = pg.name;
-    b.dataset.page = pg.id;
-    if (pg.id === state.pageId) b.setAttribute('aria-current', 'page');
-    li.appendChild(b);
-    ul.appendChild(li);
-  }
-
-  // Canvas.
-  const empty = pages.length === 0;
-  $('#empty').style.display = empty ? 'block' : 'none';
-  $('#load-sample').disabled = state.readOnly || state.raw.pages === undefined;
-  const host = $('#canvas-host');
-  host.style.display = empty ? 'none' : 'block';
-  host.style.width = state.viewport_px ? state.viewport_px + 'px' : '100%';
-
-  const base = document.createElement('style');
-  base.textContent = CANVAS_BASE_CSS;
-  const design = document.createElement('style');
-  design.textContent = style.css;
-  const root = document.createElement('div');
-  root.className = 'mui-root';
-  if (state.pageId && state.pageRaw) {
-    const tree = cleanTree(state.pageRaw.root, DOC.page(state.pageId), errors);
-    if (tree) root.appendChild(renderNode(tree, { components, refStack: [] }, null));
-  } else if (state.pageId && state.pageRaw === null) {
-    errors.push(DOC.page(state.pageId) + ': page document is missing');
-  }
-  shadow.replaceChildren(base, design, root);
-
-  // Problems.
-  const pl = $('#problems');
-  pl.replaceChildren();
-  if (!errors.length) {
-    const li = document.createElement('li'); li.className = 'none'; li.textContent = 'None'; pl.appendChild(li);
-  }
-  for (const e of errors.slice(0, 200)) {
-    const li = document.createElement('li'); li.textContent = e; pl.appendChild(li);
-  }
+const targetId = () => (state.target ? state.target.id : null);
+function targetTreeRaw() {
+  const t = state.target;
+  if (!t) return null;
+  if (t.kind === 'page') { const d = state.docs[DOC.page(t.id)]; return isObj(d) ? d.root : null; }
+  const c = state.docs[DOC.components];
+  return isObj(c) && isObj(c.items) && isObj(c.items[t.id]) ? c.items[t.id].root : null;
 }
 
-function selectPage(id) {
-  if (id === state.pageId) return;
-  if (state.unwatchPage) { state.unwatchPage(); state.unwatchPage = null; }
-  state.pageId = id;
-  state.pageRaw = undefined;
-  try { if (id) localStorage.setItem('mini-ui:last-page', id); } catch (e) { /* no storage: not important */ }
-  if (id) state.unwatchPage = state.store.watch(DOC.page(id), d => { state.pageRaw = d; queueRender(); });
+// ================================================================ writes and undo
+
+// One write at a time for each document; only the newest data is written.
+const writers = new Map();
+
+function enqueueWrite(path, data) {
+  let w = writers.get(path);
+  if (!w) { w = { busy: false, has: false, latest: null }; writers.set(path, w); }
+  w.latest = data; w.has = true;
+  if (!w.busy) runWriter(path, w);
+}
+
+async function runWriter(path, w) {
+  w.busy = true;
+  let failed = false;
+  while (w.has) {
+    const d = w.latest; w.has = false;
+    try {
+      if (d === null) await state.store.del(path); else await state.store.set(path, d);
+    } catch (e) {
+      failed = true;
+      setStatus('Write failed on ' + path + ': ' + errText(e), true);
+    }
+  }
+  if (!failed) setStatus('Saved ' + new Date().toLocaleTimeString() + '.');
+  // Read back once, so that the page shows the stored state (also after a refused write).
+  try {
+    const fresh = await state.store.get(path);
+    if (!w.has) applyRemote(path, fresh);
+  } catch (e) { /* the next snapshot corrects it */ }
+  w.busy = w.has;
+  if (w.has) runWriter(path, w);
+}
+
+function applyRemote(path, data) {
+  if (path.startsWith(DOC.comments + '/')) {
+    const id = path.slice(DOC.comments.length + 1);
+    if (data) state.comments.set(id, data); else state.comments.delete(id);
+  } else state.docs[path] = data;
   queueRender();
 }
 
-async function loadSample() {
-  if (state.readOnly) return;
-  const at = nowUtc();
-  const s = SAMPLE;
-  try {
-    // Order from docs/data-model.md, section 7: the index comes last.
-    await state.store.set(DOC.style, s.style);
-    await state.store.set(DOC.components, s.components);
-    for (const [id, root] of Object.entries(s.pages)) {
-      await state.store.set(DOC.page(id), { root, rev: 1, by: 'sample', at });
+const undoStack = [];
+const redoStack = [];
+let tx = null;
+
+function localDoc(path) {
+  if (path.startsWith(DOC.comments + '/')) return state.comments.get(path.slice(DOC.comments.length + 1)) || null;
+  const d = state.docs[path];
+  return d === undefined ? null : d;
+}
+
+function setLocal(path, data) {
+  if (path.startsWith(DOC.comments + '/')) {
+    const id = path.slice(DOC.comments.length + 1);
+    if (data) state.comments.set(id, data); else state.comments.delete(id);
+  } else state.docs[path] = data;
+}
+
+// Change one document. mutate(draft) changes the draft in place, or returns a new document,
+// or returns false to cancel. opts: { undo: false } for no undo entry, { merge: key } to merge nudges.
+function editDoc(path, mutate, opts) {
+  opts = opts || {};
+  if (state.readOnly) { setStatus('Read-only: changes are not possible.', true); return false; }
+  const before = clone(localDoc(path));
+  const draft = clone(before);
+  const res = mutate(draft);
+  if (res === false) return false;
+  const after = res === undefined ? draft : res;
+  if (same(after, before)) return false;
+  setLocal(path, clone(after));
+  enqueueWrite(path, clone(after));
+  if (opts.undo !== false) recordUndo({ path, before, after }, opts.merge);
+  queueRender();
+  return true;
+}
+
+function recordUndo(item, mergeKey) {
+  if (tx) {
+    const ex = tx.items.find(i => i.path === item.path);
+    if (ex) ex.after = item.after; else tx.items.push(item);
+    return;
+  }
+  const top = undoStack[undoStack.length - 1];
+  const now = Date.now();
+  if (mergeKey && top && top.merge === mergeKey && now - top.time < TIMING.undoMerge_ms &&
+      top.items.length === 1 && top.items[0].path === item.path) {
+    top.items[0].after = item.after; top.time = now;
+  } else {
+    undoStack.push({ items: [item], merge: mergeKey || null, time: now });
+    if (undoStack.length > LIMITS.maxUndo) undoStack.shift();
+  }
+  redoStack.length = 0;
+}
+
+// Run several editDoc calls as one undo entry.
+function transact(fn) {
+  tx = { items: [] };
+  try { fn(); } finally {
+    const t = tx; tx = null;
+    if (t.items.length) {
+      undoStack.push({ items: t.items, merge: null, time: Date.now() });
+      if (undoStack.length > LIMITS.maxUndo) undoStack.shift();
+      redoStack.length = 0;
     }
-    await state.store.set(DOC.pages, s.index);
-    await state.store.set(DOC.schema, { version: SCHEMA_VERSION });
-    setStatus('Sample design loaded.');
-  } catch (e) {
-    setStatus('Write failed: ' + (e && (e.message || e.code) || e), true);
   }
 }
 
-// ---------------------------------------------------------------- sample design
+function applyUndo(from, to, key) {
+  if (state.readOnly) return;
+  const entry = from.pop();
+  if (!entry) return;
+  const items = key === 'before' ? entry.items.slice().reverse() : entry.items;
+  for (const it of items) {
+    const data = clone(it[key]);
+    setLocal(it.path, data);
+    enqueueWrite(it.path, data === undefined ? null : data);
+  }
+  to.push(entry);
+  queueRender();
+}
+const undo = () => applyUndo(undoStack, redoStack, 'before');
+const redo = () => applyUndo(redoStack, undoStack, 'after');
+
+// Change the tree of the current target. fn(root) changes it in place, or returns false.
+function editTree(fn, opts) {
+  const t = state.target;
+  if (!t) return false;
+  if (t.kind === 'page') {
+    return editDoc(DOC.page(t.id), doc => {
+      if (!isObj(doc) || !isObj(doc.root)) return false;
+      if (fn(doc.root) === false) return false;
+      doc.rev = (Number.isInteger(doc.rev) ? doc.rev : 0) + 1;
+      doc.by = 'user';
+      doc.at = nowUtc();
+    }, opts);
+  }
+  return editDoc(DOC.components, doc => {
+    const it = isObj(doc) && isObj(doc.items) ? doc.items[t.id] : null;
+    if (!isObj(it) || !isObj(it.root)) return false;
+    if (fn(it.root) === false) return false;
+  }, opts);
+}
+
+// ================================================================ edit operations
+
+function insertNode(parentId, index, node, frameXY) {
+  let ok = false;
+  editTree(root => {
+    const dst = findRaw(root, parentId);
+    if (!dst || !isContainerRaw(dst.node)) return false;
+    if (!Array.isArray(dst.node.children)) dst.node.children = [];
+    const used = idsOf(root);
+    const n = withNewIds(node, used);
+    setPlacement(n, dst.node.type === 'frame', frameXY ? frameXY[0] : 0, frameXY ? frameXY[1] : 0);
+    const i = dst.node.type === 'frame' ? dst.node.children.length : clampInt(index, 0, dst.node.children.length);
+    dst.node.children.splice(i, 0, n);
+    state.sel = n.id;
+    ok = true;
+  });
+  return ok;
+}
+
+function moveNode(id, parentId, index, frameXY) {
+  editTree(root => {
+    const src = findRaw(root, id);
+    const dst = findRaw(root, parentId);
+    if (!src || !src.parent || !dst || !isContainerRaw(dst.node)) return false;
+    if (findRaw(src.node, parentId)) return false;   // not into itself
+    let i = index;
+    src.parent.children.splice(src.index, 1);
+    if (dst.node === src.parent && i > src.index) i--;
+    if (!Array.isArray(dst.node.children)) dst.node.children = [];
+    if (dst.node.type === 'frame') i = dst.node.children.length;   // last child is on top
+    setPlacement(src.node, dst.node.type === 'frame', frameXY ? frameXY[0] : 0, frameXY ? frameXY[1] : 0);
+    dst.node.children.splice(clampInt(i, 0, dst.node.children.length), 0, src.node);
+  });
+}
+
+// Click in the picker: into the selected container, else after the selected node, else into the root.
+function addByClick(node) {
+  const root = targetTreeRaw();
+  if (!isObj(root)) { setStatus('Select or add a page first.', true); return; }
+  const f = state.sel ? findRaw(root, state.sel) : null;
+  if (f && isContainerRaw(f.node)) insertNode(f.node.id, Array.isArray(f.node.children) ? f.node.children.length : 0, node);
+  else if (f && f.parent) insertNode(f.parent.id, f.index + 1, node);
+  else insertNode(root.id, Array.isArray(root.children) ? root.children.length : 0, node);
+}
+
+function deleteSelected() {
+  const root = targetTreeRaw();
+  const f = root && state.sel ? findRaw(root, state.sel) : null;
+  if (!f) return;
+  if (!f.parent) { setStatus('The root element cannot be deleted.', true); return; }
+  const parentId = f.parent.id;
+  editTree(r => { const g = findRaw(r, state.sel); if (!g || !g.parent) return false; g.parent.children.splice(g.index, 1); });
+  state.sel = parentId;
+}
+
+function duplicateSelected() {
+  const root = targetTreeRaw();
+  const f = root && state.sel ? findRaw(root, state.sel) : null;
+  if (!f || !f.parent) return;
+  const xy = f.parent.type === 'frame' && isObj(f.node.props)
+    ? [(f.node.props.x_px || 0) + 16, (f.node.props.y_px || 0) + 16] : null;
+  insertNode(f.parent.id, f.index + 1, f.node, xy);
+}
+
+function reorderSelected(delta) {
+  const root = targetTreeRaw();
+  const f = root && state.sel ? findRaw(root, state.sel) : null;
+  if (!f || !f.parent) return;
+  const j = f.index + delta;
+  if (j < 0 || j >= f.parent.children.length) return;
+  editTree(r => {
+    const g = findRaw(r, state.sel);
+    if (!g || !g.parent) return false;
+    const arr = g.parent.children;
+    [arr[g.index], arr[j]] = [arr[j], arr[g.index]];
+  });
+}
+
+function nudgeSelected(dx_px, dy_px) {
+  const root = targetTreeRaw();
+  const f = root && state.sel ? findRaw(root, state.sel) : null;
+  if (!f || !f.parent || f.parent.type !== 'frame') return false;
+  editTree(r => {
+    const g = findRaw(r, state.sel);
+    if (!g) return false;
+    const p = isObj(g.node.props) ? g.node.props : (g.node.props = {});
+    p.x_px = clampInt((p.x_px || 0) + dx_px, 0, LIMITS.maxGeom_px);
+    p.y_px = clampInt((p.y_px || 0) + dy_px, 0, LIMITS.maxGeom_px);
+  }, { merge: 'nudge:' + state.sel });
+  return true;
+}
+
+function setNodeField(id, key, value) {
+  editTree(root => {
+    const f = findRaw(root, id);
+    if (!f) return false;
+    const n = f.node;
+    if (key === 'class') { if (value) n.class = value; else delete n.class; return; }
+    const props = isObj(n.props) ? n.props : {};
+    if (value === undefined) delete props[key]; else props[key] = value;
+    if (Object.keys(props).length) n.props = props; else delete n.props;
+  });
+}
+
+// ---------------------------------------------------------------- pages
+
+async function addPage() {
+  const name = await ask({ title: 'New page', text: 'Name of the page:', input: '', ok: 'Add' });
+  if (name === null) return;
+  const id = 'p_' + rand(6);
+  transact(() => {
+    editDoc(DOC.page(id), () => ({ root: { id: 'root', type: 'stack', children: [] }, rev: 1, by: 'user', at: nowUtc() }));
+    editDoc(DOC.pages, idx => {
+      idx = isObj(idx) ? idx : {};
+      idx.order = Array.isArray(idx.order) ? idx.order : [];
+      idx.items = isObj(idx.items) ? idx.items : {};
+      idx.order.push(id);
+      idx.items[id] = { name: cleanName(name, 'Page') };
+      return idx;
+    });
+    if (!state.docs[DOC.schema]) editDoc(DOC.schema, () => ({ version: SCHEMA_VERSION }));
+  });
+  selectPage(id);
+}
+
+async function renamePage(id) {
+  const pg = state.view.pages.find(p => p.id === id);
+  const name = await ask({ title: 'Rename page', text: 'New name:', input: pg ? pg.name : '', ok: 'Rename' });
+  if (name === null) return;
+  editDoc(DOC.pages, idx => {
+    if (!isObj(idx)) return false;
+    idx.items = isObj(idx.items) ? idx.items : {};
+    idx.items[id] = Object.assign(isObj(idx.items[id]) ? idx.items[id] : {}, { name: cleanName(name, id) });
+  });
+}
+
+function duplicatePage(id) {
+  const src = state.docs[DOC.page(id)];
+  if (!isObj(src)) return;
+  const pg = state.view.pages.find(p => p.id === id);
+  const nid = 'p_' + rand(6);
+  transact(() => {
+    editDoc(DOC.page(nid), () => ({ root: clone(src.root), rev: 1, by: 'user', at: nowUtc() }));
+    editDoc(DOC.pages, idx => {
+      if (!isObj(idx) || !Array.isArray(idx.order)) return false;
+      idx.items = isObj(idx.items) ? idx.items : {};
+      idx.order.splice(idx.order.indexOf(id) + 1, 0, nid);
+      idx.items[nid] = { name: cleanName((pg ? pg.name : id) + ' copy', nid) };
+    });
+  });
+  selectPage(nid);
+}
+
+async function deletePage(id) {
+  const pg = state.view.pages.find(p => p.id === id);
+  const ok = await ask({ title: 'Delete page', text: 'Delete "' + (pg ? pg.name : id) + '"? Undo can restore it.', ok: 'Delete', danger: true });
+  if (!ok) return;
+  transact(() => {
+    editDoc(DOC.pages, idx => {
+      if (!isObj(idx) || !Array.isArray(idx.order)) return false;
+      idx.order = idx.order.filter(x => x !== id);
+      if (isObj(idx.items)) delete idx.items[id];
+    });
+    editDoc(DOC.page(id), () => null);
+  });
+}
+
+function movePage(id, delta) {
+  editDoc(DOC.pages, idx => {
+    if (!isObj(idx) || !Array.isArray(idx.order)) return false;
+    const i = idx.order.indexOf(id), j = i + delta;
+    if (i < 0 || j < 0 || j >= idx.order.length) return false;
+    [idx.order[i], idx.order[j]] = [idx.order[j], idx.order[i]];
+  });
+}
+
+// ---------------------------------------------------------------- components
+
+async function makeComponent() {
+  const root = targetTreeRaw();
+  const f = root && state.sel ? findRaw(root, state.sel) : null;
+  if (!f || !f.parent || f.node.type === 'instance') return;
+  const name = await ask({ title: 'Make component', text: 'Name of the component:', input: f.node.type, ok: 'Make' });
+  if (name === null) return;
+  const kid = 'k_' + rand(6);
+  const croot = clone(f.node);
+  setPlacement(croot, false);
+  const place = {};
+  if (f.parent.type === 'frame' && isObj(f.node.props)) {
+    for (const k of Object.keys(FRAME_CHILD_PROPS)) if (f.node.props[k] !== undefined) place[k] = f.node.props[k];
+  }
+  const selId = state.sel;
+  transact(() => {
+    editDoc(DOC.components, doc => {
+      doc = isObj(doc) ? doc : {};
+      doc.items = isObj(doc.items) ? doc.items : {};
+      doc.items[kid] = { name: cleanName(name, kid), root: croot };
+      return doc;
+    });
+    editTree(r => {
+      const g = findRaw(r, selId);
+      if (!g || !g.parent) return false;
+      const inst = { id: newId(idsOf(r), 'instance'), type: 'instance', props: Object.assign({ ref: kid }, place) };
+      g.parent.children.splice(g.index, 1, inst);
+      state.sel = inst.id;
+    });
+  });
+}
+
+function editComponent(kid) {
+  if (!state.view.components.has(kid)) return;
+  state.preview = false;
+  setTarget({ kind: 'comp', id: kid });
+}
+
+async function renameComponent(kid) {
+  const c = state.view.components.get(kid);
+  const name = await ask({ title: 'Rename component', text: 'New name:', input: c ? c.name : '', ok: 'Rename' });
+  if (name === null) return;
+  editDoc(DOC.components, doc => {
+    if (!isObj(doc) || !isObj(doc.items) || !isObj(doc.items[kid])) return false;
+    doc.items[kid].name = cleanName(name, kid);
+  });
+}
+
+async function deleteComponent(kid) {
+  const c = state.view.components.get(kid);
+  const ok = await ask({ title: 'Delete component', text: 'Delete "' + (c ? c.name : kid) + '"? Its instances show an error until you undo or replace them.', ok: 'Delete', danger: true });
+  if (!ok) return;
+  if (state.target && state.target.kind === 'comp' && state.target.id === kid) setTarget({ kind: 'page', id: state.pageId });
+  editDoc(DOC.components, doc => {
+    if (!isObj(doc) || !isObj(doc.items)) return false;
+    delete doc.items[kid];
+  });
+}
+
+// ---------------------------------------------------------------- style
+
+function editStyle(fn) {
+  return editDoc(DOC.style, doc => {
+    doc = isObj(doc) ? doc : {};
+    for (const k of ['tokens', 'types', 'classes']) if (!isObj(doc[k])) doc[k] = {};
+    if (fn(doc) === false) return false;
+    for (const part of ['types', 'classes']) for (const [k, v] of Object.entries(doc[part])) {
+      if (isObj(v) && !Object.keys(v).length) delete doc[part][k];
+    }
+    return doc;
+  });
+}
+
+// ---------------------------------------------------------------- comments
+
+function addComment(text, kind) {
+  const t = text.trim();
+  if (!t || !state.target) return;
+  let n = 0;
+  for (const d of state.comments.values()) if (isObj(d) && Number.isInteger(d.n)) n = Math.max(n, d.n);
+  const id = 'c_' + Date.now().toString(36) + rand(4);
+  editDoc(DOC.comment(id), () => ({
+    n: n + 1, page: targetId(), node: state.sel || null, kind, text: t.slice(0, LIMITS.maxComment),
+    status: 'open', waiting: 'claude', by: 'user', at: nowUtc(), replies: [],
+  }), { undo: false });
+  state.flashComment = id;
+}
+
+function changeComment(id, fn) {
+  editDoc(DOC.comment(id), d => { if (!isObj(d)) return false; return fn(d); }, { undo: false });
+}
+
+function replyComment(id, text) {
+  const t = text.trim();
+  if (!t) return;
+  changeComment(id, d => {
+    d.replies = Array.isArray(d.replies) ? d.replies : [];
+    if (d.replies.length >= LIMITS.maxReplies) return false;
+    d.replies.push({ by: 'user', text: t.slice(0, LIMITS.maxComment), at: nowUtc() });
+    d.status = 'open';
+    d.waiting = 'claude';
+  });
+  state.replyOpen = null;
+}
+
+async function deleteComment(c) {
+  const ok = await ask({ title: 'Delete comment', text: 'Delete comment #' + c.n + '? This cannot be undone.', ok: 'Delete', danger: true });
+  if (ok) editDoc(DOC.comment(c.id), () => null, { undo: false });
+}
+
+// ================================================================ dialog
+
+let dlgResolve = null;
+
+// Returns the text (input dialog), true (confirm dialog), or null (cancel).
+function ask(o) {
+  const box = $('#dlg');
+  $('#dlg-title').textContent = o.title;
+  $('#dlg-text').textContent = o.text || '';
+  const inp = $('#dlg-input');
+  const hasInput = typeof o.input === 'string';
+  inp.hidden = !hasInput;
+  inp.value = hasInput ? o.input : '';
+  const ok = $('#dlg-ok');
+  ok.textContent = o.ok || 'OK';
+  ok.className = 'btn ' + (o.danger ? 'danger' : 'primary');
+  box.hidden = false;
+  setTimeout(() => (hasInput ? inp : ok).focus(), 0);
+  if (hasInput) inp.select();
+  return new Promise(res => {
+    dlgResolve = v => {
+      box.hidden = true; dlgResolve = null;
+      if (v && hasInput) { const s = inp.value.trim(); res(s ? s : null); } else res(v ? true : null);
+    };
+  });
+}
+
+// ================================================================ rendering the editor
+
+function render() {
+  const errors = [];
+  const style = compileStyle(state.docs[DOC.style]);
+  errors.push(...style.errors);
+  const components = cleanComponents(state.docs[DOC.components], errors);
+  const pages = cleanPageIndex(state.docs[DOC.pages], errors);
+  const comments = [];
+  for (const [id, d] of state.comments) { const c = cleanComment(id, d); if (c) comments.push(c); else errors.push(DOC.comment(id) + ': not a valid comment'); }
+  comments.sort((a, b) => a.n - b.n);
+
+  // Schema state.
+  const schema = state.docs[DOC.schema];
+  const sv = isObj(schema) ? schema.version : undefined;
+  state.readOnly = schema !== null && schema !== undefined && sv !== SCHEMA_VERSION;
+  const ro = $('#ro-banner');
+  ro.style.display = state.readOnly ? 'flex' : 'none';
+  ro.textContent = state.readOnly ? 'Read-only: the design uses data model version ' + String(sv).slice(0, 20) +
+    '. This page knows version ' + SCHEMA_VERSION + '. Update Mini UI Designer.' : '';
+
+  // Target.
+  if (state.docs[DOC.pages] !== undefined && !pages.some(p => p.id === state.pageId)) {
+    selectPage(pages.length ? pages[0].id : null);
+  }
+  if (state.target && state.target.kind === 'comp' && !components.has(state.target.id)) {
+    state.target = state.pageId ? { kind: 'page', id: state.pageId } : null;
+    state.sel = null;
+  }
+  const t = state.target;
+  let tree = null;
+  if (t && t.kind === 'page') {
+    const d = state.docs[DOC.page(t.id)];
+    if (d === null) errors.push(DOC.page(t.id) + ': page document is missing');
+    else if (isObj(d)) tree = cleanTree(d.root, DOC.page(t.id), errors);
+  } else if (t && t.kind === 'comp') tree = components.get(t.id).root;
+  if (state.sel && !(tree && findRaw(tree, state.sel))) state.sel = null;
+
+  state.view = { style, components, pages, comments, tree, errors };
+
+  const cb = $('#comp-banner');
+  cb.style.display = t && t.kind === 'comp' ? 'flex' : 'none';
+  if (t && t.kind === 'comp') $('#comp-name').textContent = components.get(t.id).name;
+
+  renderPageList();
+  renderCompList();
+  renderLayers();
+  renderCanvas();
+  renderPanel();
+  renderProblems();
+  $('#undo').disabled = state.readOnly || !undoStack.length;
+  $('#redo').disabled = state.readOnly || !redoStack.length;
+  $('#preview').setAttribute('aria-pressed', String(state.preview));
+  const open = comments.filter(c => c.page === targetId() && c.status === 'open').length;
+  $('#cm-count').textContent = open ? '(' + open + ')' : '';
+}
+
+function renderPageList() {
+  const { pages } = state.view;
+  const ul = $('#page-list');
+  ul.replaceChildren();
+  pages.forEach((pg, i) => {
+    const cur = state.target && state.target.kind === 'page' && pg.id === state.pageId;
+    const li = h('li', null, h('button', { type: 'button', class: 'row-btn', 'aria-current': cur ? 'true' : 'false',
+      title: pg.name, onclick: () => selectPage(pg.id) }, pg.name));
+    if (cur && !state.preview) {
+      li.append(h('div', { class: 'page-actions' },
+        h('button', { type: 'button', class: 'lnk', onclick: () => renamePage(pg.id) }, 'Rename'),
+        h('button', { type: 'button', class: 'lnk', onclick: () => duplicatePage(pg.id) }, 'Duplicate'),
+        i > 0 ? h('button', { type: 'button', class: 'lnk', title: 'Move up', onclick: () => movePage(pg.id, -1) }, 'Up') : null,
+        i < pages.length - 1 ? h('button', { type: 'button', class: 'lnk', title: 'Move down', onclick: () => movePage(pg.id, 1) }, 'Down') : null,
+        h('button', { type: 'button', class: 'lnk danger', onclick: () => deletePage(pg.id) }, 'Delete')));
+    }
+    ul.append(li);
+  });
+  $('#page-add').disabled = state.readOnly;
+}
+
+function renderCompList() {
+  const ul = $('#comp-list');
+  ul.replaceChildren();
+  const { components } = state.view;
+  if (!components.size) ul.append(h('li', { class: 'hint' }, 'None. Select an element, then "Make component".'));
+  for (const [kid, c] of components) {
+    const pick = h('button', { type: 'button', class: 'pick', title: 'Click or drag to place "' + c.name + '"' }, c.name);
+    const node = () => ({ id: 'x', type: 'instance', props: { ref: kid } });
+    pick.addEventListener('pointerdown', e => startPress(e, { kind: 'new', label: c.name, node: node() }));
+    pick.addEventListener('click', e => { if (e.detail === 0 && !state.readOnly && !state.preview) addByClick(node()); });
+    ul.append(h('li', { class: 'comp-row' }, pick,
+      h('button', { type: 'button', class: 'lnk', onclick: () => editComponent(kid) }, 'Edit'),
+      h('button', { type: 'button', class: 'lnk danger', onclick: () => deleteComponent(kid) }, 'Delete')));
+  }
+}
+
+function nodeLabel(n) {
+  const p = n.props || {};
+  let s = p.text || p.alt || p.placeholder || '';
+  if (n.type === 'instance') { const c = state.view.components.get(p.ref); s = c ? c.name : p.ref; }
+  else if (!s && n.classes && n.classes.length) s = '.' + n.classes[0];
+  return s.length > 28 ? s.slice(0, 27) + '…' : s;
+}
+
+function renderLayers() {
+  const box = $('#layers');
+  box.replaceChildren();
+  const { tree } = state.view;
+  if (!tree) return;
+  const walk = (n, depth) => {
+    box.append(h('button', { type: 'button', class: 'row-btn', 'aria-current': n.id === state.sel ? 'true' : 'false',
+      style: 'padding-left:' + (6 + depth * 12) + 'px', onclick: () => select(n.id) },
+      n.type, ' ', h('span', { class: 'lt' }, nodeLabel(n))));
+    for (const c of n.children) walk(c, depth + 1);
+  };
+  walk(tree, 0);
+}
+
+function renderProblems() {
+  const pl = $('#problems');
+  pl.replaceChildren();
+  const { errors } = state.view;
+  if (!errors.length) pl.append(h('li', { class: 'none' }, 'None'));
+  for (const e of errors.slice(0, LIMITS.maxProblems)) pl.append(h('li', null, e));
+  if (errors.length > LIMITS.maxProblems) pl.append(h('li', null, '… ' + (errors.length - LIMITS.maxProblems) + ' more'));
+}
+
+function renderCanvas() {
+  const { style, components, pages, tree } = state.view;
+  const loaded = state.docs[DOC.pages] !== undefined;
+  const empty = loaded && pages.length === 0;
+  $('#empty').style.display = empty ? 'block' : 'none';
+  $('#load-sample').disabled = state.readOnly;
+  const host = $('#canvas-host');
+  host.style.display = empty || !loaded ? 'none' : 'block';
+  host.style.width = state.viewport_px ? state.viewport_px + 'px' : '100%';
+
+  const root = h('div', { class: 'mui-root' + (state.preview ? '' : ' mui-edit') });
+  if (tree) root.appendChild(renderNode(tree, { components, refStack: [] }, null));
+  shadow.replaceChildren(h('style', { text: CANVAS_BASE_CSS }), h('style', { text: style.css }), root);
+  if (state.sel) { const el = nodeEl(state.sel); if (el) el.classList.add('mui-sel'); }
+  if (!state.preview) renderPins(root);
+}
+
+const nodeEl = id => shadow.querySelector('.mui-root [data-node="' + id + '"]');
+
+function renderPins(root) {
+  const layer = h('div', { class: 'mui-pins' });
+  root.appendChild(layer);
+  const perNode = new Map();
+  for (const c of state.view.comments) {
+    if (c.page !== targetId() || c.status !== 'open') continue;
+    const key = c.node || '';
+    const k = perNode.get(key) || 0;
+    perNode.set(key, k + 1);
+    layer.append(h('button', { type: 'button', class: 'mui-pin' + (c.waiting === 'user' ? ' user' : ''),
+      title: c.text.slice(0, 120), dataset: { comment: c.id, anchor: key, slot: String(k) } }, '#' + c.n));
+  }
+  positionPins();
+}
+
+function positionPins() {
+  const root = shadow && shadow.querySelector('.mui-root');
+  if (!root) return;
+  const rr = root.getBoundingClientRect();
+  for (const pin of shadow.querySelectorAll('.mui-pin')) {
+    const el = pin.dataset.anchor ? nodeEl(pin.dataset.anchor) : root.firstElementChild;
+    if (!el) { pin.style.display = 'none'; continue; }
+    const r = el.getBoundingClientRect();
+    pin.style.display = '';
+    pin.style.left = Math.max(0, r.right - rr.left - 24 - Number(pin.dataset.slot) * 26) + 'px';
+    pin.style.top = Math.max(0, r.top - rr.top - 8) + 'px';
+  }
+}
+
+// ---------------------------------------------------------------- right panel
+
+function renderPanel() {
+  const panel = $('#panel');
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
+  // Do not rebuild the fields while the user types in them.
+  const ae = document.activeElement;
+  if (ae && panel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { panelDirty = true; return; }
+  panelDirty = false;
+  const scroll = panel.parentElement.scrollTop;
+  panel.replaceChildren(...(state.tab === 'style' ? styleTab() : state.tab === 'comments' ? commentsTab() : inspectTab()));
+  panel.parentElement.scrollTop = scroll;
+  if (state.flashComment) {
+    const el = panel.querySelector('[data-cm="' + state.flashComment + '"]');
+    if (el) el.scrollIntoView({ block: 'nearest' });
+    state.flashComment = null;
+  }
+}
+
+function propControl(id, key, raw, check) {
+  const f = FIELD[key] || { label: key };
+  const cur = raw === undefined ? '' : raw;
+  const errBox = h('div', { class: 'err' });
+  const commit = v => {
+    if (v === '' || v === undefined) {
+      if (key === 'ref') { errBox.textContent = 'A component is required.'; return; }
+      setNodeField(id, key, undefined); return;
+    }
+    const c = check(v);
+    if (c === undefined) { errBox.textContent = 'Not a valid value.'; return; }
+    errBox.textContent = '';
+    setNodeField(id, key, c);
+  };
+  let ctl;
+  const ui = f.ui || 'text';
+  if (ui === 'textarea') ctl = h('textarea', { value: String(cur), onchange: e => commit(e.target.value) });
+  else if (ui === 'number') ctl = h('input', { type: 'number', step: '1', value: String(cur), onchange: e => commit(e.target.value === '' ? '' : Number(e.target.value)) });
+  else if (ui === 'select') {
+    ctl = h('select', { onchange: e => commit(f.num ? Number(e.target.value) : e.target.value) },
+      h('option', { value: '' }, '(default)'),
+      f.options.map(o => h('option', { value: String(o), selected: String(o) === String(cur) }, String(o))));
+  } else if (ui === 'page') {
+    ctl = h('select', { onchange: e => commit(e.target.value) }, h('option', { value: '' }, '(none)'),
+      state.view.pages.map(pg => h('option', { value: pg.id, selected: pg.id === cur }, pg.name)));
+  } else if (ui === 'comp') {
+    ctl = h('select', { onchange: e => commit(e.target.value) },
+      [...state.view.components].map(([kid, c]) => h('option', { value: kid, selected: kid === cur }, c.name)));
+  } else ctl = h('input', { type: 'text', value: String(cur), onchange: e => commit(e.target.value) });
+  ctl.id = 'f-' + key;
+  return h('div', { class: 'field' }, h('label', { for: ctl.id }, f.label), ctl, errBox);
+}
+
+function inspectTab() {
+  const out = [];
+  const root = targetTreeRaw();
+  if (!state.target || !root) {
+    out.push(h('p', { class: 'meta' }, 'No page. Add a page or load the sample design.'));
+    return out;
+  }
+  const f = state.sel ? findRaw(root, state.sel) : null;
+  if (!f) {
+    out.push(h('h3', null, 'Selection'), h('p', { class: 'meta' }, 'Nothing selected. Click an element on the canvas or in Layers.'));
+    out.push(h('h3', null, 'Keys'), h('ul', { class: 'keys' },
+      h('li', null, h('kbd', null, 'Del'), ' delete'), h('li', null, h('kbd', null, 'Ctrl+D'), ' duplicate'),
+      h('li', null, h('kbd', null, 'Alt+↑/↓'), ' move earlier or later'), h('li', null, h('kbd', null, 'Arrows'), ' nudge in a free frame (Shift: 10 px)'),
+      h('li', null, h('kbd', null, 'Esc'), ' select the parent'), h('li', null, h('kbd', null, 'Ctrl+Z'), ' undo, ', h('kbd', null, 'Ctrl+Shift+Z'), ' redo')));
+    return out;
+  }
+  const n = f.node;
+  const spec = NODE_TYPES[n.type];
+  if (!spec) { out.push(h('p', { class: 'meta' }, 'Unknown type. See Problems.')); return out; }
+  out.push(h('h3', null, n.type), h('p', { class: 'meta' }, 'id ', h('code', null, String(n.id))));
+  const isRoot = !f.parent;
+  out.push(h('div', { class: 'actions' },
+    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || f.index === 0, onclick: () => reorderSelected(-1) }, 'Up'),
+    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || f.index === f.parent.children.length - 1, onclick: () => reorderSelected(1) }, 'Down'),
+    h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: duplicateSelected }, 'Duplicate'),
+    h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: () => select(f.parent.id) }, 'Parent'),
+    n.type === 'instance'
+      ? h('button', { type: 'button', class: 'btn sm', onclick: () => editComponent(n.props && n.props.ref) }, 'Edit component')
+      : h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: makeComponent }, 'Make component'),
+    h('button', { type: 'button', class: 'btn sm', onclick: () => { state.tab = 'comments'; queueRender(); setTimeout(() => { const t = $('#new-cm'); if (t) t.focus(); }, 30); } }, 'Comment'),
+    h('button', { type: 'button', class: 'btn sm danger', disabled: isRoot, onclick: deleteSelected }, 'Delete')));
+
+  const props = isObj(n.props) ? n.props : {};
+  for (const [key, check] of Object.entries(spec.props)) out.push(propControl(n.id, key, props[key], check));
+
+  if (n.type !== 'instance') {
+    const errBox = h('div', { class: 'err' });
+    const ctl = h('input', { type: 'text', id: 'f-class', value: typeof n.class === 'string' ? n.class : '', placeholder: 'e.g. btn-primary',
+      onchange: e => {
+        const names = e.target.value.split(/\s+/).filter(Boolean);
+        if (names.length > LIMITS.maxClasses || names.some(c => !RE.className.test(c))) {
+          errBox.textContent = 'Use up to ' + LIMITS.maxClasses + ' names: lowercase letters, digits and "-", starting with a letter.'; return;
+        }
+        setNodeField(n.id, 'class', names.join(' '));
+      } });
+    out.push(h('div', { class: 'field' }, h('label', { for: 'f-class' }, 'Classes (design)'), ctl, errBox));
+  }
+
+  if (f.parent && f.parent.type === 'frame') {
+    out.push(h('h3', null, 'Position in frame (px)'));
+    const geo = h('div', { class: 'geo' });
+    for (const k of ['x_px', 'y_px', 'w_px', 'h_px']) {
+      if (spec.props[k]) continue;   // a frame's own h_px is shown above
+      const v = props[k];
+      geo.append(h('div', { class: 'field' }, h('label', null, k.replace('_px', '')),
+        h('input', { type: 'number', step: '1', value: v === undefined ? '' : String(v),
+          onchange: e => {
+            const s = e.target.value;
+            if (s === '') { if (k === 'w_px' || k === 'h_px') setNodeField(n.id, k, undefined); return; }
+            const c = FRAME_CHILD_PROPS[k](Number(s));
+            if (c !== undefined) setNodeField(n.id, k, c); else e.target.setCustomValidity('Not valid');
+          } })));
+    }
+    out.push(geo);
+  }
+  out.push(h('p', { class: 'hint' }, 'Style the type and the classes in the Style tab.'));
+  return out;
+}
+
+// One editable rule set (types.<type> or classes.<key>).
+function ruleBox(part, key, title, decls) {
+  const rows = [];
+  for (const [prop, val] of Object.entries(isObj(decls) ? decls : {})) {
+    rows.push(h('div', { class: 'kv' }, h('span', { class: 'k', title: prop }, prop),
+      h('input', { type: 'text', value: String(val), 'aria-label': prop,
+        onchange: e => editStyle(s => { s[part][key] = isObj(s[part][key]) ? s[part][key] : {}; if (e.target.value.trim()) s[part][key][prop] = e.target.value.trim(); else delete s[part][key][prop]; }) }),
+      h('button', { type: 'button', class: 'lnk danger', title: 'Remove', onclick: () => editStyle(s => { if (isObj(s[part][key])) delete s[part][key][prop]; else return false; }) }, '×')));
+  }
+  const sel = h('select', { 'aria-label': 'Property' }, CSS_PROPS.map(p => h('option', { value: p }, p)));
+  const val = h('input', { type: 'text', placeholder: 'value or {token}', 'aria-label': 'Value' });
+  const add = () => {
+    if (!val.value.trim()) return;
+    editStyle(s => { s[part][key] = isObj(s[part][key]) ? s[part][key] : {}; s[part][key][sel.value] = val.value.trim(); });
+  };
+  val.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+  rows.push(h('div', { class: 'kv' }, sel, val, h('button', { type: 'button', class: 'lnk', onclick: add }, 'Add')));
+  return h('div', { class: 'rule' }, h('div', { class: 'rule-h' }, title), rows);
+}
+
+function styleTab() {
+  const out = [];
+  const raw = isObj(state.docs[DOC.style]) ? state.docs[DOC.style] : {};
+  const types = isObj(raw.types) ? raw.types : {};
+  const classes = isObj(raw.classes) ? raw.classes : {};
+  const root = targetTreeRaw();
+  const f = root && state.sel ? findRaw(root, state.sel) : null;
+
+  if (f && NODE_TYPES[f.node.type] && f.node.type !== 'instance') {
+    out.push(h('h3', null, 'Rules for the selection'));
+    out.push(ruleBox('types', f.node.type, 'Type: ' + f.node.type + ' (all ' + f.node.type + ' elements)', types[f.node.type]));
+    const names = typeof f.node.class === 'string' ? f.node.class.split(/\s+/).filter(c => RE.className.test(c)) : [];
+    for (const c of names) {
+      out.push(ruleBox('classes', c, 'Class: ' + c, classes[c]));
+      for (const ps of [':hover', ':focus', ':active']) if (classes[c + ps]) out.push(ruleBox('classes', c + ps, 'Class: ' + c + ps, classes[c + ps]));
+    }
+    if (!names.length) out.push(h('p', { class: 'hint' }, 'Add a class in the Inspect tab to style only this element.'));
+  } else {
+    out.push(h('p', { class: 'meta' }, 'Select an element to edit its type and class rules.'));
+  }
+
+  out.push(h('h3', null, 'Tokens'));
+  for (const [name, v] of Object.entries(isObj(raw.tokens) ? raw.tokens : {})) {
+    const sv = String(v);
+    const txt = h('input', { type: 'text', value: sv, 'aria-label': name,
+      onchange: e => editStyle(s => { if (e.target.value.trim()) s.tokens[name] = e.target.value.trim(); else return false; }) });
+    const vv = h('span', { class: 'vv' }, txt);
+    if (RE.hexColor.test(sv)) vv.prepend(h('input', { type: 'color', value: sv.toLowerCase(), 'aria-label': name + ' color',
+      onchange: e => editStyle(s => { s.tokens[name] = e.target.value; }) }));
+    out.push(h('div', { class: 'kv' }, h('span', { class: 'k', title: name }, name), vv,
+      h('button', { type: 'button', class: 'lnk danger', title: 'Remove', onclick: () => editStyle(s => { delete s.tokens[name]; }) }, '×')));
+  }
+  const tn = h('input', { type: 'text', placeholder: 'color.accent', 'aria-label': 'Token name' });
+  const tv = h('input', { type: 'text', placeholder: '#e8590c', 'aria-label': 'Token value' });
+  const terr = h('div', { class: 'ferr' });
+  const addTok = () => {
+    const name = tn.value.trim();
+    if (!RE.token.test(name)) { terr.textContent = 'Name: lowercase words separated by ".", e.g. space.3'; return; }
+    if (cleanCssValue(tv.value, null).err) { terr.textContent = 'Value: ' + cleanCssValue(tv.value, null).err; return; }
+    editStyle(s => { s.tokens[name] = tv.value.trim(); });
+  };
+  tv.addEventListener('keydown', e => { if (e.key === 'Enter') addTok(); });
+  out.push(h('div', { class: 'kv' }, tn, tv, h('button', { type: 'button', class: 'lnk', onclick: addTok }, 'Add')), terr);
+  out.push(h('p', { class: 'hint' }, 'Use a token in a value as {name}, e.g. {color.primary}.'));
+
+  out.push(h('h3', null, 'All style data (JSON)'));
+  const ta = h('textarea', { class: 'raw', spellcheck: 'false', 'aria-label': 'Style JSON', value: JSON.stringify(raw, null, 2) });
+  const rerr = h('div', { class: 'ferr' });
+  out.push(ta, rerr, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn sm primary', onclick: () => {
+    let d;
+    try { d = JSON.parse(ta.value); } catch (e) { rerr.textContent = 'Not valid JSON: ' + errText(e); return; }
+    if (!isObj(d)) { rerr.textContent = 'The style must be a JSON object.'; return; }
+    rerr.textContent = '';
+    editDoc(DOC.style, () => d);
+    ta.blur();
+  } }, 'Apply JSON')));
+  return out;
+}
+
+function commentsTab() {
+  const out = [];
+  if (!state.target) { out.push(h('p', { class: 'meta' }, 'No page.')); return out; }
+  const tree = state.view.tree;
+  const sel = state.sel && tree ? findRaw(tree, state.sel) : null;
+  const where = sel ? sel.node.type + ' "' + (nodeLabel(sel.node) || sel.node.id) + '"' : 'this ' + (state.target.kind === 'comp' ? 'component' : 'page');
+  const kindSel = h('select', { 'aria-label': 'Kind' }, COMMENT_KINDS.map(k => h('option', { value: k }, k)));
+  const ta = h('textarea', { id: 'new-cm', placeholder: 'Comment on ' + where + '…' });
+  const post = () => { addComment(ta.value, kindSel.value); ta.value = ''; ta.blur(); };
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) post(); });
+  out.push(h('div', { class: 'new-cm' }, h('p', { class: 'meta' }, 'New comment on ', h('b', null, where)), ta,
+    h('div', { class: 'actions' }, kindSel, h('button', { type: 'button', class: 'btn sm primary', disabled: state.readOnly, onclick: post }, 'Add comment'))));
+
+  const all = state.view.comments.filter(c => c.page === targetId());
+  const list = state.cmFilter === 'open' ? all.filter(c => c.status === 'open') : all;
+  out.push(h('div', { class: 'actions' }, h('span', { class: 'seg' },
+    h('button', { type: 'button', 'aria-pressed': String(state.cmFilter === 'open'), onclick: () => { state.cmFilter = 'open'; queueRender(); } }, 'Open'),
+    h('button', { type: 'button', 'aria-pressed': String(state.cmFilter === 'all'), onclick: () => { state.cmFilter = 'all'; queueRender(); } }, 'All (' + all.length + ')'))));
+  if (!list.length) out.push(h('p', { class: 'meta' }, 'No comments.'));
+  for (const c of list) {
+    const anchor = c.node ? (tree && findRaw(tree, c.node) ? c.node : null) : '';
+    const box = h('div', { class: 'cm' + (c.status === 'done' ? ' done' : ''), dataset: { cm: c.id } },
+      h('div', { class: 'cm-h' }, h('span', { class: 'cm-n' }, '#' + c.n), c.kind, '·', c.by,
+        c.status === 'done' ? 'done' : (c.waiting ? h('span', { class: 'wait' + (c.waiting === 'user' ? ' user' : '') }, 'waiting for ' + (c.waiting === 'user' ? 'you' : 'Claude')) : 'open'),
+        c.node ? (anchor ? h('button', { type: 'button', class: 'lnk', onclick: () => select(c.node) }, 'on ' + c.node) : h('span', null, 'element removed')) : null),
+      h('div', { class: 'cm-t' }, c.text),
+      c.replies.map(r => h('div', { class: 'cm-r' }, h('b', null, r.by), h('div', { class: 'cm-t' }, r.text))));
+    if (state.replyOpen === c.id) {
+      const rt = h('textarea', { placeholder: 'Reply…', style: 'width:100%;min-height:50px' });
+      rt.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) replyComment(c.id, rt.value); });
+      box.append(rt, h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn sm primary', onclick: () => replyComment(c.id, rt.value) }, 'Send'),
+        h('button', { type: 'button', class: 'btn sm', onclick: () => { state.replyOpen = null; queueRender(); } }, 'Cancel')));
+      setTimeout(() => rt.focus(), 0);
+    } else {
+      box.append(h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'lnk', onclick: () => { state.replyOpen = c.id; queueRender(); } }, 'Reply'),
+        c.status === 'open'
+          ? h('button', { type: 'button', class: 'lnk', onclick: () => changeComment(c.id, d => { d.status = 'done'; d.waiting = null; }) }, 'Done')
+          : h('button', { type: 'button', class: 'lnk', onclick: () => changeComment(c.id, d => { d.status = 'open'; d.waiting = 'claude'; }) }, 'Reopen'),
+        h('button', { type: 'button', class: 'lnk danger', onclick: () => deleteComment(c) }, 'Delete')));
+    }
+    out.push(box);
+  }
+  return out;
+}
+
+// ================================================================ selection and targets
+
+function select(id) {
+  state.sel = id || null;
+  queueRender();
+}
+
+function setTarget(t) {
+  state.target = t;
+  state.sel = null;
+  state.replyOpen = null;
+  queueRender();
+}
+
+function selectPage(id) {
+  if (id !== state.pageId) {
+    if (state.unwatchPage) { state.unwatchPage(); state.unwatchPage = null; }
+    state.pageId = id;
+    try { if (id) localStorage.setItem('mini-ui:last-page', id); } catch (e) { /* no storage: not important */ }
+    if (id) {
+      const path = DOC.page(id);
+      state.unwatchPage = state.store.watch(path, d => {
+        const w = writers.get(path);
+        if (w && w.busy) return;   // our own write is in progress; the read-back applies the result
+        state.docs[path] = d; queueRender();
+      });
+    }
+  }
+  setTarget(id ? { kind: 'page', id } : null);
+}
+
+// ================================================================ canvas pointer handling
+
+let press = null;   // { kind: 'move' | 'new', id?, node?, label, x0, y0, active, grab: [dx, dy] }
+let hoverEl = null;
+
+// A press on the canvas or the picker calls preventDefault (no focus, no text selection).
+// So blur a focused field first: its change event commits the value, and the panel can refresh.
+function blurFields() {
+  const ae = document.activeElement;
+  if (ae && ae !== document.body && typeof ae.blur === 'function') ae.blur();
+}
+
+function startPress(e, p) {
+  if (e.button !== 0 || state.readOnly || state.preview) return;
+  e.preventDefault();
+  blurFields();
+  press = Object.assign({ x0: e.clientX, y0: e.clientY, active: false, drop: null, grab: [0, 0] }, p);
+}
+
+function onCanvasPointerDown(e) {
+  if (state.preview) return;
+  const pin = e.target.closest('.mui-pin');
+  if (pin) {
+    e.preventDefault();
+    const c = state.view.comments.find(x => x.id === pin.dataset.comment);
+    if (c && c.node) state.sel = c.node;
+    state.tab = 'comments'; state.cmFilter = 'open'; state.flashComment = pin.dataset.comment;
+    queueRender();
+    return;
+  }
+  e.preventDefault();   // no focus, no text selection in edit mode
+  blurFields();
+  const el = e.target.closest('[data-node]');
+  if (!el) { select(null); return; }
+  const id = el.dataset.node;
+  select(id);
+  const root = targetTreeRaw();
+  const f = root ? findRaw(root, id) : null;
+  if (!f || !f.parent) return;   // the root does not move
+  const r = el.getBoundingClientRect();
+  startPress(e, { kind: 'move', id, label: f.node.type, grab: [e.clientX - r.left, e.clientY - r.top] });
+}
+
+const axisOf = type => (type === 'row' || type === 'nav' ? 'x' : type === 'grid' ? 'grid' : 'y');
+
+function childEls(el) { return [...el.querySelectorAll(':scope > [data-node], :scope > li > [data-node]')]; }
+
+function indexAt(el, axis, x, y) {
+  const kids = childEls(el);
+  for (let i = 0; i < kids.length; i++) {
+    const r = kids[i].getBoundingClientRect();
+    if (axis === 'y' && y < r.top + r.height / 2) return i;
+    if (axis === 'x' && x < r.left + r.width / 2) return i;
+    if (axis === 'grid' && (y < r.top || (y <= r.bottom && x < r.left + r.width / 2))) return i;
+  }
+  return kids.length;
+}
+
+// Returns { parent, index, frameXY, el, line } or null.
+function dropAt(x, y) {
+  const root = targetTreeRaw();
+  const hit = shadow.elementFromPoint(x, y);
+  const mroot = shadow.querySelector('.mui-root');
+  if (!root || !hit || !mroot || !mroot.contains(hit)) return null;
+  let el = hit.closest('[data-node]');
+  while (el) {
+    const id = el.dataset.node;
+    const f = findRaw(root, id);
+    const parentEl = el.parentElement && el.parentElement.closest('[data-node]');
+    const moving = press.kind === 'move' ? findRaw(root, press.id) : null;
+    if (press.kind === 'move' && !moving) return null;
+    if (!f || (moving && findRaw(moving.node, id))) { el = parentEl; continue; }
+    const r = el.getBoundingClientRect();
+    const container = isContainerRaw(f.node);
+    const pAxis = f.parent ? axisOf(f.parent.type) : 'y';
+    const nearX = x < r.left + TIMING.edgeZone_px || x > r.right - TIMING.edgeZone_px;
+    const nearY = y < r.top + TIMING.edgeZone_px || y > r.bottom - TIMING.edgeZone_px;
+    const nearEdge = f.parent && f.parent.type !== 'frame' &&
+      (pAxis === 'x' ? nearX : pAxis === 'y' ? nearY : nearX || nearY);
+    if (container && !nearEdge) {
+      if (f.node.type === 'frame') {
+        const fx = clampInt(x - r.left - press.grab[0], 0, LIMITS.maxGeom_px);
+        const fy = clampInt(y - r.top - press.grab[1], 0, LIMITS.maxGeom_px);
+        return { parent: id, index: 0, frameXY: [fx, fy], el };
+      }
+      const axis = axisOf(f.node.type);
+      const index = indexAt(el, axis, x, y);
+      return { parent: id, index, el, line: lineFor(el, axis, index) };
+    }
+    if (!f.parent) return null;
+    if (f.parent.type === 'frame') { el = parentEl; continue; }
+    const after = pAxis === 'y' ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
+    const index = f.index + (after ? 1 : 0);
+    return { parent: f.parent.id, index, el: parentEl, line: lineFor(parentEl, pAxis, index) };
+  }
+  return null;
+}
+
+// Drop indicator: a line before child #index, in client coordinates.
+function lineFor(el, axis, index) {
+  const kids = childEls(el);
+  if (!kids.length) return null;   // empty container: the outline shows the target
+  const ref = kids[Math.min(index, kids.length - 1)].getBoundingClientRect();
+  const end = index >= kids.length;
+  if (axis === 'y') return { x: ref.left, y: (end ? ref.bottom : ref.top) - 2, w: ref.width, h: 4 };
+  return { x: (end ? ref.right : ref.left) - 2, y: ref.top, w: 4, h: ref.height };
+}
+
+let dropEl = null;
+function showDrop(d) {
+  if (dropEl && (!d || d.el !== dropEl)) { dropEl.classList.remove('mui-drop'); dropEl = null; }
+  const line = $('#drop-line');
+  if (!d) { line.style.display = 'none'; return; }
+  if (d.el) { d.el.classList.add('mui-drop'); dropEl = d.el; }
+  if (d.line) Object.assign(line.style, { display: 'block', left: d.line.x + 'px', top: d.line.y + 'px', width: d.line.w + 'px', height: d.line.h + 'px' });
+  else line.style.display = 'none';
+}
+
+function onPointerMove(e) {
+  if (!press) {
+    if (state.preview || !shadow) return;
+    const hit = e.composedPath && e.composedPath()[0];
+    const el = hit && hit.closest && shadow.contains(hit) ? hit.closest('[data-node]') : null;
+    if (el !== hoverEl) {
+      if (hoverEl) hoverEl.classList.remove('mui-hov');
+      hoverEl = el;
+      if (el) el.classList.add('mui-hov');
+    }
+    return;
+  }
+  if (!press.active) {
+    if (Math.hypot(e.clientX - press.x0, e.clientY - press.y0) < TIMING.dragStart_px) return;
+    press.active = true;
+    document.body.classList.add('dragging');
+    if (hoverEl) { hoverEl.classList.remove('mui-hov'); hoverEl = null; }
+  }
+  const g = $('#ghost');
+  g.textContent = (press.kind === 'new' ? 'Add ' : 'Move ') + press.label;
+  Object.assign(g.style, { display: 'block', left: e.clientX + 12 + 'px', top: e.clientY + 12 + 'px' });
+  press.drop = dropAt(e.clientX, e.clientY);
+  showDrop(press.drop);
+}
+
+function endPress(e, cancel) {
+  if (!press) return;
+  const p = press;
+  press = null;
+  document.body.classList.remove('dragging');
+  $('#ghost').style.display = 'none';
+  showDrop(null);
+  if (cancel) return;
+  if (!p.active) { if (p.kind === 'new') addByClick(p.node); return; }
+  const d = p.drop;
+  if (!d) return;
+  if (p.kind === 'new') insertNode(d.parent, d.index, p.node, d.frameXY);
+  else moveNode(p.id, d.parent, d.index, d.frameXY);
+}
+
+function onCanvasClick(e) {
+  const a = e.target.closest('a');
+  if (a) e.preventDefault();
+  if (!state.preview) { e.preventDefault(); return; }
+  const t = e.target.closest('[data-target]');
+  if (t && state.view.pages.some(p => p.id === t.dataset.target)) { e.preventDefault(); selectPage(t.dataset.target); }
+}
+
+function onKey(e) {
+  if (!$('#dlg').hidden) {
+    if (e.key === 'Escape') dlgResolve(null);
+    if (e.key === 'Enter') dlgResolve(true);
+    return;
+  }
+  if (e.key === 'Escape' && press) { endPress(e, true); return; }
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (state.preview || !state.sel) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
+  if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+  if (e.key === 'Escape') {
+    const root = targetTreeRaw();
+    const f = root ? findRaw(root, state.sel) : null;
+    select(f && f.parent ? f.parent.id : null);
+    return;
+  }
+  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); reorderSelected(e.key === 'ArrowUp' ? -1 : 1); return; }
+  const step_px = e.shiftKey ? 10 : 1;
+  const d = { ArrowLeft: [-step_px, 0], ArrowRight: [step_px, 0], ArrowUp: [0, -step_px], ArrowDown: [0, step_px] }[e.key];
+  if (d && nudgeSelected(d[0], d[1])) e.preventDefault();
+}
+
+// ================================================================ sample design
 
 const SAMPLE = {
   style: {
@@ -692,47 +2003,106 @@ const SAMPLE = {
   index: { order: ['p_home', 'p_login'], items: { p_home: { name: 'Home' }, p_login: { name: 'Sign in' } } },
 };
 
-// ---------------------------------------------------------------- start
+function loadSample() {
+  if (state.readOnly) return;
+  const at = nowUtc();
+  // Order from docs/data-model.md, section 7: the index comes last.
+  transact(() => {
+    editDoc(DOC.style, () => clone(SAMPLE.style));
+    editDoc(DOC.components, () => clone(SAMPLE.components));
+    for (const [id, root] of Object.entries(SAMPLE.pages)) editDoc(DOC.page(id), () => ({ root: clone(root), rev: 1, by: 'sample', at }));
+    editDoc(DOC.pages, () => clone(SAMPLE.index));
+    editDoc(DOC.schema, () => ({ version: SCHEMA_VERSION }));
+  });
+}
+
+// ================================================================ start
+
+function buildPicker() {
+  const box = $('#picker');
+  for (const [type, label, extra] of PICKER) {
+    const b = h('button', { type: 'button', class: 'pick', title: 'Click or drag to add a ' + label.toLowerCase() }, label);
+    const node = () => Object.assign({ id: 'x', type }, clone(extra));
+    b.addEventListener('pointerdown', e => startPress(e, { kind: 'new', label, node: node() }));
+    b.addEventListener('click', e => { if (e.detail === 0 && !state.readOnly && !state.preview) addByClick(node()); });   // keyboard
+    box.append(b);
+  }
+}
 
 async function start() {
   $('#ver').textContent = 'v' + APP_VERSION;
   shadow = $('#canvas-host').attachShadow({ mode: 'open' });
-  // Canvas links and buttons do nothing in the editor. Page links come in milestone 5.
-  shadow.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); });
-  state.store = await openStore();
-  $('#mode').textContent = state.store.mode;
+  shadow.addEventListener('pointerdown', onCanvasPointerDown);
+  shadow.addEventListener('click', onCanvasClick);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', e => endPress(e, false));
+  window.addEventListener('pointercancel', e => endPress(e, true));
+  window.addEventListener('blur', () => endPress(null, true));
+  document.addEventListener('keydown', onKey);
+  new ResizeObserver(positionPins).observe($('#canvas-host'));
+  buildPicker();
 
-  $('#page-list').addEventListener('click', e => {
-    const b = e.target.closest('button[data-page]');
-    if (b) selectPage(b.dataset.page);
-  });
-  document.querySelector('.ed-tools').addEventListener('click', e => {
+  $('#vp').addEventListener('click', e => {
     const b = e.target.closest('button[data-vp]');
     if (!b) return;
     state.viewport_px = Number(b.dataset.vp);
-    for (const x of document.querySelectorAll('.ed-tools button')) x.setAttribute('aria-pressed', String(x === b));
+    for (const x of document.querySelectorAll('#vp button')) x.setAttribute('aria-pressed', String(x === b));
+    queueRender();
+  });
+  for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { state.tab = b.dataset.tab; queueRender(); });
+  $('#panel').addEventListener('focusout', () => setTimeout(() => { if (panelDirty && !$('#panel').contains(document.activeElement)) renderPanel(); }, 0));
+  $('#undo').addEventListener('click', undo);
+  $('#redo').addEventListener('click', redo);
+  $('#preview').addEventListener('click', () => {
+    state.preview = !state.preview;
+    if (state.preview && state.target && state.target.kind === 'comp') setTarget({ kind: 'page', id: state.pageId });
+    state.sel = null;
+    setStatus(state.preview ? 'Preview: click links and buttons to go to other pages.' : 'Edit mode.');
     queueRender();
   });
   $('#load-sample').addEventListener('click', loadSample);
+  $('#page-add').addEventListener('click', addPage);
+  $('#comp-done').addEventListener('click', () => setTarget(state.pageId ? { kind: 'page', id: state.pageId } : null));
+  $('#comp-rename').addEventListener('click', () => state.target && state.target.kind === 'comp' && renameComponent(state.target.id));
+  $('#dlg-ok').addEventListener('click', () => dlgResolve && dlgResolve(true));
+  $('#dlg-cancel').addEventListener('click', () => dlgResolve && dlgResolve(null));
 
-  let last = null;
-  try { last = localStorage.getItem('mini-ui:last-page'); } catch (e) { /* not important */ }
-  if (last && RE.pageId.test(last)) state.lastPage = last;
+  const timer = setTimeout(() => setStatus('No answer from the database after 10 s. Reload the page.', true), TIMING.loadTimeout_ms);
+  state.store = await openStore();
+  $('#mode').textContent = state.store.mode;
+
+  try { const last = localStorage.getItem('mini-ui:last-page'); if (last && RE.pageId.test(last)) state.lastPage = last; }
+  catch (e) { /* not important */ }
 
   for (const key of ['schema', 'style', 'components', 'pages']) {
-    state.store.watch(DOC[key], d => {
-      state.raw[key] = d;
-      if (key === 'pages' && state.lastPage && d && Array.isArray(d.order) && d.order.includes(state.lastPage)) {
-        selectPage(state.lastPage);
-        state.lastPage = null;
+    const path = DOC[key];
+    state.store.watch(path, d => {
+      if (key === 'pages') { clearTimeout(timer); if (/Loading/.test($('#status').textContent)) setStatus('Ready.'); }
+      const w = writers.get(path);
+      if (w && w.busy) return;
+      state.docs[path] = d;
+      if (key === 'pages' && state.lastPage && isObj(d) && Array.isArray(d.order) && d.order.includes(state.lastPage)) {
+        const p = state.lastPage; state.lastPage = null; selectPage(p);
       }
       queueRender();
     });
   }
-  setStatus('Ready.');
+  state.store.watchCol(DOC.comments, list => {
+    const next = new Map();
+    for (const { id, data } of list) next.set(id, data);
+    for (const [path, w] of writers) {
+      if (!w.busy || !path.startsWith(DOC.comments + '/')) continue;
+      const id = path.slice(DOC.comments.length + 1);
+      const local = state.comments.get(id);
+      if (local) next.set(id, local); else next.delete(id);
+    }
+    state.comments = next;
+    queueRender();
+  });
 }
 
-start().catch(e => setStatus('Start failed: ' + (e && e.message || e), true));
+start().catch(e => setStatus('Start failed: ' + errText(e), true));
+}
 </script>
 </body>
 </html>
