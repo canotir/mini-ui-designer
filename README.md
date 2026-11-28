@@ -4,7 +4,7 @@
 
 A UI designer in one HTML file. It runs in a browser, or as a claude.ai artifact with a project database. Claude makes a first draft. You select elements from a picker, place, move and delete them on a canvas, style them, and comment on them. Claude reads the comments and answers them.
 
-Status: **0.1.0-dev, milestones 1–5 of 7**.
+Status: **0.1.0-dev, milestones 1–6 of 7**.
 
 ## Concept
 
@@ -18,7 +18,17 @@ The data model is in [`docs/data-model.md`](docs/data-model.md).
 ## Setup
 
 - **Browser:** open `index.html`. The design goes into `localStorage` of that browser.
-- **claude.ai artifact:** publish `index.html` as an artifact, and declare the capabilities `db` and `user`. Later, the jelk package `mini-ui` does this (milestone 6).
+- **claude.ai artifact (jelk):** after the first release, install the package with `/jelk install mini-ui`. Then use the skill:
+
+| Command | Action |
+|---|---|
+| `/mini-ui new` | Make a new Mini UI Designer artifact, with a first draft by Claude if you want one. |
+| `/mini-ui open` | Continue the work in one artifact. |
+| `/mini-ui list` | Show your Mini UI Designer artifacts. |
+| `/mini-ui review` | Claude works on the open comments that wait for Claude. |
+
+jelk updates the page and the skill together (`/jelk update mini-ui`).
+- **claude.ai artifact (by hand):** publish `index.html` as an artifact, and declare the capabilities `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}`.
 
 ## Use
 
@@ -49,7 +59,7 @@ The data model is in [`docs/data-model.md`](docs/data-model.md).
 | 3 | Inspector, style panel, components | ✅ |
 | 4 | Comments attached to elements | ✅ |
 | 5 | Page links and preview mode | ✅ |
-| 6 | `/mini-ui` skill and jelk package | open |
+| 6 | `/mini-ui` skill and jelk package (`jelk.json`, `skills/mini-ui/SKILL.md`) | ✅ (registry entry after the first release) |
 | 7 | Export: HTML + CSS, single-file prototype, Mini Code | open |
 
 ## Tests
