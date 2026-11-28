@@ -7,10 +7,10 @@
 <meta name="mini-ui-version" content="0.1.0-dev">
 <title>Mini UI Designer</title>
 <!--
-  Mini UI Designer. MIT License. See LICENSE.
+  Mini UI Designer 0.1.0-dev. MIT License. See LICENSE.
   This content was generated with AI support (Claude, Anthropic) and subsequently
   checked and, where necessary, revised by a human.
-  Data model: docs/data-model.md
+  Data model and rules for Claude: claude/integration.md. Specification: docs/specification.md.
 -->
 <style>
   /* The editor follows the system setting (prefers-color-scheme), or the viewer's data-theme. */
@@ -255,7 +255,7 @@
 </div>
 <script id="mui-core">
 'use strict';
-// Core: data model, validators, style compiler and exporter. No DOM: tools/mui-export.js runs this
+// Core: data model, validators, style compiler and exporter. No DOM: claude/mui-export.js runs this
 // block in Node. The editor script below uses these top-level names.
 // ================================================================ constants
 
@@ -317,7 +317,7 @@ const P = {
 
 const INPUT_KINDS = ['text', 'email', 'password', 'number', 'search'];
 
-// The only node types the page renders. See docs/data-model.md, section 4.1.
+// The only node types the page renders. See claude/integration.md, section 4.1.
 const NODE_TYPES = Object.freeze({
   stack:   { tag: 'div',     container: true,  props: {} },
   row:     { tag: 'div',     container: true,  props: {} },
@@ -377,7 +377,7 @@ const FIELD = {
   ref: { label: 'Component', ui: 'comp' },
 };
 
-// See docs/data-model.md, section 5.1.
+// See claude/integration.md, section 5.1.
 const CSS_PROPS = ('color background background-color border border-top border-right ' +
   'border-bottom border-left border-color border-width border-style border-radius box-shadow ' +
   'opacity outline padding padding-top padding-right padding-bottom padding-left margin ' +
@@ -486,7 +486,7 @@ function compileRuleSet(selector, decls, where, tokens, errors) {
   return out.length ? selector + '{' + out.join(';') + '}' : '';
 }
 
-// ui/style -> { css, errors, tokens }. See docs/data-model.md, section 5.
+// ui/style -> { css, errors, tokens }. See claude/integration.md, section 5.
 function compileStyle(raw) {
   const errors = [];
   const tokens = new Set();
@@ -618,7 +618,7 @@ function cleanPageIndex(raw, errors) {
 const cleanStr = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
 const cleanBy = v => (v === 'claude' ? 'claude' : 'user');
 
-// Returns a clean comment, or null. See docs/data-model.md, section 7.
+// Returns a clean comment, or null. See claude/integration.md, section 7.
 function cleanComment(id, d) {
   if (!RE.commentId.test(id) || !isObj(d)) return null;
   const text = cleanStr(d.text, LIMITS.maxComment);
@@ -646,7 +646,7 @@ function cleanComment(id, d) {
 }
 
 // ================================================================ export
-// Pure functions: they also run in Node (tools/mui-export.js). No DOM here.
+// Pure functions: they also run in Node (claude/mui-export.js). No DOM here.
 
 // Structural CSS of an exported design. The design from ui/style comes after it.
 const EXPORT_BASE_CSS = `*, *::before, *::after { box-sizing: border-box; }
@@ -2721,7 +2721,7 @@ const SAMPLE = {
 function loadSample() {
   if (state.readOnly) return;
   const at = nowUtc();
-  // Order from docs/data-model.md, section 8: the index comes last.
+  // Order from claude/integration.md, section 8: the index comes last.
   transact(() => {
     editDoc(DOC.style, () => clone(SAMPLE.style));
     editDoc(DOC.components, () => clone(SAMPLE.components));

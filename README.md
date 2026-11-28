@@ -1,78 +1,200 @@
 # Mini UI Designer
 
-> This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human.
+> This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-A UI designer in one HTML file. It runs in a browser, or as a claude.ai artifact with a project database. Claude makes a first draft. You select elements from a picker, place, move and delete them on a canvas, style them, and comment on them. Claude reads the comments and answers them.
+Mini UI Designer is a UI designer in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a multi-page UI design in the database: one tree of elements for each page, and one shared design for all pages. Claude makes a first draft. You select elements from a picker, place, move and delete them on a canvas, style them, and comment on them. Claude reads the comments and answers them. Mini UI Designer is a jelk package (`mini-ui`).
 
-Status: **0.1.0-dev, milestones 1–7 of 7**.
+You can use Mini UI Designer in two modes:
 
-## Concept
+- **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Installation](#installation).
+- **Browser-only mode.** Open `artifact/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
 
-- **Layout and design are separate.** Each page is a tree of elements (structure and text only). One shared style document holds the tokens and rules for all pages.
-- **Multi-page.** All pages use the same design and the same components.
-- **Flow layout.** Stacks, rows and grids. A "free frame" places its children with x and y.
-- **Safe rendering.** The page renders only known element types, props and CSS properties. Text never goes into the page as HTML.
+Status: version 0.1.0-dev (milestones M1 to M7). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
 
-The data model is in [`docs/data-model.md`](docs/data-model.md).
+## Screenshots
 
-## Setup
+Screenshots of the page, made with headless Chrome from `tests/make_screenshots.py`. They show the sample design.
 
-- **Browser:** open `index.html`. The design goes into `localStorage` of that browser.
-- **Export without a browser:** `node tools/mui-export.js index.html state.json out/` (Node.js, no packages). `state.json` holds the database documents: `{"docs": {"<path>": <data>}}`.
-- **claude.ai artifact (jelk):** after the first release, install the package with `/jelk install mini-ui`. Then use the skill:
+![The editor with the sample design: the pages, the picker, the layer tree, the canvas with a selected button, and the inspector](docs/screenshots/editor-sample.png)
 
-| Command | Action |
+*The sample design. Left: pages, picker, components and layers. Right: the inspector of the selected button.*
+
+![The Style tab: the rules for the type button and the class btn-primary, and the tokens](docs/screenshots/style-panel.png)
+
+*Style: the rules for the type and the classes of the selection, and the tokens of the shared design.*
+
+![Comment mode: a numbered pin on a button, a marked area around three cards, and the comments panel](docs/screenshots/comments.png)
+
+*Comments on an element (#1) and on a marked area (#2). Refer to a comment as `#n` in the chat.*
+
+![The editor in dark mode, with the design in dark mode and a selected card in a free frame](docs/screenshots/dark.png)
+
+*Dark mode: the editor follows the system setting. The Dark switch shows the design with its dark token values.*
+
+![The export dialog: the single-file prototype, style.css and one HTML file for each page](docs/screenshots/export.png)
+
+*Export: a single-file prototype, or one HTML file for each page plus `style.css`.*
+
+## Installation
+
+> [!TIP]
+> **Use jelk.** jelk installs the page and the skill together. It checks the release before it installs anything, and it keeps your designs when you update.
+
+### With jelk (recommended)
+
+[jelk](https://github.com/canotir/jelk) is a package manager for Claude. It runs as a skill in the chat. Type this in a chat on claude.ai:
+
+```
+/jelk install mini-ui
+```
+
+jelk does these steps for you:
+
+1. It finds the newest release in the jelk registry and shows you its license, capabilities and review date.
+2. It examines the release: the tag must point to the reviewed commit, and each file must have the reviewed SHA-256 hash.
+3. It asks for your approval of each part: the page (artifact) and the skill `/mini-ui`.
+4. It asks for the name of the artifact, publishes the page and declares its database.
+5. It shows the skill as a card. Save the card to install the skill.
+
+Other jelk commands for Mini UI Designer:
+
+| Command | Function |
 |---|---|
-| `/mini-ui new` | Make a new Mini UI Designer artifact, with a first draft by Claude if you want one. |
-| `/mini-ui open` | Continue the work in one artifact. |
-| `/mini-ui list` | Show your Mini UI Designer artifacts. |
-| `/mini-ui review` | Claude works on the open comments that wait for Claude. |
-| `/mini-ui export` | Claude exports the design as files, as one prototype file, or into a Mini Code project. |
+| `/jelk update mini-ui` | Update your Mini UI Designer artifacts and the skill. Your designs stay. |
+| `/jelk list` | Show the installed packages, their versions and the available updates |
 
-jelk updates the page and the skill together (`/jelk update mini-ui`).
-- **claude.ai artifact (by hand):** publish `index.html` as an artifact, and declare the capabilities `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}`.
+> [!NOTE]
+> jelk is in development. Mini UI Designer is not in the jelk registry yet. Until then, use the manual installation.
+
+### Manual installation
+
+Use a release tag (`vX.Y.Z`), not a branch. The releases are on the [tags page](https://github.com/canotir/mini-ui-designer/tags). If the page shows no tag, no release exists yet.
+
+**Way 1: install the skill, then let it publish the page.**
+
+1. Send this message to Claude in a chat on claude.ai. Replace `vX.Y.Z` with the newest release.
+
+   ```text
+   Clone the tag vX.Y.Z of https://github.com/canotir/mini-ui-designer.
+   Read skill/SKILL.md completely and propose it to me as the new skill "mini-ui".
+   ```
+
+2. Examine the skill text on the card. Then save the card.
+3. Type `/mini-ui new`. The skill asks for a name and what the design is for, publishes the page, declares its database and writes a first draft if you want one.
+
+If your chat cannot show a skill card, download `skill/SKILL.md` from the release and upload it in the skill settings of Claude.
+
+**Way 2: publish the page without the skill.**
+
+1. Send this message to Claude in a chat on claude.ai. Replace `vX.Y.Z` with the newest release.
+
+   ```text
+   Clone the tag vX.Y.Z of https://github.com/canotir/mini-ui-designer.
+   Publish artifact/index.html without changes as a new artifact with the name "Mini UI Designer".
+   Declare these capabilities for it:
+   {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}
+   Then read claude/integration.md. Use it when I ask you to change the design.
+   ```
+
+2. Open the artifact. Select **Load sample design**, add a page, or ask Claude for a first draft.
+
+**Updates:** use only jelk: `/jelk update mini-ui`. The skill does not update. Without jelk, install the new release again as above. To keep an existing artifact and its designs, ask Claude to publish `artifact/index.html` of the new tag to that artifact. Read `CHANGELOG.md` and `claude/data-notes.md` of the new release first. jelk then asks about this artifact one time, because it has no jelk version label.
+
+If the database is not available, the page starts in browser-only mode. The top bar then shows "browser" (or "memory"). In this mode the design stays only in your browser, and Claude cannot read it.
 
 ## Use
 
-| Task | How |
+| Key or control | Function |
 |---|---|
-| Start | Ask Claude for a first draft, add a page (**Pages › + Add**), or click **Load sample design**. |
-| Select | Click an element on the canvas or in **Layers**. **Esc** selects the parent. |
-| Add | Click an item in **Add**: it goes into the selected container, or after the selected element. Or drag it onto the canvas. |
-| Move | Drag an element. A line shows the drop place. In a free frame, the drop place sets x and y. **Alt+↑/↓** moves it earlier or later. Arrow keys move a free-frame child by 1 px (**Shift**: 10 px). |
-| Delete, duplicate | **Del**, **Ctrl+D**, or the buttons in **Inspect**. |
-| Undo | **Ctrl+Z**, redo **Ctrl+Shift+Z**. Comments are not part of undo. |
-| Edit | **Inspect**: text and other props, classes, frame position. |
-| Style | **Style**: rules for the type and the classes of the selection, tokens, or all style data as JSON. |
-| Components | Select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages. |
-| Comment | **Comment** in the toolbar: click an element, or drag over an area, then write the comment. Without the mode: select an element, then use the **Comments** tab. A pin shows each open comment on the canvas. **Resolve** closes a comment; **Open / Resolved / All** filters the list. |
-| Preview | **Preview**: click links and buttons to go to their target pages. |
-| Viewport | Fill, 360 px, 768 px or 1280 px. |
-| Free frame units | Select the frame, then **Child x and width in**: px, or % of the frame width. % follows the viewport width. y and height stay in px. |
-| Light and dark | The editor follows your system setting. **Dark** in the toolbar shows the design in dark mode; the token list then edits the dark values. Add a **Theme switch** to the menu bar of your design: in Preview it switches the mode. |
-| Problems | The list shows all data that the page did not accept. |
-| Export | **Export** in the toolbar: a single-file prototype (`prototype.html`, the pages switch with the links), or `index.html` + one file for each other page + `style.css`. Copy or Download each file (in claude.ai, Download can be blocked). For a Mini Code project, use `/mini-ui export`. |
+| Click | Select an element on the canvas or in **Layers** |
+| `Esc` | Select the parent. End the comment mode. Cancel a drag. |
+| **Add** (click) | Add an element into the selected container, or after the selected element |
+| **Add** (drag), drag on the canvas | Add or move an element. A copy follows the cursor; a line shows the drop place. |
+| `Del`, `Ctrl+D` | Delete, duplicate |
+| `Alt+↑` `Alt+↓` | Move the selection earlier or later |
+| Arrow keys | Move a free-frame child by 1 px (`Shift`: 10 px) |
+| `Ctrl+Z`, `Ctrl+Shift+Z` | Undo, redo. Comments are not part of undo. |
+| **Comment** | Comment mode: click an element, or drag over an area. `Ctrl+Enter` sends. |
+| **Dark** | Show the design in dark mode. The token list then edits the dark values. |
+| **Preview** | Buttons and links go to their pages. The theme switch switches light and dark. |
+| **Export** | Prototype file, or HTML files and `style.css`. Copy or Download each file. |
+| Fill, 360 px, 768 px, 1280 px | Width of the canvas |
 
-## Milestones
+- **Layout and design are separate.** An element has a type, text and class names. Its look comes from the shared style: rules for each type, rules for each class (also `:hover`, `:focus`, `:active`), and tokens such as `{color.primary}`.
+- **Inspect** edits the text and the other properties of the selection, its classes, and its position in a free frame. **Style** edits the rules and the tokens, or all style data as JSON.
+- **Free frames** place their children with x and y. Select the frame and set **Child x and width in** to px, or to % of the frame width. % follows the width of the viewport.
+- **Components:** select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages.
+- **Pages:** **+ Add**, then Rename, Duplicate, Up, Down or Delete for the current page.
+- **Comments:** a pin on the canvas shows each open comment. Reply, **Resolve** or **Reopen**. The filters show open, resolved and all comments. A new comment waits for Claude.
+- **Problems** lists all data that the page did not accept.
+- The editor follows the light or dark setting of your system. Add a **Theme switch** to the menu bar of your design: in Preview and in the export, it switches the design between light and dark.
 
-| # | Content | Status |
-|---|---|---|
-| 1 | Data model, validator, renderer, pages | ✅ |
-| 2 | Picker, select, add, delete, move, layer tree, undo | ✅ |
-| 3 | Inspector, style panel, components | ✅ |
-| 4 | Comments attached to elements | ✅ |
-| 5 | Page links and preview mode | ✅ |
-| 6 | `/mini-ui` skill and jelk package (`jelk.json`, `skills/mini-ui/SKILL.md`) | ✅ (registry entry after the first release) |
-| 7 | Export: HTML + CSS, single-file prototype, Mini Code (`tools/mui-export.js`) | ✅ |
+## Export for Claude
+
+`claude/mui-export.js` makes the same files as the Export dialog of the page:
+
+```sh
+node claude/mui-export.js artifact/index.html state.json out/
+```
+
+`state.json` holds the database documents: `{"docs": {"<path>": <data>, …}}` with `meta/schema`, `ui/style`, `ui/components`, `ui/pages` and every `pages/<id>`. The tool writes `index.html` (the first page), one file for each other page, `style.css` and `prototype.html`. It needs Node.js and no packages.
 
 ## Tests
 
-No tests in the repository yet.
+```sh
+python3 tests/run_all.py              # all files below
+python3 tests/test_package.py         # manifest, versions, skill file (JELK_REPO=<clone of jelk-repo>: also the jelk checks)
+python3 tests/test_page.py            # page and validator (Playwright, Chrome)
+python3 tests/test_edit.py            # editing, components, style, comments, pages, preview
+python3 tests/test_safety.py          # hostile data, load gate, write order, dialog
+python3 tests/test_theme.py           # light and dark mode, frame units, drag preview
+python3 tests/test_comments.py        # comment mode, areas, filters
+python3 tests/test_export.py          # export dialog, files, prototype, Node tool
+python3 tests/test_export_limits.py   # element budget, nested instances, file names, tool errors
+```
+
+The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets the path of the browser.
+
+Last run (2026-11-28, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py` and 14 of 14 in `test_export_limits.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
+
+## Skill for Claude
+
+`skill/SKILL.md` is the skill `/mini-ui`. It is a part of the jelk package: jelk installs and updates the page and the skill together. The skill never updates an artifact or itself.
+
+| Command | Function |
+|---|---|
+| `/mini-ui new` | Publish a new Mini UI Designer artifact with its database, and write a first draft if you want one. The skill uses the page of its own version. |
+| `/mini-ui open` | Show the status of one design and continue the work |
+| `/mini-ui list` | List your Mini UI Designer artifacts, their versions and the comparison with the skill (older, same or newer). Changes nothing. |
+| `/mini-ui review` | Work on the open comments that wait for Claude, and reply to each |
+| `/mini-ui export` | Export a design as files, as one prototype file, or into a Mini Code project |
+| `/mini-ui` | Ask which of the commands above you want |
+| `/jelk update mini-ui` | Update the skill and your Mini UI Designer artifacts to a newer release. Your designs stay. |
+
+To install the skill, see [Installation](#installation). The skill uses only release tags (`vX.Y.Z`). `claude/integration.md` tells Claude how to read and change a design.
+
+## Limits
+
+- Component instances have no overrides: a change to a component changes all its instances.
+- Images are placeholders. The page loads no image files or URLs.
+- No rules for each viewport: free frames in % follow the width, flow layout wraps.
+- Two people who edit the same page at the same time: the last write wins.
+- Browser-only mode keeps the design in the local storage of one browser. Other devices cannot see it. Export the design to keep a copy.
+
+## Disclaimer
+
+Mini UI Designer is an independent hobby project. It is not affiliated with, sponsored by or endorsed by Anthropic.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE). No external code, fonts or images.
+MIT. Refer to [LICENSE](LICENSE). The page uses no external code, fonts or images. Refer to [NOTICE.md](NOTICE.md).
 
 ## AI disclosure
 
-This project is developed with AI support (Claude, Anthropic). A human examines all changes.
+This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human.
+
+- Claude (Anthropic) wrote most of the specification, the code, the tests and the documentation.
+- A human specified the requirements, tested the designer and examined the result.
+- Claude made the screenshots automatically with a headless browser. They show sample content. They are not edited.
+- Commits with AI support have the trailer `Assisted-by: Claude (Anthropic)`.
+- Examine the code and the exported designs before you use them for important work.

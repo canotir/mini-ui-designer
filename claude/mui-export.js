@@ -2,7 +2,7 @@
 // This content was generated with AI support (Claude, Anthropic) and subsequently
 // checked and, where necessary, revised by a human. MIT License.
 //
-// Use: node tools/mui-export.js <index.html> <state.json> <out-folder>
+// Use: node claude/mui-export.js artifact/index.html <state.json> <out-folder>
 //   state.json: { "docs": { "<database path>": <document data>, ... } } with meta/schema,
 //   ui/style, ui/components, ui/pages and every pages/<id>. A plain object of paths works too.
 // It runs the <script id="mui-core"> block of index.html, so the output equals the Export dialog.
@@ -19,7 +19,7 @@ const VM_TIMEOUT_MS = 20000;   // for the core block, and again for the export
 
 function main(argv) {
   if (argv.length !== 3) {
-    process.stderr.write('Use: node tools/mui-export.js <index.html> <state.json> <out-folder>\n');
+    process.stderr.write('Use: node claude/mui-export.js artifact/index.html <state.json> <out-folder>\n');
     return 1;
   }
   const [pagePath, statePath, outDir] = argv;

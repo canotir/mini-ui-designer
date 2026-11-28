@@ -7,12 +7,13 @@
   "homepage": "https://github.com/canotir/mini-ui-designer",
   "parts": {
     "artifact": {
-      "entry": "index.html",
-      "files": ["index.html"],
+      "entry": "artifact/index.html",
+      "files": ["artifact/index.html"],
       "capabilities": {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}},
       "connectors": [],
-      "claudeDocs": ["docs/data-model.md"]
+      "claudeDocs": ["claude/integration.md", "claude/mui-export.js"],
+      "dataNotes": "claude/data-notes.md"
     },
-    "skill": {"name": "mini-ui", "path": "skills/mini-ui/SKILL.md"}
+    "skill": {"name": "mini-ui", "path": "skill/SKILL.md"}
   }
 }

@@ -9,7 +9,7 @@ The first version. It contains the milestones M1 to M7: the page, the data model
 ### Added
 
 - UI designer in one HTML file. Runs as a claude.ai artifact with a project database, or in a browser with `localStorage`.
-- Data model version 1 (`docs/data-model.md`): shared style (`ui/style`), components, page index, one document for each page tree, comments. Layout and design are separate.
+- Data model version 1 (`claude/integration.md`): shared style (`ui/style`), components, page index, one document for each page tree, comments. Layout and design are separate.
 - 16 node types: stack, row, grid, free frame, card, nav, list, heading, text, button, link, input, image, divider, theme switch, component instance.
 - Whitelist validation of all data: node types, props, class and token names, CSS properties and CSS value characters. Text goes in as text only. Problems list.
 - Canvas in a shadow root. Viewports Fill, 360 px, 768 px, 1280 px.
@@ -23,8 +23,10 @@ The first version. It contains the milestones M1 to M7: the page, the data model
 - Comments on an element, an area or a page. Comment mode in the toolbar. Pins on the canvas. Replies, resolve, reopen, delete, "waiting for". Filters Open, Resolved, All.
 - Page links (`target`) and preview mode that follows them.
 - Read-only mode for an unknown data model version.
-- Skill `/mini-ui` (`skills/mini-ui/SKILL.md`) with `new`, `open`, `list` and `review`. Updates go only through jelk: `/mini-ui update` and `/mini-ui update-skill` tell the user to use `/jelk update mini-ui`.
+- Skill `/mini-ui` (`skill/SKILL.md`) with `new`, `open`, `list` and `review`. Updates go only through jelk: `/mini-ui update` and `/mini-ui update-skill` tell the user to use `/jelk update mini-ui`.
 - jelk manifest `jelk.json`.
-- Export (M7): Export dialog with a single-file prototype and HTML + CSS files (Copy, Download). The exported design keeps light and dark mode: the system setting, or the choice of the theme switch. `tools/mui-export.js` makes the same files in Node from the database documents. The pure code (data model, validators, style compiler, exporter) is in `<script id="mui-core">`.
+- Repository layout as in mini-spice: `artifact/`, `skill/`, `claude/` (integration, data notes, export tool), `docs/specification.md`, `docs/screenshots/`, `tests/`, `CLAUDE.md`, `NOTICE.md`.
+- Tests (`tests/run_all.py`): package checks, and browser tests with a mock database for the page, editing, safety, light and dark mode, comments and export.
+- Export (M7): Export dialog with a single-file prototype and HTML + CSS files (Copy, Download). The exported design keeps light and dark mode: the system setting, or the choice of the theme switch. `claude/mui-export.js` makes the same files in Node from the database documents. The pure code (data model, validators, style compiler, exporter) is in `<script id="mui-core">`.
 - Limit of 20000 elements for one page after the components are expanded, on the canvas and in the export.
 - Skill command `/mini-ui export`: files, prototype, or a Mini Code project through the `/mini-code` skill.
