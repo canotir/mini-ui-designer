@@ -33,9 +33,11 @@ The data model is in [`docs/data-model.md`](docs/data-model.md).
 | Edit | **Inspect**: text and other props, classes, frame position. |
 | Style | **Style**: rules for the type and the classes of the selection, tokens, or all style data as JSON. |
 | Components | Select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages. |
-| Comment | **Comments**: a comment goes on the selected element, or on the page. A pin shows it on the canvas. |
+| Comment | **Comment** in the toolbar: click an element, or drag over an area, then write the comment. Without the mode: select an element, then use the **Comments** tab. A pin shows each open comment on the canvas. **Resolve** closes a comment; **Open / Resolved / All** filters the list. |
 | Preview | **Preview**: click links and buttons to go to their target pages. |
 | Viewport | Fill, 360 px, 768 px or 1280 px. |
+| Free frame units | Select the frame, then **Child x and width in**: px, or % of the frame width. % follows the viewport width. y and height stay in px. |
+| Light and dark | The editor follows your system setting. **Dark** in the toolbar shows the design in dark mode; the token list then edits the dark values. Add a **Theme switch** to the menu bar of your design: in Preview it switches the mode. |
 | Problems | The list shows all data that the page did not accept. |
 
 ## Milestones

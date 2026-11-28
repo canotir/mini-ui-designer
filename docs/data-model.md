@@ -60,7 +60,7 @@ Concurrent edits: the page writes the whole document. The last write wins. The p
 | `stack` | yes | `div`, flex column | — |
 | `row` | yes | `div`, flex row, wraps | — |
 | `grid` | yes | `div`, CSS grid | `cols`: integer 1–12 (default 2) |
-| `frame` | yes | `div`, free position | `h_px`: integer 0–10000, height of the frame |
+| `frame` | yes | `div`, free position | `h_px`: integer 0–10000, height of the frame. `units`: `px` (default) \| `pct`, the unit of x and width of the children |
 | `card` | yes | `section` | — |
 | `nav` | yes | `nav` | — |
 | `list` | yes | `ul`, each child in a `li` | — |
@@ -71,18 +71,25 @@ Concurrent edits: the page writes the whole document. The last write wins. The p
 | `input` | no | `input` | `placeholder`, `label` (accessible name), `kind`: `text` \| `email` \| `password` \| `number` \| `search` |
 | `image` | no | `div` placeholder, role `img` | `alt`. No external images. |
 | `divider` | no | `hr` | — |
+| `themeswitch` | no | `button` | `text`. Switches the design between light and dark mode in preview mode. Put it in the menu bar of the design. |
 | `instance` | no | the component tree | `ref`: component id |
 
 `text`, `placeholder`, `label` and `alt` are strings with max. 2000 characters.
 
 ### 4.2 Free frame
 
-A direct child of a `frame` node has these props. The unit is the CSS pixel (`px`). The origin is the top left corner of the frame; x goes right, y goes down.
+A direct child of a `frame` node has these props. The origin is the top left corner of the frame (inside its border); x goes right, y goes down. The frame prop `units` selects the props for x and width:
 
-| Prop | Rule |
-|---|---|
-| `x_px`, `y_px` | integer 0–10000 (default 0) |
-| `w_px`, `h_px` | integer 1–10000. If missing, the child uses its natural size. |
+| Prop | Frame `units` | Rule |
+|---|---|---|
+| `x_px` | `px` | integer 0–10000 CSS px (default 0) |
+| `w_px` | `px` | integer 1–10000 CSS px. If missing, the child uses its natural width. |
+| `x_pct` | `pct` | number 0–100, % of the frame width, rounded to 0.01 (default 0) |
+| `w_pct` | `pct` | number 0.01–100, % of the frame width. If missing, the child uses its natural width. |
+| `y_px` | both | integer 0–10000 CSS px (default 0) |
+| `h_px` | both | integer 1–10000 CSS px. If missing, the child uses its natural height. |
+
+y and height stay in px in both modes, because the frame height is in px. With `pct`, the children follow the viewport width. The page shows a Problem for x or width props of the other mode. When the user switches the mode, the page converts the values with the current width of the frame.
 
 ### 4.3 Limits
 
@@ -96,7 +103,8 @@ A direct child of a `frame` node has these props. The unit is the CSS pixel (`px
 
 ```json
 {
-  "tokens": { "color.primary": "#0f766e", "space.2": "8px", "radius.1": "6px" },
+  "tokens": { "color.primary": "#0f766e", "color.bg": "#ffffff", "space.2": "8px", "radius.1": "6px" },
+  "dark":   { "color.primary": "#38b2bc", "color.bg": "#111418" },
   "types":  { "button": { "padding": "{space.2} 16px", "border-radius": "{radius.1}" } },
   "classes": {
     "btn-primary":       { "background": "{color.primary}", "color": "#fff" },
@@ -107,11 +115,14 @@ A direct child of a `frame` node has these props. The unit is the CSS pixel (`px
 
 | Part | Key | Effect |
 |---|---|---|
-| `tokens` | token name | CSS custom property `--t-<name with "." as "-">` on the canvas root. |
+| `tokens` | token name | CSS custom property `--t-<name with "." as "-">` on the canvas root. These are the light-mode values. |
+| `dark` | token name | Optional. The value of the token in dark mode. The name must be in `tokens`. A token without a dark value keeps its light value. |
 | `types` | node type | Default look of all nodes of that type. |
 | `classes` | class name, optional `:hover`, `:focus` or `:active` | Look of all nodes with that class. Class rules come after type rules. |
 
 A value can refer to a token as `{token.name}`. The page writes it as `var(--t-token-name)`. An unknown token is an error.
+
+Light and dark mode: rules refer to tokens, and only token values change between the modes. So put every color into a token, and give it a dark value. The editor toolbar has a **Dark** switch to show and style the design in dark mode. A `themeswitch` node lets the design itself switch.
 
 ### 5.1 Allowed CSS properties
 
@@ -143,7 +154,8 @@ A page uses a component with an `instance` node (`props.ref`). A change to the c
 |---|---|
 | `n` | Integer ≥ 1. The number shown as `#n`. Use the highest `n` + 1. |
 | `page` | The anchor: a page id, or a component id for a comment on a component. |
-| `node` | Node id in that tree, or `null` for the whole page or component. |
+| `node` | Node id in that tree, or `null` for the whole page or component, or for an area. |
+| `area` | Optional, with `node` `null`: a rectangle the user marked. `{ x_pct, y_px, w_pct, h_px }` relative to the top left of the canvas root. `x_pct` 0–100 and `w_pct` 0.01–100 are % of the canvas width; `y_px` and `h_px` are CSS px. To find the elements in it, render the page at the width the user works at, or ask. |
 | `kind` | `note` \| `change` \| `question` |
 | `text` | Max. 4000 characters. Plain text. |
 | `status` | `open` \| `done` |
