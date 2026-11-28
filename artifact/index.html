@@ -1373,7 +1373,8 @@ const state = {
   lastPage: null,           // page to open when the index arrives (per viewer)
   sel: null,                // selected node id in the target tree (the primary selection)
   multi: [],                // all selected node ids (includes sel)
-  clipboard: null,          // copied raw nodes
+  clipboard: null,          // copied items: { node, geom } (geom: CSS px position in a frame, or null)
+  pendingSel: null,         // { page, ids }: selection to apply when that page is shown (Activity "Show")
   tab: 'inspect',
   preview: false,
   canvasDark: false,        // the design is shown in dark mode (per viewer)
@@ -1491,6 +1492,8 @@ function colMap(path) {
 }
 
 function applyRemote(path, data) {
+  // A page that is not shown has no watcher: keep no copy of it, so that nothing uses old data later.
+  if (path.startsWith('pages/') && path !== DOC.page(state.pageId) && !isWriting(path)) { delete state.docs[path]; return; }
   setLocal(path, data);
   queueRender();
 }
@@ -1529,24 +1532,28 @@ function editDoc(path, mutate, opts) {
   const after = res === undefined ? draft : res;
   if (same(after, before)) return false;
   setLocal(path, clone(after));
+  const up = isDesignPath(path) && path !== DOC.schema ? upgradeSchema() : null;
   if (tx) {
     const ex = tx.writes.find(w => w.path === path);
     if (ex) ex.data = clone(after); else tx.writes.push({ path, data: clone(after) });
-  } else enqueueWrite(path, clone(after));
+  } else if (up) writeSequence([{ path: DOC.schema, data: up }, { path, data: clone(after) }]);   // the version first
+  else enqueueWrite(path, clone(after));
   if (opts.undo !== false) recordUndo({ path, before, after }, opts.merge);
-  if (isDesignPath(path) && path !== DOC.schema) upgradeSchema();
   queueRender();
   return true;
 }
 
 // The first edit of a design of an older data model writes the current version (no undo).
 // A page of the older version then opens the design read-only. No data is deleted.
+// Returns the upgraded schema document to write first (outside a transact), or null.
 function upgradeSchema() {
   const d = state.docs[DOC.schema];
-  if (!isObj(d) || !Number.isInteger(d.version) || d.version >= SCHEMA_VERSION) return;
+  if (!isObj(d) || !Number.isInteger(d.version) || d.version >= SCHEMA_VERSION) return null;
+  if (tx && tx.writes.some(w => w.path === DOC.schema)) return null;   // the step writes the schema itself
   const up = Object.assign({}, d, { version: SCHEMA_VERSION });
   setLocal(DOC.schema, up);
-  if (tx) tx.writes.unshift({ path: DOC.schema, data: clone(up) }); else enqueueWrite(DOC.schema, clone(up));
+  if (tx) { tx.writes.unshift({ path: DOC.schema, data: clone(up) }); return null; }
+  return clone(up);
 }
 
 function recordUndo(item, mergeKey) {
@@ -1759,20 +1766,51 @@ function copySelection(cut) {
   const ids = selection();
   if (!ids.length) return;
   if (cut && ids.includes(root.id)) { setStatus('The root element cannot be cut.', true); return; }
-  const nodes = ids.map(id => clone(findRaw(root, id).node));
-  state.clipboard = nodes;
-  try { localStorage.setItem(CLIP_KEY, JSON.stringify(nodes)); } catch (e) { /* the in-page clipboard still works */ }
+  // Each item keeps its position and width in CSS px if it is in a frame, so that a paste into a frame of
+  // other units (px or %) keeps them.
+  const items = ids.map(id => {
+    const f = findRaw(root, id);
+    let geom = null;
+    if (f.parent && f.parent.type === 'frame') {
+      const xy = frameXYOf(f.node, f.parent, 0);
+      const pr = isObj(f.node.props) ? f.node.props : {};
+      const w_px = framePct(f.parent) ? (typeof pr.w_pct === 'number' ? pr.w_pct / 100 * frameWidth_px(f.parent.id) : null) : (typeof pr.w_px === 'number' ? pr.w_px : null);
+      const W = framePct(f.parent) ? frameWidth_px(f.parent.id) : 1;
+      // A % frame that is not shown has no width: keep no position (the paste uses a cascade).
+      geom = W ? { x_px: xy[0], y_px: xy[1], w_px, h_px: typeof pr.h_px === 'number' ? pr.h_px : null } : null;
+    }
+    return { node: clone(f.node), geom };
+  });
+  const nodes = items.map(i => i.node);
+  state.clipboard = items;
+  try { localStorage.setItem(CLIP_KEY, JSON.stringify({ v: 2, items })); } catch (e) { /* the in-page clipboard still works */ }
   try { navigator.clipboard.writeText(JSON.stringify({ miniUi: 1, nodes })).catch(() => {}); } catch (e) { /* not allowed here */ }
   setStatus((cut ? 'Cut ' : 'Copied ') + nodes.length + (nodes.length === 1 ? ' element.' : ' elements.'));
   if (cut) deleteSelected();
 }
 
 function pasteClipboard() {
-  let nodes = state.clipboard;
-  if (!nodes) { try { nodes = JSON.parse(localStorage.getItem(CLIP_KEY)); } catch (e) { nodes = null; } }
-  // The clipboard is data from this viewer, but check it as any other data: only valid trees are pasted.
-  nodes = Array.isArray(nodes) ? nodes.filter(n => cleanTree(n, 'clipboard', [])).slice(0, LIMITS.maxNodes) : [];
-  if (!nodes.length) { setStatus('The clipboard is empty.', true); return; }
+  let items = state.clipboard;
+  if (!items) {
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(CLIP_KEY)); } catch (e) { st = null; }
+    items = isObj(st) && Array.isArray(st.items) ? st.items : Array.isArray(st) ? st.map(n => ({ node: n, geom: null })) : null;
+  }
+  // The stored clipboard can be changed by other pages of the same origin: check it as any other data.
+  // Only trees without any problem are pasted.
+  const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const had = Array.isArray(items) && items.length > 0;
+  items = Array.isArray(items) ? items.filter(it => {
+    if (!isObj(it) || !isObj(it.node)) return false;
+    // The place in a frame comes from geom: drop the frame props of the top element, then check the tree.
+    const n = clone(it.node);
+    if (isObj(n.props)) for (const k of Object.keys(FRAME_CHILD_PROPS)) if (!own(typeSpec(n.type) ? typeSpec(n.type).props : {}, k)) delete n.props[k];
+    const errs = [];
+    if (cleanTree(n, 'clipboard', errs) === null || errs.length) return false;
+    it.node = n;
+    return true;
+  }).slice(0, LIMITS.maxNodes) : [];
+  if (!items.length) { setStatus(had ? 'The clipboard data is not valid. Nothing was pasted.' : 'The clipboard is empty.', true); return; }
   const root = targetTreeRaw();
   if (!isObj(root)) { setStatus('Select or add a page first.', true); return; }
   const f = state.sel ? findRaw(root, state.sel) : null;
@@ -1782,8 +1820,16 @@ function pasteClipboard() {
   const parent = findRaw(root, parentId).node;
   const added = [];
   transact(() => {
-    nodes.forEach((n, i) => {
-      const xy = parent.type === 'frame' ? frameXYOf(n, { type: 'frame', props: {}, id: null }, DUP_OFFSET_px * (i + 1)) : null;
+    items.forEach((it, i) => {
+      const n = clone(it.node);
+      const g = isObj(it.geom) ? it.geom : null;
+      let xy = null;
+      if (parent.type === 'frame') {
+        xy = g && num(g.x_px) !== null && num(g.y_px) !== null ? [g.x_px + DUP_OFFSET_px, g.y_px + DUP_OFFSET_px] : [DUP_OFFSET_px * (i + 1), DUP_OFFSET_px * (i + 1)];
+        // The width in px; setPlacement converts it to the units of the target frame.
+        if (g && num(g.w_px) !== null && g.w_px >= 1) { n.props = isObj(n.props) ? n.props : {}; n.props.w_px = clampInt(g.w_px, 1, LIMITS.maxGeom_px); delete n.props.w_pct; }
+        if (g && num(g.h_px) !== null && g.h_px >= 1) { n.props = isObj(n.props) ? n.props : {}; n.props.h_px = clampInt(g.h_px, 1, LIMITS.maxGeom_px); }
+      }
       if (insertNode(parentId, pos, n, xy, null)) { added.push(state.sel); pos = { after: state.sel }; }
     });
   });
@@ -1834,7 +1880,11 @@ function unwrapSelection() {
     if (!g || !g.parent) return false;
     const children = (Array.isArray(g.node.children) ? g.node.children : []).filter(validRaw);
     const base = g.parent.type === 'frame' ? frameXYOf(g.node, g.parent, 0) : null;
-    children.forEach((k, i) => setPlacement(k, g.parent, base ? [base[0] + i * DUP_OFFSET_px, base[1] + i * DUP_OFFSET_px] : null, g.node));
+    children.forEach((k, i) => {
+      // From a frame into a frame: the frame's position plus the child's own position. Else a cascade.
+      const xy = !base ? null : g.node.type === 'frame' ? (o => [base[0] + o[0], base[1] + o[1]])(frameXYOf(k, g.node, 0)) : [base[0] + i * DUP_OFFSET_px, base[1] + i * DUP_OFFSET_px];
+      setPlacement(k, g.parent, xy, g.node);
+    });
     g.parent.children.splice(g.index, 1, ...children);
     kids = children.map(k => k.id);
   });
@@ -1843,7 +1893,9 @@ function unwrapSelection() {
 }
 
 // Move several elements to one place. ids: in document order. Keeps their order.
-function moveNodes(ids, parentId, pos, frameXY) {
+// Into a frame: frameXY is the new position of the grabbed element (primaryId). Elements that come from a
+// frame move by the same distance as it; the others go in a cascade from frameXY.
+function moveNodes(ids, parentId, pos, frameXY, primaryId) {
   editTree(r => {
     const dst = findRaw(r, parentId);
     if (!dst || !isContainerRaw(dst.node)) return false;
@@ -1855,10 +1907,26 @@ function moveNodes(ids, parentId, pos, frameXY) {
     for (const id of ids) {
       const g = findRaw(r, id);
       if (g.parent === dst.node && idx !== null && g.index < idx) idx--;
+      const old = g.parent.type === 'frame' ? frameXYOf(g.node, g.parent, 0) : null;   // CSS px, before the move
       g.parent.children.splice(g.index, 1);
-      moved.push({ node: g.node, src: g.parent });
+      moved.push({ node: g.node, src: g.parent, old });
     }
-    moved.forEach((m, i) => setPlacement(m.node, dst.node, frameXY ? [frameXY[0] + i * DUP_OFFSET_px, frameXY[1] + i * DUP_OFFSET_px] : null, m.src));
+    const prim = moved.find(m => m.node.id === primaryId) || moved[0];
+    const primOld = prim && prim.src.type === 'frame' ? prim.old : null;
+    // Only elements from the frame of the grabbed element keep their offsets; the others go in a cascade.
+    const keep = m => !!(frameXY && primOld && m.old && m.src === prim.src);
+    let dx = 0, dy = 0;
+    if (frameXY && primOld) {
+      dx = frameXY[0] - primOld[0]; dy = frameXY[1] - primOld[1];
+      for (const m of moved) if (keep(m)) { dx = Math.max(dx, -m.old[0]); dy = Math.max(dy, -m.old[1]); }   // one clamp for all
+    }
+    let k = 0;
+    moved.forEach(m => {
+      let xy = null;
+      if (keep(m)) xy = [m.old[0] + dx, m.old[1] + dy];
+      else if (frameXY) { xy = [frameXY[0] + k * DUP_OFFSET_px, frameXY[1] + k * DUP_OFFSET_px]; k++; }
+      setPlacement(m.node, dst.node, xy ? [Math.max(0, xy[0]), Math.max(0, xy[1])] : null, m.src);
+    });
     const list = moved.map(m => m.node);
     if (idx === null) dst.node.children.push(...list); else dst.node.children.splice(idx, 0, ...list);
   });
@@ -1915,13 +1983,24 @@ function nudgeSelected(dx_px, dy_px) {
   return true;
 }
 
+// Layer fields (name, hidden, locked) are fields of the node, not props. A prop can have the same key
+// (for example the icon prop "name"), so they have their own function.
+function setLayerField(id, key, value) {
+  if (!['name', 'hidden', 'locked'].includes(key)) return;
+  editTree(root => {
+    const f = findRaw(root, id);
+    if (!f) return false;
+    if (key === 'name') { if (value) f.node.name = value; else delete f.node.name; }
+    else if (value) f.node[key] = true; else delete f.node[key];
+  });
+}
+
 function setNodeField(id, key, value) {
   editTree(root => {
     const f = findRaw(root, id);
     if (!f) return false;
     const n = f.node;
-    if (key === 'class' || key === 'name') { if (value) n[key] = value; else delete n[key]; return; }
-    if (key === 'hidden' || key === 'locked') { if (value) n[key] = true; else delete n[key]; return; }
+    if (key === 'class') { if (value) n.class = value; else delete n.class; return; }
     const props = isObj(n.props) ? n.props : {};
     if (value === undefined) delete props[key]; else props[key] = value;
     if (Object.keys(props).length) n.props = props; else delete n.props;
@@ -2203,6 +2282,11 @@ function renderAll() {
     else if (isObj(d)) tree = cleanTree(d.root, DOC.page(t.id), errors);
   } else if (t && t.kind === 'comp') tree = components.get(t.id).root;
   if (state.sel && !(tree && findRaw(tree, state.sel))) state.sel = null;
+  const ps = state.pendingSel;
+  if (ps && tree && t && t.kind === 'page' && t.id === ps.page) {
+    const ids = ps.ids.filter(id => findRaw(tree, id));
+    state.multi = ids; state.sel = ids[ids.length - 1] || null; state.pendingSel = null;
+  }
   // Keep the multi-selection valid: existing ids only, and always with the primary selection.
   state.multi = state.multi.filter(id => tree && findRaw(tree, id));
   if (!state.sel) state.multi = [];
@@ -2302,9 +2386,9 @@ function renderLayers() {
       n.name ? h('b', null, n.name) : n.type, ' ', h('span', { class: 'lt' }, n.name ? n.type : nodeLabel(n)));
     const row = h('div', { class: 'layer' + (hidden ? ' is-hidden' : ''), dataset: { layer: n.id } }, label,
       isRoot(n) ? null : h('button', { type: 'button', class: 'lnk lyr', 'aria-pressed': String(!!n.hidden), title: n.hidden ? 'Show' : 'Hide',
-        onclick: () => setNodeField(n.id, 'hidden', !n.hidden) }, n.hidden ? 'Show' : 'Hide'),
+        onclick: () => setLayerField(n.id, 'hidden', !n.hidden) }, n.hidden ? 'Show' : 'Hide'),
       isRoot(n) ? null : h('button', { type: 'button', class: 'lnk lyr', 'aria-pressed': String(!!n.locked), title: n.locked ? 'Unlock' : 'Lock',
-        onclick: () => setNodeField(n.id, 'locked', !n.locked) }, n.locked ? 'Unlock' : 'Lock'));
+        onclick: () => setLayerField(n.id, 'locked', !n.locked) }, n.locked ? 'Unlock' : 'Lock'));
     box.append(row);
     for (const c of n.children) walk(c, depth + 1, hidden);
   };
@@ -2318,7 +2402,7 @@ function renameLayer(n, row) {
   const finish = ok => {
     if (done) return;
     done = true;
-    if (ok && inp.value.trim() !== (n.name || '')) setNodeField(n.id, 'name', inp.value.trim().slice(0, LIMITS.maxName));
+    if (ok && inp.value.trim() !== (n.name || '')) setLayerField(n.id, 'name', inp.value.trim().slice(0, LIMITS.maxName));
     inp.blur();
     queueRender();
   };
@@ -2959,7 +3043,10 @@ function setTarget(t) {
 function selectPage(id) {
   if (id !== state.pageId) {
     if (state.unwatchPage) { state.unwatchPage(); state.unwatchPage = null; }
+    // The copy of the page that is left is not updated any more: drop it, so nothing compares with old data.
+    if (state.pageId) { const old = DOC.page(state.pageId); if (!isWriting(old)) delete state.docs[old]; }
     state.pageId = id;
+    if (state.pendingSel && state.pendingSel.page !== id) state.pendingSel = null;
     try { if (id) localStorage.setItem('mini-ui:last-page', id); } catch (e) { /* no storage: not important */ }
     if (id) {
       const path = DOC.page(id);
@@ -2988,6 +3075,7 @@ function startPress(e, p) {
   if (e.button !== 0 || state.readOnly || state.preview) return;
   e.preventDefault();
   blurFields();
+  try { window.getSelection().removeAllRanges(); } catch (err) { /* nothing selected */ }   // a click on the canvas ends a text selection
   press = Object.assign({ x0: e.clientX, y0: e.clientY, active: false, drop: null, grab: [0, 0] }, p);
 }
 
@@ -3057,6 +3145,10 @@ function dropAt(x, y) {
   if (!root || !hit || !mroot || !mroot.contains(hit)) return null;
   let el = hit.closest('[data-node]');
   while (el) {
+    // Inside a locked part: treat the whole locked element as the target (a drop goes before or after it).
+    let lk = el.closest('[data-locked]');
+    for (let up = lk; up; up = up.parentElement && up.parentElement.closest('[data-locked]')) lk = up;   // the outermost one
+    if (lk && lk !== el) { el = lk; continue; }
     const id = el.dataset.node;
     const f = findRaw(root, id);
     const parentEl = el.parentElement && el.parentElement.closest('[data-node]');
@@ -3293,7 +3385,7 @@ function endPress(e, cancel) {
   const d = p.drop;
   if (!d) return;
   if (p.kind === 'new') placeNew(p, d);
-  else if (p.ids && p.ids.length > 1) moveNodes(p.ids, d.parent, d.pos, d.frameXY);
+  else if (p.ids && p.ids.length > 1) moveNodes(p.ids, d.parent, d.pos, d.frameXY, p.id);
   else moveNode(p.id, d.parent, d.pos, d.frameXY);
 }
 
@@ -3318,7 +3410,8 @@ function onKey(e) {
   const tag = t0 && t0.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   const mod = e.ctrlKey || e.metaKey;
-  if (e.code === 'Space' && !mod && (tag !== 'BUTTON' || state.overCanvas)) { e.preventDefault(); if (!state.spaceDown) { state.spaceDown = true; document.body.classList.add('pan-ready'); } return; }
+  const onControl = tag === 'BUTTON' || tag === 'A';   // Enter and Space activate a focused button or link
+  if (e.code === 'Space' && !mod && !onControl) { e.preventDefault(); if (!state.spaceDown) { state.spaceDown = true; document.body.classList.add('pan-ready'); } return; }
   if (mod && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoomStep(1); return; }
   if (mod && e.key === '-') { e.preventDefault(); zoomStep(-1); return; }
   if (mod && e.key === '0') { e.preventDefault(); setZoom(1); return; }
@@ -3330,10 +3423,11 @@ function onKey(e) {
   if (!state.sel) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
   if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
-  if (mod && e.key.toLowerCase() === 'c') { e.preventDefault(); copySelection(false); return; }
-  if (mod && e.key.toLowerCase() === 'x') { e.preventDefault(); copySelection(true); return; }
+  const textSelected = (window.getSelection && String(window.getSelection())) !== '';
+  if (mod && e.key.toLowerCase() === 'c' && !textSelected) { e.preventDefault(); copySelection(false); return; }
+  if (mod && e.key.toLowerCase() === 'x' && !textSelected) { e.preventDefault(); copySelection(true); return; }
   if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) unwrapSelection(); else wrapSelection(); return; }
-  if (e.key === 'Enter' && !mod) { const n = findRaw(targetTreeRaw() || {}, state.sel); if (n && textKey(n.node)) { e.preventDefault(); startInlineEdit(state.sel); } return; }
+  if (e.key === 'Enter' && !mod && !onControl) { const n = findRaw(targetTreeRaw() || {}, state.sel); if (n && textKey(n.node)) { e.preventDefault(); startInlineEdit(state.sel); } return; }
   if (e.key === 'Escape') {
     const root = targetTreeRaw();
     const f = root ? findRaw(root, state.sel) : null;
@@ -3627,29 +3721,54 @@ function docLabel(path) {
   return { 'ui/style': 'Design (style)', 'ui/components': 'Components', 'ui/pages': 'Page list', 'meta/schema': 'Data model version' }[path] || path;
 }
 
+// A "before" that undo may write: a design document of the right form (or null: the document did not exist).
+function undoableBefore(it) {
+  if (it.before === null) return it.path !== DOC.schema && it.path !== DOC.pages && it.path !== DOC.style;
+  if (it.path === DOC.schema) return it.before.version === SCHEMA_VERSION;   // never write an older schema under newer data
+  if (it.path.startsWith('pages/')) return isObj(it.before.root);
+  return true;
+}
+
+async function readFresh(items) {
+  const out = {};
+  for (const it of items) { const d = await state.store.get(it.path); out[it.path] = d === undefined ? null : d; }
+  return out;
+}
+
 async function undoChangeset(cs) {
   if (!loaded() || state.readOnly) { setStatus(state.readOnly ? 'Read-only.' : 'Still loading.', true); return; }
-  // Compare each document with Claude's result. A document that changed since then is not undone.
-  const current = {};
-  try {
-    for (const it of cs.items) current[it.path] = state.docs[it.path] !== undefined ? state.docs[it.path] : await state.store.get(it.path);
-  } catch (e) { setStatus('Read failed: ' + errText(e), true); return; }
-  const norm = v => (v === undefined ? null : v);
-  const ok = cs.items.filter(it => same(norm(current[it.path]), norm(it.after)));
-  const changed = cs.items.filter(it => !ok.includes(it));
-  if (!ok.length) { setStatus('Nothing to undo: all documents of this change were changed later.', true); return; }
-  const msg = changed.length
-    ? changed.length + ' of ' + cs.items.length + ' documents changed after this change (' + changed.map(it => docLabel(it.path)).join(', ') + '). Undo only the other ' + ok.length + '?'
+  const bad = cs.items.filter(it => !undoableBefore(it));
+  const items = cs.items.filter(it => undoableBefore(it));
+  // Compare each document in the store with Claude's result. A document that changed since then is not undone.
+  let current;
+  try { current = await readFresh(items); } catch (e) { setStatus('Read failed: ' + errText(e), true); return; }
+  const match = cur => items.filter(it => same(cur[it.path], it.after));
+  const ok = match(current);
+  const skipped = cs.items.filter(it => !ok.includes(it));
+  if (!ok.length) { setStatus('Nothing to undo: all documents of this change were changed later, or cannot be undone.', true); return; }
+  const msg = skipped.length
+    ? skipped.length + ' of ' + cs.items.length + ' documents changed after this change, or cannot be undone (' + skipped.map(it => docLabel(it.path)).join(', ') + '). Undo only the other ' + ok.length + '?'
     : 'Undo this change of Claude (' + ok.length + (ok.length === 1 ? ' document' : ' documents') + ')? Ctrl+Z can redo it.';
   if (!(await ask({ title: 'Undo change', text: msg, ok: 'Undo' }))) return;
-  for (const it of ok) if (state.docs[it.path] === undefined) setLocal(it.path, clone(norm(current[it.path])));
-  transact(() => { for (const it of ok) editDoc(it.path, () => clone(it.before)); });
-  editDoc(DOC.changeset(cs.id), d => {
-    if (!isObj(d)) return false;
-    d.state = 'undone'; d.undoneAt = nowUtc(); d.undoneBy = 'user';
-    if (changed.length) d.undoNotes = 'Not undone (changed later): ' + changed.map(it => it.path).join(', ');
-  }, { undo: false });
-  setStatus('Undone: ' + ok.length + (ok.length === 1 ? ' document.' : ' documents.'));
+  // Check again after the dialog: someone may have written in the meantime.
+  try { current = await readFresh(ok); } catch (e) { setStatus('Read failed: ' + errText(e), true); return; }
+  const now = match(current).filter(it => ok.includes(it));
+  if (now.some(it => isWriting(it.path))) { setStatus('An edit is still being saved. Nothing was undone; try again.', true); return; }
+  if (now.length !== ok.length) { setStatus('A document changed while the dialog was open. Nothing was undone; try again.', true); return; }
+  for (const it of now) setLocal(it.path, clone(current[it.path]));   // the undo step starts from the stored data
+  const notes = skipped.length ? 'Not undone (changed later or not valid): ' + skipped.map(it => it.path).join(', ') : null;
+  transact(() => {
+    for (const it of now) editDoc(it.path, () => clone(it.before));
+    // The flag is part of the same undo step: Ctrl+Z redoes the change and sets "applied" again.
+    editDoc(DOC.changeset(cs.id), d => {
+      if (!isObj(d)) return false;
+      d.state = 'undone'; d.undoneAt = nowUtc(); d.undoneBy = 'user';
+      if (notes) d.undoNotes = notes; else delete d.undoNotes;
+    });
+  });
+  // A page that is not watched keeps no copy (see selectPage).
+  for (const it of now) if (it.path.startsWith('pages/') && it.path !== DOC.page(state.pageId) && !isWriting(it.path)) delete state.docs[it.path];
+  setStatus('Undone: ' + now.length + (now.length === 1 ? ' document.' : ' documents.') + (bad.length ? ' Skipped (not valid): ' + bad.length + '.' : ''));
 }
 
 function activityTab() {
@@ -3662,9 +3781,10 @@ function activityTab() {
     const items = cs.items.map(it => {
       const df = diffDoc(it.path, it.before, it.after);
       const go = it.path.startsWith('pages/') && df.changed ? () => {
-        selectPage(it.path.slice(6));
         const ids = df.added.concat(df.changed);
-        setTimeout(() => { state.multi = ids.slice(); state.sel = ids[ids.length - 1] || null; queueRender(); }, 60);
+        state.pendingSel = { page: it.path.slice(6), ids };   // applied when the page tree is there (renderAll)
+        selectPage(it.path.slice(6));
+        queueRender();
       } : null;
       return h('li', null, h('b', null, docLabel(it.path)), ': ', df.text,
         go && (df.added.length || df.changed.length) ? h('button', { type: 'button', class: 'lnk', onclick: go }, 'Show') : null);
@@ -3704,6 +3824,10 @@ async function start() {
   new ResizeObserver(() => { if (!state.viewport_px) queueRender(); }).observe($('.ed-scroll'));
   ghostShadow = $('#ghost-host').attachShadow({ mode: 'open' });
   shadow.addEventListener('dblclick', e => { if (state.preview || state.commentMode) return; const el = pickEl(e.target); if (el) startInlineEdit(el.dataset.node); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && e.detail > 0) b.blur();   // mouse click: no focus left on the button, so Space pans and Enter edits
+  });
   $('.ed-scroll').addEventListener('pointerenter', () => { state.overCanvas = true; });
   $('.ed-scroll').addEventListener('pointerleave', () => { state.overCanvas = false; });
   $('#layer-search').addEventListener('input', e => { state.layerQuery = e.target.value; queueRender(); });

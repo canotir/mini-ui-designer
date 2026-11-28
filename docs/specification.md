@@ -93,10 +93,11 @@ Safety rules of the page:
 
 - Click to select. `Esc` selects the parent. The root does not move and cannot be deleted.
 - Picker: a click adds into the selected container or after the selected element; a drag drops at the line that the canvas shows. A copy of the element follows the cursor; the original stays dimmed.
-- Drop rules: into a container (index from the pointer position), before or after an element (edge zones of 8 px), at x and y in a free frame. A child moved inside its own frame stays in it.
+- Drop rules: into a container (index from the pointer position), before or after an element (edge zones of 8 px), at x and y in a free frame. A child moved inside its own frame stays in it. Nothing is dropped inside a locked element (also a nested one): the drop goes before or after the outermost locked element.
 - Keys: `Del`, `Ctrl+D`, `Alt+↑/↓`, arrows in a free frame (1 px, `Shift` 10 px), `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+C/X/V`, `Ctrl+G`, `Ctrl+Shift+G`, `Enter` (edit text), `Space` + drag (pan), `Ctrl` + `+` `-` `0` (zoom).
-- Multi-select: `Shift` or `Ctrl` + click. A drag on a selected element moves all; a click without a drag selects only it. Wrap needs elements with the same parent.
-- Clipboard: in the page and in the browser storage of the viewer (also across pages and reloads); the system clipboard gets JSON text where the sandbox allows it. A paste checks the data as any other data.
+- Multi-select: `Shift` or `Ctrl` + click. A drag on a selected element moves all; a click without a drag selects only it. Wrap needs elements with the same parent. Into a frame, the elements from the frame of the grabbed element keep their offsets (one shared clamp at the top and left edge); the others go in a cascade. Unwrap of a frame inside a frame keeps the children where they were.
+- Clipboard: in the page and in the browser storage of the viewer (also across pages and reloads); the system clipboard gets JSON text where the sandbox allows it. Elements from a frame keep x, y, width and height in px; a paste into a frame places them 16 px right and down. A paste checks the data as any other data and refuses a tree with any problem. `Ctrl+C` and `Ctrl+X` do nothing to elements while text is selected; a click on the canvas ends a text selection.
+- `Enter` and `Space` on a button or link that has the keyboard focus activate it. A mouse click leaves no focus on a button.
 - Text on the canvas: double-click or `Enter`; `Enter` saves, `Shift+Enter` makes a new line, `Esc` cancels.
 - Zoom 25–200 %. Free-frame drops snap to the edges and centers of other children (6 px), else to an 8 px grid; `Alt` turns snapping off.
 - Undo and redo cover the design documents. A step that changes several documents is one undo step, and its writes go out in order.
@@ -119,7 +120,7 @@ Safety rules of the page:
 ### 4.5a Changes of Claude
 
 - Claude writes a changeset for each turn (`claude/integration.md`, section 10). The Activity tab lists them, newest first, with the changes for each document (nodes added, removed and changed; style keys).
-- Show selects the changed elements. Undo writes `before` back for each document that still equals `after`, and names the others; Ctrl+Z redoes it.
+- Show selects the changed elements. Undo reads the documents from the store again after the dialog, writes `before` back for each document that still equals `after` and has a valid `before`, and names the others; Ctrl+Z redoes it. It refuses while an edit of one of these documents is being saved, and it never writes an older schema version.
 
 ### 4.6 Preview and theme
 

@@ -119,7 +119,7 @@ y and height stay in px in both modes, because the frame height is in px. With `
 | Tree depth | 32 |
 | Nodes in one tree | 5000 |
 | Nested instances | 8 |
-| Lines in a lines prop (`options`, `cells`, `items`) | 50, each max. 200 characters; table rows max. 12 cells |
+| Lines in a lines prop (`options`, `cells`, `items`) | 50, each max. 200 characters; table rows max. 12 cells. The whole prop is a text prop: max. 2000 characters in total. |
 | Elements of one page after the components are expanded (canvas and export) | 20000. The rest is left out, with a Problem. |
 
 ## 5 Style (`ui/style`)
@@ -245,4 +245,4 @@ Procedure:
 2. Write the documents.
 3. Write the changeset with `before` and the data that you wrote as `after`. Write it last.
 
-Undo in the page: a document is undone only if it still equals `after`. A document that changed later is skipped and named in `undoNotes`.
+Undo in the page: a document is undone only if it still equals `after` and its `before` is valid. A document that changed later is skipped and named in `undoNotes`. A `meta/schema` item is undone only if `before.version` is the current schema version: the page never writes an older schema under newer data. Claude: put a schema upgrade in its own changeset, or expect that undo keeps the new schema.

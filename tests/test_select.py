@@ -127,8 +127,84 @@ try:
     p3.evaluate("() => localStorage.setItem('mini-ui:clipboard', JSON.stringify([{id:'Bad id', type:'script'}]))")
     p3.click('#load-sample'); p3.wait_for_timeout(500)
     click(p3, 'hero-title'); p3.keyboard.press('Control+v'); p3.wait_for_timeout(200)
-    check('bad clipboard refused', 'clipboard is empty' in p3.text_content('#status'), p3.text_content('#status'))
+    check('bad clipboard refused', 'not valid' in p3.text_content('#status'), p3.text_content('#status'))
     check('no js errors (page 3)', not e3, e3)
+    # --- review 4 fixes: frames, clipboard positions, locked drops, keys
+    p4 = b.new_page(viewport={"width": 1500, "height": 1000}); e4 = []
+    p4.on('pageerror', lambda e: e4.append(str(e)))
+    p4.add_init_script(MOCK); p4.goto(URL); p4.wait_for_timeout(300)
+    p4.click('#load-sample'); p4.wait_for_timeout(500)
+    d = doc(p4)
+    btn = lambda i, x, y: {'id': i, 'type': 'button', 'props': {'text': i, 'x_px': x, 'y_px': y, 'w_px': 80, 'h_px': 40}}
+    d['root']['children'] = [
+        {'id': 'fa', 'type': 'frame', 'props': {'h_px': 300}, 'children': [btn('ba', 16, 24), btn('bb', 120, 80),
+            {'id': 'fin', 'type': 'frame', 'props': {'x_px': 200, 'y_px': 150, 'w_px': 200, 'h_px': 100}, 'children': [btn('bc', 10, 20)]}]},
+        {'id': 'fb', 'type': 'frame', 'props': {'h_px': 300}, 'children': []},
+        {'id': 'lk', 'type': 'stack', 'locked': True, 'children': [{'id': 'lt', 'type': 'text', 'props': {'text': 'locked'}},
+            {'id': 'li', 'type': 'stack', 'locked': True, 'children': [{'id': 'lt2', 'type': 'text', 'props': {'text': 'inner'}}]}]},
+        {'id': 'ic', 'type': 'icon', 'props': {'name': 'star'}}]
+    p4.evaluate("d => __set('pages/p_home', d)", d); p4.wait_for_timeout(500)
+    xy = lambda i: (lambda n: [n['props'].get('x_px'), n['props'].get('y_px')])(find(doc(p4)['root'], i))
+    # multi-drag in a frame keeps the relative positions
+    click(p4, 'ba'); click(p4, 'bb', ['Shift'])
+    a0 = box(p4, 'ba'); p4.mouse.move(a0[0] + 5, a0[1] + 5); p4.mouse.down()
+    for k in range(1, 6): p4.mouse.move(a0[0] + 5 + 8 * k, a0[1] + 5 + 8 * k)
+    p4.mouse.up(); p4.wait_for_timeout(400)
+    pa, pb = xy('ba'), xy('bb')
+    check('multi-drag in a frame keeps the offset', pa != [16, 24] and [pb[0] - pa[0], pb[1] - pa[1]] == [104, 56], (pa, pb))
+    # copy from frame fa, paste into frame fb: positions kept (+16 px, DUP_OFFSET_px)
+    click(p4, 'ba'); click(p4, 'bb', ['Shift']); p4.keyboard.press('Control+c')
+    click(p4, 'fb', inset=4); p4.keyboard.press('Control+v'); p4.wait_for_timeout(400)
+    ks = [find(doc(p4)['root'], k) for k in kids(p4, 'fb')]
+    got = [[n['props']['x_px'], n['props']['y_px']] for n in ks]
+    check('paste into a frame keeps positions', got == [[pa[0] + 16, pa[1] + 16], [pb[0] + 16, pb[1] + 16]], (got, pa, pb))
+    check('paste keeps width and height', all(n['props'].get('w_px') == 80 and n['props'].get('h_px') == 40 for n in ks), ks)
+    # unwrap a frame inside a frame: child at frame position + own position
+    click(p4, 'bc'); p4.keyboard.press('Escape')   # Escape selects the parent frame
+    p4.keyboard.press('Control+Shift+g'); p4.wait_for_timeout(400)
+    check('unwrap frame in frame adds the offset', xy('bc') == [210, 170], xy('bc'))
+    # a stored clipboard with a problem in the tree is not pasted
+    p5 = b.new_page(viewport={"width": 1500, "height": 1000}); e5 = []
+    p5.on('pageerror', lambda e: e5.append(str(e)))
+    p5.add_init_script(MOCK); p5.goto(URL); p5.wait_for_timeout(300)
+    p5.evaluate("() => localStorage.setItem('mini-ui:clipboard', JSON.stringify({v: 2, items: [{node: {id: 'okid', type: 'stack', children: [{id: 'x1', type: 'nosuchtype'}]}, geom: null}]}))")
+    p5.click('#load-sample'); p5.wait_for_timeout(500)
+    click(p5, 'hero-title'); p5.keyboard.press('Control+v'); p5.wait_for_timeout(200)
+    check('clipboard with a bad child refused', 'not valid' in p5.text_content('#status'), p5.text_content('#status'))
+    # no drop into a locked part
+    click(p4, 'ba'); a0 = box(p4, 'ba'); t = box(p4, 'lt')
+    p4.mouse.move(a0[0] + 5, a0[1] + 5); p4.mouse.down()
+    for k in range(1, 8): p4.mouse.move(a0[0] + 5 + (t[0] + 4 - a0[0]) * k / 7, a0[1] + 5 + (t[1] + 4 - a0[1]) * k / 7)
+    p4.mouse.up(); p4.wait_for_timeout(400)
+    check('no drop into a locked part', kids(p4, 'lk') == ['lt', 'li'], kids(p4, 'lk'))
+    a0 = box(p4, 'bb'); t = box(p4, 'lt2')
+    p4.mouse.move(a0[0] + 5, a0[1] + 5); p4.mouse.down()
+    for k in range(1, 8): p4.mouse.move(a0[0] + 5 + (t[0] + 4 - a0[0]) * k / 7, a0[1] + 5 + (t[1] + 4 - a0[1]) * k / 7)
+    p4.mouse.up(); p4.wait_for_timeout(400)
+    check('no drop into a nested locked part', kids(p4, 'lk') == ['lt', 'li'] and kids(p4, 'li') == ['lt2'], (kids(p4, 'lk'), kids(p4, 'li')))
+    # the layer name does not change the icon prop "name"
+    p4.evaluate("() => { const d = __get('pages/p_home'); const f = n => n.id === 'ic' ? n : (n.children || []).map(f).find(Boolean); f(d.root).props.name = 'star'; __set('pages/p_home', d); }"); p4.wait_for_timeout(300)
+    p4.evaluate("() => { const d = __get('pages/p_home'); const f = n => n.id === 'ic' ? n : (n.children || []).map(f).find(Boolean); f(d.root).name = 'Logo'; __set('pages/p_home', d); }"); p4.wait_for_timeout(300)
+    icn = find(doc(p4)['root'], 'ic')
+    check('layer name and icon name are separate', icn.get('name') == 'Logo' and icn['props'].get('name') == 'star', icn)
+    # keys: Enter on a focused toolbar button does not open the text editor; Ctrl+C keeps selected text
+    click(p4, 'lt'); p4.keyboard.press('Escape')
+    click(p4, 'ba'); p4.focus('.ed-tools button'); p4.keyboard.press('Enter'); p4.wait_for_timeout(200)
+    check('Enter on a button: no text editor', not p4.is_visible('#inline-edit'))
+    p4.keyboard.press('Escape')
+    p4.evaluate("() => { localStorage.removeItem('mini-ui:clipboard'); const r = document.createRange(); r.selectNodeContents(document.querySelector('#status')); getSelection().removeAllRanges(); getSelection().addRange(r); }")
+    click(p4, 'bb'); p4.evaluate("() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('h1, header, #status')); getSelection().removeAllRanges(); getSelection().addRange(r); }")
+    p4.keyboard.press('Control+c'); p4.wait_for_timeout(100)
+    check('Ctrl+C with selected text: no element copy', p4.evaluate("() => localStorage.getItem('mini-ui:clipboard')") is None)
+    # an old text selection ends with a click on the canvas: Ctrl+C then copies the element
+    click(p4, 'bb'); p4.keyboard.press('Control+c'); p4.wait_for_timeout(100)
+    check('click on the canvas ends a text selection', p4.evaluate("() => localStorage.getItem('mini-ui:clipboard')") is not None)
+    # Space pans after a mouse click on a panel tab
+    p4.click('.tab:text-is("Style"), [role=tab]:text-is("Style"), button:text-is("Style")')
+    p4.mouse.move(700, 500); p4.keyboard.down('Space'); p4.wait_for_timeout(100)
+    check('Space pan-ready after a click on a tab', p4.evaluate("() => document.body.classList.contains('pan-ready')"))
+    p4.keyboard.up('Space')
+    check('no js errors (page 4)', not e4 and not e5, (e4, e5))
     b.close()
 except Exception as e:  # a crash is a failed check, after the checks so far
     R.append(('test run', False, repr(e)[:300]))
