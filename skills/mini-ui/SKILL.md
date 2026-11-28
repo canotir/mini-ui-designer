@@ -93,7 +93,7 @@ Follow section 8 of `docs/data-model.md` (first draft) or section 9 (comments).
 - Add a `themeswitch` node to the menu bar of the design, if the design has a menu bar.
 - Use components for parts that two or more pages share.
 - Use flow layout (stack, row, grid). Use a `frame` only for free placement; give it `units: "pct"` if its children must follow the viewport width.
-- Raise `rev` of each changed page by 1, and set `by` to `"claude"` and `at` to the time in UTC.
+- New pages: `rev` 1. Changed pages: `rev` + 1. Set `by` to `"claude"` and `at` to the time in UTC.
 
 ## 3 `/mini-ui new`
 
@@ -137,8 +137,9 @@ Follow section 8 of `docs/data-model.md` (first draft) or section 9 (comments).
 3. For each comment, do section 9 of `docs/data-model.md`:
    - an element comment: read the anchored node;
    - an area comment: the area is in % of the canvas width (x and width) and px (y and height). Find the elements in it from the page tree. If you cannot tell which elements the user means, reply with a question;
-   - a page comment: read the whole page.
-4. Make the change, then add a reply that says what changed, and set `waiting` to `"user"`. Do not resolve a comment: the user does that.
+   - a page comment: read the whole page;
+   - a comment on a component (`page` starts with `k_`): read the component in `ui/components`. A change there changes all pages.
+4. For kind `change`: make the change, then add a reply that says what changed. For kind `question` or `note`: only reply, and change nothing. Set `waiting` to `"user"`. Do not resolve a comment: the user does that.
 5. At the end, give the user a table: comment number, what you changed, open questions.
 
 ## 7 `/mini-ui export`

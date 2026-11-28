@@ -26,4 +26,5 @@ The first version. It contains the milestones M1 to M7: the page, the data model
 - Skill `/mini-ui` (`skills/mini-ui/SKILL.md`) with `new`, `open`, `list` and `review`. Updates go only through jelk: `/mini-ui update` and `/mini-ui update-skill` tell the user to use `/jelk update mini-ui`.
 - jelk manifest `jelk.json`.
 - Export (M7): Export dialog with a single-file prototype and HTML + CSS files (Copy, Download). The exported design keeps light and dark mode: the system setting, or the choice of the theme switch. `tools/mui-export.js` makes the same files in Node from the database documents. The pure code (data model, validators, style compiler, exporter) is in `<script id="mui-core">`.
+- Limit of 20000 elements for one page after the components are expanded, on the canvas and in the export.
 - Skill command `/mini-ui export`: files, prototype, or a Mini Code project through the `/mini-code` skill.

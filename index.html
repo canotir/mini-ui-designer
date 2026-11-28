@@ -149,6 +149,7 @@
   #exp-files li[aria-current="true"] { border-color: var(--ed-accent); }
   #exp-files .fn { font-weight: 600; word-break: break-all; }
   #exp-text { height: 100%; min-height: 0; white-space: pre; }
+  #exp-problems { color: var(--ed-err); max-height: 6em; overflow: auto; }
   @media (max-width: 640px) { .exp-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(160px, 1fr); } }
   .dlg-box { background: var(--ed-panel); border-radius: 10px; padding: 16px; width: min(380px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.2); }
   .dlg-box h3 { margin: 0 0 8px; font-size: 16px; }
@@ -233,6 +234,7 @@
   <div class="exp-box" role="dialog" aria-modal="true" aria-labelledby="exp-title">
     <div class="exp-h"><h3 id="exp-title">Export</h3><button type="button" class="btn sm" id="exp-close">Close</button></div>
     <p class="meta" id="exp-meta"></p>
+    <ul id="exp-problems" class="keys"></ul>
     <div class="exp-grid">
       <ul id="exp-files"></ul>
       <textarea id="exp-text" class="raw" readonly spellcheck="false" aria-label="File content"></textarea>
@@ -265,6 +267,7 @@ const LIMITS = Object.freeze({
   maxDepth: 32,          // tree depth
   maxNodes: 5000,        // nodes in one tree
   maxInstanceDepth: 8,   // nested component instances
+  maxRendered: 20000,    // elements of one page after the components are expanded
   maxText: 2000,         // characters in a text prop
   maxComment: 4000,      // characters in a comment or reply
   maxReplies: 100,       // replies on one comment
@@ -675,6 +678,7 @@ const EXPORT_SCRIPT = `(function () {
   }
   apply();
   document.addEventListener('click', function (e) {
+    if (e.target.closest('a[href="#"]')) e.preventDefault();   // a link without a target page
     if (e.target.closest('[data-theme-switch]')) {
       dark = !dark; apply();
       try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (x) {}
@@ -701,7 +705,7 @@ const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&
 
 // File name part from a page name: lowercase letters, digits and "-". Unique in `used`.
 function slugFor(name, used) {
-  let base = String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'page';
+  let base = String(name).toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'page';
   let s = base, i = 2;
   while (used.has(s)) s = base + '-' + i++;
   used.add(s);
@@ -722,29 +726,47 @@ function exportGeom(node, parent) {
 
 // HTML of a clean node (from cleanTree). ctx: { components, refStack, href(pageId) }.
 // extraStyle and extraClass: the free-frame placement of an instance, for the component root.
+// ctx.budget counts the elements of one page; past LIMITS.maxRendered the output stops with one error.
+// Without it, components that hold many instances of other components grow exponentially.
+function useBudget(ctx) {
+  if (ctx.budget.left > 0) { ctx.budget.left--; return true; }
+  if (!ctx.budget.reported && ctx.where) { ctx.budget.reported = true; ctx.errors.push(ctx.where + ': more than ' + LIMITS.maxRendered + ' elements after the components are expanded; the rest is left out'); }
+  return false;
+}
+
 function exportNode(node, ctx, parent, extraStyle, extraClass) {
   const p = node.props;
   const geom = (extraStyle || '') + exportGeom(node, parent);
-  const free = parent && parent.type === 'frame';
+  const free = (parent && parent.type === 'frame') || !!extraClass;
+  // The id of an instance at the top level goes on the root element of its component (as on the canvas).
+  if (node.type === 'instance' && !ctx.refStack.length) ctx.rootId = node.id;
+  const id = !ctx.refStack.length ? node.id : ctx.rootId;
+  if (!useBudget(ctx)) return '';
   if (node.type === 'instance') {
     const comp = ctx.components.get(p.ref);
     const bad = !comp ? 'Unknown component ' + p.ref
       : ctx.refStack.includes(p.ref) ? 'Component ' + p.ref + ' contains itself'
       : ctx.refStack.length >= LIMITS.maxInstanceDepth ? 'Instances nested too deep' : null;
-    if (bad) return '<div class="mui-error' + (free ? ' mui-free' : '') + '"' + (geom ? ' style="' + geom + '"' : '') + '>' + escHtml(bad) + '</div>';
+    if (bad) {
+      ctx.rootId = null;
+      return '<div class="mui-error' + (free ? ' mui-free' : '') + '"' + (id ? ' data-node="' + id + '"' : '') + (geom ? ' style="' + geom + '"' : '') + '>' + escHtml(bad) + '</div>';
+    }
     ctx.refStack.push(p.ref);
     const out = exportNode(comp.root, ctx, null, geom, free ? 'mui-free' : '');
     ctx.refStack.pop();
     return out;
   }
+  ctx.rootId = null;
   const tag = node.type === 'heading' ? 'h' + (p.level || 2) : typeSpec(node.type).tag;
   const cls = ['t-' + node.type].concat(node.classes.map(c => 'c-' + c));
-  if (free || extraClass) cls.push('mui-free');
-  let style = geom;
+  if (free) cls.push('mui-free');
+  // Own size first, placement last: the height of an instance wins over the height of its frame root.
+  let style = '';
   if (node.type === 'grid') style += 'grid-template-columns:repeat(' + (p.cols || 2) + ',minmax(0,1fr));';
   if (node.type === 'frame' && p.h_px !== undefined) style += 'height:' + p.h_px + 'px;';
+  style += geom;
   let attrs = ' class="' + cls.join(' ') + '"';
-  if (!ctx.refStack.length) attrs += ' data-node="' + node.id + '"';
+  if (id) attrs += ' data-node="' + id + '"';
   if (style) attrs += ' style="' + style + '"';
   const target = p.target && ctx.href(p.target);
   let inner = '';
@@ -788,18 +810,19 @@ function exportDesign(docs) {
     return { pg, tree: cleanTree(d.root, DOC.page(pg.id), errors) };
   });
   const css = EXPORT_BASE_CSS + '\n/* Design (ui/style) */\n' + style.css + '\n';
-  const body = (tree, href) => tree ? exportNode(tree, { components, refStack: [], href }, null, '', '') : '';
+  const body = (tree, href, where) => tree ? exportNode(tree, { components, refStack: [], href, rootId: null, errors, where,
+    budget: { left: LIMITS.maxRendered, reported: false } }, null, '', '') : '';
   const head = title => '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + escHtml(title) + '</title>\n';
   const files = [{ path: 'style.css', content: css }];
   const fileHref = id => (own(slug, id) ? slug[id] + '.html' : null);
   for (const { pg, tree } of trees) {
     files.push({ path: slug[pg.id] + '.html', content: head(pg.name) + '<link rel="stylesheet" href="style.css">\n</head>\n<body>\n' +
-      '<div class="mui-root" id="mui-root">' + body(tree, fileHref) + '</div>\n<script>\n' + EXPORT_SCRIPT + '\n<\/script>\n</body>\n</html>\n' });
+      '<div class="mui-root" id="mui-root">' + body(tree, fileHref, DOC.page(pg.id)) + '</div>\n<script>\n' + EXPORT_SCRIPT + '\n<\/script>\n</body>\n</html>\n' });
   }
   const hashHref = id => (own(slug, id) ? '#p-' + slug[id] : null);
   const sections = trees.map(({ pg, tree }) => '<section class="mui-page" id="page-' + slug[pg.id] + '" aria-label="' + escHtml(pg.name) + '" hidden>' +
-    body(tree, hashHref) + '</section>').join('\n');
+    body(tree, hashHref, null) + '</section>').join('\n');
   const prototype = head(pages.length ? pages[0].name : 'Prototype') + '<style>\n' + css + '</style>\n</head>\n<body>\n' +
     '<div class="mui-root" id="mui-root">\n' + sections + '\n</div>\n<script>\n' + EXPORT_SCRIPT + '\n' + PROTOTYPE_SCRIPT + '\n<\/script>\n</body>\n</html>\n';
   return { files, prototype, errors };
@@ -935,6 +958,13 @@ function applyFreeGeometry(el, node, parent) {
 // Nodes inside an instance get no data-node: the instance is selected as one part.
 function renderNode(node, ctx, parent) {
   const p = node.props;
+  if (ctx.budget) {
+    if (ctx.budget.left <= 0) {
+      if (!ctx.budget.reported) { ctx.budget.reported = true; state.view.errors.push('Canvas: more than ' + LIMITS.maxRendered + ' elements after the components are expanded; the rest is not shown'); }
+      return errorBox('Too many elements');
+    }
+    ctx.budget.left--;
+  }
   if (node.type === 'instance') {
     const comp = ctx.components.get(p.ref);
     let el;
@@ -1838,7 +1868,7 @@ function renderCanvas() {
 
   const root = h('div', { class: 'mui-root' + (state.canvasDark ? ' mui-dark' : '') + (state.preview ? '' : ' mui-edit') +
     (state.commentMode && !state.preview ? ' mui-cmode' : '') });
-  if (tree) root.appendChild(renderNode(tree, { components, refStack: [], dark: state.canvasDark }, null));
+  if (tree) root.appendChild(renderNode(tree, { components, refStack: [], dark: state.canvasDark, budget: { left: LIMITS.maxRendered, reported: false } }, null));
   shadow.replaceChildren(h('style', { text: CANVAS_BASE_CSS }), h('style', { text: style.css }), root);
   if (state.sel) { const el = nodeEl(state.sel); if (el) el.classList.add('mui-sel'); }
   if (!state.preview) renderPins(root);
@@ -2342,7 +2372,7 @@ function makeDragGhost() {
     el = src.cloneNode(true);
   } else {
     const n = cleanTree(Object.assign({}, press.node, { id: 'drag-ghost' }), 'drag', []);
-    if (n) el = renderNode(n, { components: state.view.components, refStack: [], dark: state.canvasDark }, null);
+    if (n) el = renderNode(n, { components: state.view.components, refStack: [], dark: state.canvasDark, budget: { left: LIMITS.maxRendered, reported: true } }, null);
   }
   if (!el) return;
   // The copy must not count as the element: no ids, no editor marks.
@@ -2531,7 +2561,10 @@ async function openExport() {
   exportItems = [{ path: 'prototype.html', label: 'Single-file prototype', content: res.prototype }]
     .concat(res.files.map(f => ({ path: f.path, label: f.path === 'style.css' ? 'Shared design' : 'Page', content: f.content })));
   $('#exp-meta').textContent = state.view.pages.length + ' pages. ' +
-    (res.errors.length ? res.errors.length + ' problems: data the export skipped. See the Problems list.' : 'No problems.');
+    (res.errors.length ? res.errors.length + ' problems: data that the export left out.' : 'No problems.');
+  const pl = $('#exp-problems');
+  pl.replaceChildren(...res.errors.slice(0, 20).map(e => h('li', null, e)));
+  if (res.errors.length > 20) pl.append(h('li', null, '… ' + (res.errors.length - 20) + ' more'));
   $('#export').hidden = false;
   showExportItem(0);
   setTimeout(() => $('#exp-close').focus(), 0);

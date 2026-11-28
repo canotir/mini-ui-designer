@@ -98,6 +98,7 @@ y and height stay in px in both modes, because the frame height is in px. With `
 | Tree depth | 32 |
 | Nodes in one tree | 5000 |
 | Nested instances | 8 |
+| Elements of one page after the components are expanded (canvas and export) | 20000. The rest is left out, with a Problem. |
 
 ## 5 Style (`ui/style`)
 
@@ -174,7 +175,7 @@ The block `<script id="mui-core">` of `index.html` holds the validators, the sty
 | `<name>.html` | Each other page. The name comes from the page name: lowercase letters, digits and `-`. |
 | `prototype.html` | All pages in one file. A link goes to `#p-<name>`. |
 
-Each node keeps its id as `data-node`. Button links use `data-href`, links use `href`. A small script sets dark mode from the saved choice or the system setting, and runs the theme switch.
+Each node keeps its id as `data-node`; an instance gives its id to the root element of its component. Button links use `data-href`, links use `href`. A small script sets dark mode from the saved choice or the system setting, and runs the theme switch.
 
 ## 8 Procedure for Claude: first draft
 
