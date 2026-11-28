@@ -1,0 +1,140 @@
+# Mini UI Designer: data model
+
+> This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human.
+
+Data model version: **1** (`meta/schema`). Application version: 0.1.0-dev.
+
+This document is the contract between the page and Claude. Claude reads and writes these documents with the artifact database tools. The page validates all data before it renders it.
+
+## 1 Principles
+
+- **Layout and design are separate.** A page tree holds structure, text and layout props only. All look comes from `ui/style`. A node refers to the design only through its type and its class names.
+- **One design for all pages.** `ui/style` and `ui/components` are shared by all pages.
+- **Whitelist only.** The page renders only the node types, props, CSS properties and value characters in this document. It ignores all other data and shows an error.
+- **No raw HTML.** Text goes into the DOM as text, never as markup.
+
+## 2 Documents
+
+The database stores documents at paths with two segments (`collection/document`).
+
+| Path | Content |
+|---|---|
+| `meta/schema` | `{ "version": 1 }`. If the version is higher than the page knows, the page opens in read-only mode. |
+| `ui/style` | Tokens and style rules. See section 5. |
+| `ui/components` | Shared components. See section 6. |
+| `ui/pages` | Page index: `{ "order": ["p_home", ...], "items": { "p_home": { "name": "Home" } } }` |
+| `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>" }` |
+
+Comments (`comments/<n>`) come in milestone 4.
+
+## 3 Identifiers
+
+| Item | Rule |
+|---|---|
+| Page id | `^p_[a-z0-9]{1,20}$` |
+| Node id | `^[a-z0-9_-]{1,40}$`. Unique in one page tree or one component tree. |
+| Component id | `^k_[a-z0-9]{1,20}$` |
+| Class name | `^[a-z][a-z0-9-]{0,39}$` |
+| Token name | `^[a-z][a-z0-9]*(\.[a-z0-9]+){0,3}$`, for example `color.primary`, `space.2` |
+
+## 4 Nodes
+
+```json
+{ "id": "n1", "type": "button", "class": "btn btn-primary", "props": { "text": "Sign in" } }
+```
+
+| Field | Type | Rule |
+|---|---|---|
+| `id` | string | See section 3. |
+| `type` | string | One type from the table below. |
+| `class` | string | Optional. Class names separated by spaces. Max. 8. |
+| `props` | object | Optional. Only the props of the type, plus the frame props (below). |
+| `children` | array | Only for container types. |
+
+### 4.1 Types
+
+| Type | Container | HTML | Props |
+|---|---|---|---|
+| `stack` | yes | `div`, flex column | — |
+| `row` | yes | `div`, flex row, wraps | — |
+| `grid` | yes | `div`, CSS grid | `cols`: integer 1–12 (default 2) |
+| `frame` | yes | `div`, free position | `h_px`: integer 0–10000, height of the frame |
+| `card` | yes | `section` | — |
+| `nav` | yes | `nav` | — |
+| `list` | yes | `ul`, each child in a `li` | — |
+| `heading` | no | `h1`–`h6` | `text`, `level`: integer 1–6 (default 2) |
+| `text` | no | `p` | `text` |
+| `button` | no | `button` | `text`, `target`: page id (milestone 5) |
+| `link` | no | `a` | `text`, `target`: page id (milestone 5) |
+| `input` | no | `input` | `placeholder`, `label` (accessible name), `kind`: `text` \| `email` \| `password` \| `number` \| `search` |
+| `image` | no | `div` placeholder, role `img` | `alt`. No external images. |
+| `divider` | no | `hr` | — |
+| `instance` | no | the component tree | `ref`: component id |
+
+`text`, `placeholder`, `label` and `alt` are strings with max. 2000 characters.
+
+### 4.2 Free frame
+
+A direct child of a `frame` node has these props. The unit is the CSS pixel (`px`). The origin is the top left corner of the frame; x goes right, y goes down.
+
+| Prop | Rule |
+|---|---|
+| `x_px`, `y_px` | integer 0–10000 (default 0) |
+| `w_px`, `h_px` | integer 1–10000. If missing, the child uses its natural size. |
+
+### 4.3 Limits
+
+| Limit | Value |
+|---|---|
+| Tree depth | 32 |
+| Nodes in one tree | 5000 |
+| Nested instances | 8 |
+
+## 5 Style (`ui/style`)
+
+```json
+{
+  "tokens": { "color.primary": "#0f766e", "space.2": "8px", "radius.1": "6px" },
+  "types":  { "button": { "padding": "{space.2} 16px", "border-radius": "{radius.1}" } },
+  "classes": {
+    "btn-primary":       { "background": "{color.primary}", "color": "#fff" },
+    "btn-primary:hover": { "opacity": "0.9" }
+  }
+}
+```
+
+| Part | Key | Effect |
+|---|---|---|
+| `tokens` | token name | CSS custom property `--t-<name with "." as "-">` on the canvas root. |
+| `types` | node type | Default look of all nodes of that type. |
+| `classes` | class name, optional `:hover`, `:focus` or `:active` | Look of all nodes with that class. Class rules come after type rules. |
+
+A value can refer to a token as `{token.name}`. The page writes it as `var(--t-token-name)`. An unknown token is an error.
+
+### 5.1 Allowed CSS properties
+
+`color`, `background`, `background-color`, `border`, `border-top`, `border-right`, `border-bottom`, `border-left`, `border-color`, `border-width`, `border-style`, `border-radius`, `box-shadow`, `opacity`, `outline`, `padding`, `padding-top`, `padding-right`, `padding-bottom`, `padding-left`, `margin`, `margin-top`, `margin-right`, `margin-bottom`, `margin-left`, `gap`, `row-gap`, `column-gap`, `width`, `min-width`, `max-width`, `height`, `min-height`, `max-height`, `aspect-ratio`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `letter-spacing`, `text-align`, `text-transform`, `text-decoration`, `white-space`, `align-items`, `justify-content`, `align-self`, `justify-self`, `place-items`, `flex`, `flex-grow`, `flex-shrink`, `flex-basis`, `overflow`, `cursor`, `transition`, `list-style`.
+
+### 5.2 Allowed values
+
+- Max. 200 characters.
+- Characters: letters, digits, space, `# % ( ) , . - + * / _ ' "`. Quotes must be balanced.
+- Not allowed: `url(`, `image(`, `image-set(`, `expression`, `@import`, `\`, `;`, `{`, `}` (except in a token reference), `<`, `>`, `!`.
+
+## 6 Components (`ui/components`)
+
+```json
+{ "items": { "k_header": { "name": "Header", "root": { "id": "h", "type": "row", "children": [] } } } }
+```
+
+A page uses a component with an `instance` node (`props.ref`). A change to the component changes all pages. An instance has no overrides. An instance of a component inside the same component is an error.
+
+## 7 Procedure for Claude: first draft
+
+1. Read `meta/schema`. If the version is not 1, stop and tell the user.
+2. Write `ui/style` first: tokens, then type rules, then class rules.
+3. Write `ui/components` for parts that two or more pages share.
+4. Write each page to `pages/<page id>` with `rev` 1, `by` `"claude"`, `at` in UTC.
+5. Write `ui/pages` last, so that the page shows the pages only when their trees exist.
+6. Write `meta/schema` with `{ "version": 1 }` if it does not exist.
+7. Use semantic class names (`btn-primary`, `card-muted`), not visual names (`blue-box`).

@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="jelk-package" content="mini-ui@0.1.0-dev">
+<meta name="mini-ui-version" content="0.1.0-dev">
+<title>Mini UI Designer</title>
+<!--
+  Mini UI Designer. MIT License. See LICENSE.
+  This content was generated with AI support (Claude, Anthropic) and subsequently
+  checked and, where necessary, revised by a human.
+  Data model: docs/data-model.md
+-->
+<style>
+  :root {
+    --ed-bg: #f4f5f7; --ed-panel: #ffffff; --ed-text: #1f2328; --ed-muted: #6a737d;
+    --ed-line: #d8dde3; --ed-accent: #0e7c86; --ed-err: #c62828; --ed-warn: #a15c00;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ed-bg); color: var(--ed-text); }
+  body { display: flex; flex-direction: column; }
+  header.ed-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+    background: var(--ed-panel); border-bottom: 1px solid var(--ed-line); }
+  .ed-title { font-weight: 700; }
+  .ed-ver, .ed-badge { color: var(--ed-muted); font-size: 12px; }
+  .ed-badge { border: 1px solid var(--ed-line); border-radius: 10px; padding: 1px 8px; }
+  #status { margin-left: auto; color: var(--ed-muted); font-size: 12px; }
+  #status.err { color: var(--ed-err); }
+  #ro-banner { display: none; padding: 6px 14px; background: #fff4e0; color: var(--ed-warn);
+    border-bottom: 1px solid #f0d9b0; }
+  .ed-main { flex: 1; display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+  aside { background: var(--ed-panel); border-right: 1px solid var(--ed-line); overflow: auto; padding: 10px; }
+  aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted); margin: 12px 4px 6px; }
+  #page-list { list-style: none; margin: 0; padding: 0; }
+  #page-list button { width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px;
+    border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+  #page-list button:hover { background: var(--ed-bg); }
+  #page-list button[aria-current="page"] { background: #e3f3f4; color: var(--ed-accent); font-weight: 600; }
+  #problems { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+  #problems li { padding: 4px 6px; color: var(--ed-err); border-left: 2px solid var(--ed-err); margin-bottom: 4px;
+    background: #fdf0f0; word-break: break-word; }
+  #problems li.none { color: var(--ed-muted); border-color: var(--ed-line); background: none; }
+  .ed-work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .ed-tools { display: flex; gap: 6px; align-items: center; padding: 6px 10px;
+    border-bottom: 1px solid var(--ed-line); background: var(--ed-panel); }
+  .ed-tools button { font: inherit; border: 1px solid var(--ed-line); background: var(--ed-panel);
+    border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  .ed-tools button[aria-pressed="true"] { border-color: var(--ed-accent); color: var(--ed-accent); }
+  .ed-scroll { flex: 1; overflow: auto; padding: 16px; }
+  #canvas-host { margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); min-height: 400px; }
+  #empty { display: none; max-width: 420px; margin: 60px auto; text-align: center; color: var(--ed-muted); }
+  #empty button { margin-top: 12px; font: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--ed-accent); background: var(--ed-accent); color: #fff; }
+  #empty button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<header class="ed-bar">
+  <span class="ed-title">Mini UI Designer</span>
+  <span class="ed-ver" id="ver"></span>
+  <span class="ed-badge" id="mode">starting</span>
+  <span id="status" role="status"></span>
+</header>
+<div id="ro-banner" role="alert"></div>
+<div class="ed-main">
+  <aside>
+    <h2>Pages</h2>
+    <ul id="page-list"></ul>
+    <h2>Problems</h2>
+    <ul id="problems"></ul>
+  </aside>
+  <section class="ed-work">
+    <div class="ed-tools" role="toolbar" aria-label="Viewport width">
+      <button type="button" data-vp="0" aria-pressed="true">Fill</button>
+      <button type="button" data-vp="360">360 px</button>
+      <button type="button" data-vp="768">768 px</button>
+      <button type="button" data-vp="1280">1280 px</button>
+    </div>
+    <div class="ed-scroll">
+      <div id="empty">
+        <p>No design yet.</p>
+        <p>Ask Claude for a first draft (<code>/mini-ui new</code>), or load the sample design.</p>
+        <button type="button" id="load-sample">Load sample design</button>
+      </div>
+      <div id="canvas-host"></div>
+    </div>
+  </section>
+</div>
+<script>
+'use strict';
+
+// ---------------------------------------------------------------- constants
+
+const APP_VERSION = '0.1.0-dev';
+// Data model version this page can write. A higher version opens read-only.
+const SCHEMA_VERSION = 1;
+
+const LIMITS = Object.freeze({
+  maxDepth: 32,          // tree depth
+  maxNodes: 5000,        // nodes in one tree
+  maxInstanceDepth: 8,   // nested component instances
+  maxText: 2000,         // characters in a text prop
+  maxPageName: 80,       // characters
+  maxClasses: 8,         // class names on one node
+  maxGeom_px: 10000,     // free-frame geometry, CSS px
+  maxCols: 12,           // grid columns
+  maxCssValue: 200,      // characters in one CSS value
+});
+
+const RE = Object.freeze({
+  pageId: /^p_[a-z0-9]{1,20}$/,
+  nodeId: /^[a-z0-9_-]{1,40}$/,
+  compId: /^k_[a-z0-9]{1,20}$/,
+  className: /^[a-z][a-z0-9-]{0,39}$/,
+  classKey: /^([a-z][a-z0-9-]{0,39})(:hover|:focus|:active)?$/,
+  token: /^[a-z][a-z0-9]*(\.[a-z0-9]+){0,3}$/,
+  tokenRef: /\{([a-z0-9.]+)\}/g,
+  cssChars: /^[A-Za-z0-9\s#%(),.\-+*\/_'"]*$/,
+  cssForbidden: /url\s*\(|image\s*\(|image-set\s*\(|expression|@import/i,
+});
+
+// Prop value checkers. Each returns the clean value, or undefined if the value is not valid.
+const P = {
+  str: v => (typeof v === 'string' && v.length <= LIMITS.maxText) ? v : undefined,
+  int: (min, max) => v => (Number.isInteger(v) && v >= min && v <= max) ? v : undefined,
+  oneOf: list => v => list.includes(v) ? v : undefined,
+  pageId: v => (typeof v === 'string' && RE.pageId.test(v)) ? v : undefined,
+  compId: v => (typeof v === 'string' && RE.compId.test(v)) ? v : undefined,
+};
+
+// The only node types the page renders. See docs/data-model.md, section 4.1.
+const NODE_TYPES = Object.freeze({
+  stack:   { tag: 'div',     container: true,  props: {} },
+  row:     { tag: 'div',     container: true,  props: {} },
+  grid:    { tag: 'div',     container: true,  props: { cols: P.int(1, LIMITS.maxCols) } },
+  frame:   { tag: 'div',     container: true,  props: { h_px: P.int(0, LIMITS.maxGeom_px) } },
+  card:    { tag: 'section', container: true,  props: {} },
+  nav:     { tag: 'nav',     container: true,  props: {} },
+  list:    { tag: 'ul',      container: true,  props: {} },
+  heading: { tag: 'h2',      container: false, props: { text: P.str, level: P.int(1, 6) } },
+  text:    { tag: 'p',       container: false, props: { text: P.str } },
+  button:  { tag: 'button',  container: false, props: { text: P.str, target: P.pageId } },
+  link:    { tag: 'a',       container: false, props: { text: P.str, target: P.pageId } },
+  input:   { tag: 'input',   container: false, props: { placeholder: P.str, label: P.str,
+             kind: P.oneOf(['text', 'email', 'password', 'number', 'search']) } },
+  image:   { tag: 'div',     container: false, props: { alt: P.str } },
+  divider: { tag: 'hr',      container: false, props: {} },
+  instance:{ tag: null,      container: false, props: { ref: P.compId } },
+});
+
+// Props of a direct child of a frame. Unit: CSS px. Origin: top left of the frame.
+const FRAME_CHILD_PROPS = Object.freeze({
+  x_px: P.int(0, LIMITS.maxGeom_px),
+  y_px: P.int(0, LIMITS.maxGeom_px),
+  w_px: P.int(1, LIMITS.maxGeom_px),
+  h_px: P.int(1, LIMITS.maxGeom_px),
+});
+
+// See docs/data-model.md, section 5.1.
+const CSS_PROPS = new Set(('color background background-color border border-top border-right ' +
+  'border-bottom border-left border-color border-width border-style border-radius box-shadow ' +
+  'opacity outline padding padding-top padding-right padding-bottom padding-left margin ' +
+  'margin-top margin-right margin-bottom margin-left gap row-gap column-gap width min-width ' +
+  'max-width height min-height max-height aspect-ratio font-family font-size font-weight ' +
+  'font-style line-height letter-spacing text-align text-transform text-decoration white-space ' +
+  'align-items justify-content align-self justify-self place-items flex flex-grow flex-shrink ' +
+  'flex-basis overflow cursor transition list-style').split(' '));
+
+// Structural CSS of the canvas. The design in ui/style comes after it.
+const CANVAS_BASE_CSS = `
+  :host { display: block; }
+  .mui-root { font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 400px; }
+  .mui-root * { box-sizing: border-box; }
+  .t-stack { display: flex; flex-direction: column; }
+  .t-row, .t-nav { display: flex; flex-direction: row; flex-wrap: wrap; }
+  .t-grid { display: grid; }
+  .t-frame { position: relative; }
+  .t-list { margin: 0; padding: 0; list-style: none; }
+  .t-image { display: flex; align-items: center; justify-content: center; min-height: 80px;
+    color: #6b7280; font-size: 12px; overflow: hidden;
+    background: repeating-linear-gradient(45deg, #e5e7eb 0 10px, #f3f4f6 10px 20px); }
+  .mui-free { position: absolute; }
+  .mui-error { outline: 2px dashed #c62828; color: #c62828; background: #fdf0f0;
+    font: 12px system-ui, sans-serif; padding: 4px 6px; }
+`;
+
+const DOC = Object.freeze({
+  schema: 'meta/schema', style: 'ui/style', components: 'ui/components', pages: 'ui/pages',
+  page: id => 'pages/' + id,
+});
+
+// ---------------------------------------------------------------- helpers
+
+const $ = sel => document.querySelector(sel);
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const nowUtc = () => new Date().toISOString();
+
+function setStatus(msg, isError) {
+  const el = $('#status');
+  el.textContent = msg;
+  el.className = isError ? 'err' : '';
+}
+
+// ---------------------------------------------------------------- storage
+
+// Artifact mode: the project database (claude.use('db')). Browser mode: localStorage,
+// or memory if localStorage is not available.
+async function openStore() {
+  if (window.claude && typeof window.claude.use === 'function') {
+    try {
+      const db = await window.claude.use('db');
+      if (db) return dbStore(db);
+    } catch (e) {
+      setStatus('Database not available. Browser mode.', true);
+    }
+  }
+  return localStore();
+}
+
+function dbStore(db) {
+  return {
+    mode: 'artifact',
+    async get(path) { const s = await db.doc(path).get(); return s.exists ? s.data() : null; },
+    set(path, data) { return db.doc(path).set(data); },
+    watch(path, cb) {
+      return db.doc(path).onSnapshot(s => cb(s.exists ? s.data() : null),
+        err => setStatus('Read error on ' + path + ': ' + (err && err.message || err), true));
+    },
+  };
+}
+
+function localStore() {
+  const PREFIX = 'mini-ui:';
+  const mem = new Map();
+  const listeners = new Map();
+  let ls = null;
+  try { ls = window.localStorage; ls.getItem(PREFIX); } catch (e) { ls = null; }
+  const read = path => {
+    if (ls) { try { const t = ls.getItem(PREFIX + path); return t === null ? null : JSON.parse(t); } catch (e) { return null; } }
+    return mem.has(path) ? JSON.parse(mem.get(path)) : null;
+  };
+  return {
+    mode: ls ? 'browser' : 'memory',
+    async get(path) { return read(path); },
+    async set(path, data) {
+      const text = JSON.stringify(data);
+      if (ls) ls.setItem(PREFIX + path, text); else mem.set(path, text);
+      for (const cb of listeners.get(path) || []) setTimeout(() => cb(read(path)), 0);
+    },
+    watch(path, cb) {
+      if (!listeners.has(path)) listeners.set(path, new Set());
+      listeners.get(path).add(cb);
+      setTimeout(() => cb(read(path)), 0);
+      return () => listeners.get(path).delete(cb);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- style compiler
+
+const tokenVar = name => '--t-' + name.replace(/\./g, '-');
+
+// Returns { v } with the clean CSS value, or { err }.
+// tokens: Set of known token names, or null if token references are not allowed.
+function cleanCssValue(raw, tokens) {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return { err: 'not a string' };
+  let v = String(raw).trim();
+  if (v.length === 0 || v.length > LIMITS.maxCssValue) return { err: 'empty or too long' };
+  let unknown = null;
+  if (tokens) {
+    v = v.replace(RE.tokenRef, (m, name) => {
+      if (!tokens.has(name)) { unknown = name; return m; }
+      return 'var(' + tokenVar(name) + ')';
+    });
+    if (unknown) return { err: 'unknown token "' + unknown + '"' };
+  }
+  if (!RE.cssChars.test(v)) return { err: 'character not allowed' };
+  if (RE.cssForbidden.test(v)) return { err: 'function not allowed' };
+  if ((v.split("'").length - 1) % 2 || (v.split('"').length - 1) % 2) return { err: 'unbalanced quotes' };
+  return { v };
+}
+
+function compileRuleSet(selector, decls, where, tokens, errors) {
+  if (!isObj(decls)) { errors.push(where + ': not an object'); return ''; }
+  const out = [];
+  for (const [prop, raw] of Object.entries(decls)) {
+    if (!CSS_PROPS.has(prop)) { errors.push(where + ': property "' + prop + '" not allowed'); continue; }
+    const r = cleanCssValue(raw, tokens);
+    if (r.err) { errors.push(where + ' ' + prop + ': ' + r.err); continue; }
+    out.push(prop + ':' + r.v);
+  }
+  return out.length ? selector + '{' + out.join(';') + '}' : '';
+}
+
+// ui/style -> { css, errors }. See docs/data-model.md, section 5.
+function compileStyle(raw) {
+  const errors = [];
+  if (raw === null || raw === undefined) return { css: '', errors };
+  if (!isObj(raw)) return { css: '', errors: [DOC.style + ': not an object'] };
+  const tokens = new Set();
+  const tokenDecls = [];
+  for (const [name, value] of Object.entries(isObj(raw.tokens) ? raw.tokens : {})) {
+    if (!RE.token.test(name)) { errors.push(DOC.style + ': bad token name "' + name + '"'); continue; }
+    const r = cleanCssValue(value, null);
+    if (r.err) { errors.push(DOC.style + ' token ' + name + ': ' + r.err); continue; }
+    tokens.add(name);
+    tokenDecls.push(tokenVar(name) + ':' + r.v);
+  }
+  const parts = ['.mui-root{' + tokenDecls.join(';') + '}'];
+  for (const [type, decls] of Object.entries(isObj(raw.types) ? raw.types : {})) {
+    if (!NODE_TYPES[type] || type === 'instance') { errors.push(DOC.style + ': unknown type "' + type + '"'); continue; }
+    parts.push(compileRuleSet('.mui-root .t-' + type, decls, DOC.style + ' types.' + type, tokens, errors));
+  }
+  // Class rules come after type rules: same specificity, so class rules win.
+  for (const [key, decls] of Object.entries(isObj(raw.classes) ? raw.classes : {})) {
+    const m = RE.classKey.exec(key);
+    if (!m) { errors.push(DOC.style + ': bad class key "' + key + '"'); continue; }
+    parts.push(compileRuleSet('.mui-root .c-' + m[1] + (m[2] || ''), decls, DOC.style + ' classes.' + key, tokens, errors));
+  }
+  return { css: parts.filter(Boolean).join('\n'), errors };
+}
+
+// ---------------------------------------------------------------- tree validator
+
+// Returns a clean copy of the tree, or null. Bad nodes are dropped; each problem goes to errors.
+function cleanTree(raw, where, errors) {
+  const ids = new Set();
+  let count = 0;
+  const err = (path, msg) => errors.push(where + (path ? ' › ' + path : '') + ': ' + msg);
+
+  function walk(n, depth, parentType, path) {
+    if (depth > LIMITS.maxDepth) { err(path, 'tree too deep'); return null; }
+    if (++count > LIMITS.maxNodes) {
+      if (count === LIMITS.maxNodes + 1) err(path, 'too many nodes');
+      return null;
+    }
+    if (!isObj(n)) { err(path, 'node is not an object'); return null; }
+    if (typeof n.id !== 'string' || !RE.nodeId.test(n.id)) { err(path, 'bad node id'); return null; }
+    const here = n.id;
+    if (ids.has(n.id)) { err(here, 'duplicate node id'); return null; }
+    ids.add(n.id);
+    const spec = NODE_TYPES[n.type];
+    if (!spec) { err(here, 'unknown type "' + String(n.type).slice(0, 40) + '"'); return null; }
+
+    const out = { id: n.id, type: n.type, classes: [], props: {}, children: [] };
+    if (n.class !== undefined) {
+      if (typeof n.class !== 'string') err(here, 'class is not a string');
+      else {
+        const names = n.class.split(/\s+/).filter(Boolean);
+        if (names.length > LIMITS.maxClasses) err(here, 'too many classes');
+        for (const c of names.slice(0, LIMITS.maxClasses)) {
+          if (RE.className.test(c)) out.classes.push(c); else err(here, 'bad class name');
+        }
+      }
+    }
+    const props = n.props === undefined ? {} : n.props;
+    if (!isObj(props)) err(here, 'props is not an object');
+    else {
+      for (const [k, v] of Object.entries(props)) {
+        const check = spec.props[k] || (parentType === 'frame' ? FRAME_CHILD_PROPS[k] : undefined);
+        if (!check) { err(here, 'prop "' + k + '" not allowed for ' + n.type); continue; }
+        const c = check(v);
+        if (c === undefined) err(here, 'bad value for "' + k + '"'); else out.props[k] = c;
+      }
+    }
+    if (n.type === 'instance' && out.props.ref === undefined) { err(here, 'instance without ref'); return null; }
+    if (spec.container) {
+      if (n.children !== undefined && !Array.isArray(n.children)) err(here, 'children is not an array');
+      else for (const ch of n.children || []) {
+        const c = walk(ch, depth + 1, n.type, here);
+        if (c) out.children.push(c);
+      }
+    } else if (n.children !== undefined) err(here, 'type ' + n.type + ' has no children');
+    return out;
+  }
+  return walk(raw, 1, null, '');
+}
+
+function cleanComponents(raw, errors) {
+  const map = new Map();
+  if (raw === null || raw === undefined) return map;
+  if (!isObj(raw) || !isObj(raw.items)) { errors.push(DOC.components + ': no items object'); return map; }
+  for (const [id, c] of Object.entries(raw.items)) {
+    if (!RE.compId.test(id)) { errors.push(DOC.components + ': bad component id'); continue; }
+    if (!isObj(c)) { errors.push(DOC.components + ' › ' + id + ': not an object'); continue; }
+    const root = cleanTree(c.root, DOC.components + ' › ' + id, errors);
+    if (root) map.set(id, { name: typeof c.name === 'string' ? c.name.slice(0, LIMITS.maxPageName) : id, root });
+  }
+  return map;
+}
+
+function cleanPageIndex(raw, errors) {
+  const list = [];
+  if (raw === null || raw === undefined) return list;
+  if (!isObj(raw) || !Array.isArray(raw.order)) { errors.push(DOC.pages + ': no order array'); return list; }
+  const items = isObj(raw.items) ? raw.items : {};
+  const seen = new Set();
+  for (const id of raw.order) {
+    if (typeof id !== 'string' || !RE.pageId.test(id)) { errors.push(DOC.pages + ': bad page id'); continue; }
+    if (seen.has(id)) { errors.push(DOC.pages + ': duplicate page ' + id); continue; }
+    seen.add(id);
+    const it = isObj(items[id]) ? items[id] : {};
+    const name = typeof it.name === 'string' && it.name.trim() ? it.name.slice(0, LIMITS.maxPageName) : id;
+    list.push({ id, name });
+  }
+  return list;
+}
+
+// ---------------------------------------------------------------- renderer
+
+function errorBox(text) {
+  const el = document.createElement('div');
+  el.className = 'mui-error';
+  el.textContent = text;
+  return el;
+}
+
+function applyFreeGeometry(el, node, parentType) {
+  if (parentType !== 'frame') return;
+  const p = node.props;
+  el.classList.add('mui-free');
+  el.style.left = (p.x_px || 0) + 'px';
+  el.style.top = (p.y_px || 0) + 'px';
+  if (p.w_px !== undefined) el.style.width = p.w_px + 'px';
+  if (p.h_px !== undefined) el.style.height = p.h_px + 'px';
+}
+
+// node: a clean node from cleanTree. All text goes in with textContent.
+function renderNode(node, ctx, parentType) {
+  const p = node.props;
+  if (node.type === 'instance') {
+    const comp = ctx.components.get(p.ref);
+    let el;
+    if (!comp) el = errorBox('Unknown component ' + p.ref);
+    else if (ctx.refStack.includes(p.ref)) el = errorBox('Component ' + p.ref + ' contains itself');
+    else if (ctx.refStack.length >= LIMITS.maxInstanceDepth) el = errorBox('Instances nested too deep');
+    else {
+      ctx.refStack.push(p.ref);
+      el = renderNode(comp.root, ctx, null);
+      ctx.refStack.pop();
+    }
+    el.dataset.node = node.id;
+    el.dataset.instance = p.ref;
+    applyFreeGeometry(el, node, parentType);
+    return el;
+  }
+
+  const tag = node.type === 'heading' ? 'h' + (p.level || 2) : NODE_TYPES[node.type].tag;
+  const el = document.createElement(tag);
+  el.className = ['t-' + node.type].concat(node.classes.map(c => 'c-' + c)).join(' ');
+  if (!ctx.refStack.length) el.dataset.node = node.id;
+
+  switch (node.type) {
+    case 'heading': case 'text': el.textContent = p.text || ''; break;
+    case 'button': el.type = 'button'; el.textContent = p.text || ''; break;
+    case 'link': el.setAttribute('href', '#'); el.textContent = p.text || ''; break;
+    case 'input':
+      el.type = p.kind || 'text';
+      if (p.placeholder) el.placeholder = p.placeholder;
+      if (p.label) el.setAttribute('aria-label', p.label);
+      break;
+    case 'image':
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', p.alt || 'Image');
+      el.textContent = p.alt || 'Image';
+      break;
+    case 'grid': el.style.gridTemplateColumns = 'repeat(' + (p.cols || 2) + ', minmax(0, 1fr))'; break;
+    case 'frame': if (p.h_px !== undefined) el.style.height = p.h_px + 'px'; break;
+  }
+  for (const ch of node.children) {
+    const c = renderNode(ch, ctx, node.type);
+    if (node.type === 'list') { const li = document.createElement('li'); li.appendChild(c); el.appendChild(li); }
+    else el.appendChild(c);
+  }
+  applyFreeGeometry(el, node, parentType);
+  return el;
+}
+
+// ---------------------------------------------------------------- application
+
+const state = {
+  store: null,
+  readOnly: false,
+  raw: { schema: undefined, style: undefined, components: undefined, pages: undefined },
+  pageId: null,
+  pageRaw: undefined,
+  unwatchPage: null,
+  lastPage: null,   // page to open when the index arrives (per viewer)
+  viewport_px: 0,   // 0 = fill the work area
+};
+
+let shadow = null;
+let renderQueued = false;
+
+function queueRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; render(); });
+}
+
+function render() {
+  const errors = [];
+  const style = compileStyle(state.raw.style);
+  errors.push(...style.errors);
+  const components = cleanComponents(state.raw.components, errors);
+  const pages = cleanPageIndex(state.raw.pages, errors);
+
+  // Schema state.
+  const sv = state.raw.schema && state.raw.schema.version;
+  state.readOnly = state.raw.schema !== null && state.raw.schema !== undefined && sv !== SCHEMA_VERSION;
+  const banner = $('#ro-banner');
+  banner.style.display = state.readOnly ? 'block' : 'none';
+  banner.textContent = state.readOnly
+    ? 'Read-only: the design uses data model version ' + String(sv).slice(0, 20) +
+      '. This page knows version ' + SCHEMA_VERSION + '. Update Mini UI Designer.' : '';
+
+  // Page list.
+  if (!pages.some(pg => pg.id === state.pageId)) selectPage(pages.length ? pages[0].id : null);
+  const ul = $('#page-list');
+  ul.replaceChildren();
+  for (const pg of pages) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = pg.name;
+    b.dataset.page = pg.id;
+    if (pg.id === state.pageId) b.setAttribute('aria-current', 'page');
+    li.appendChild(b);
+    ul.appendChild(li);
+  }
+
+  // Canvas.
+  const empty = pages.length === 0;
+  $('#empty').style.display = empty ? 'block' : 'none';
+  $('#load-sample').disabled = state.readOnly || state.raw.pages === undefined;
+  const host = $('#canvas-host');
+  host.style.display = empty ? 'none' : 'block';
+  host.style.width = state.viewport_px ? state.viewport_px + 'px' : '100%';
+
+  const base = document.createElement('style');
+  base.textContent = CANVAS_BASE_CSS;
+  const design = document.createElement('style');
+  design.textContent = style.css;
+  const root = document.createElement('div');
+  root.className = 'mui-root';
+  if (state.pageId && state.pageRaw) {
+    const tree = cleanTree(state.pageRaw.root, DOC.page(state.pageId), errors);
+    if (tree) root.appendChild(renderNode(tree, { components, refStack: [] }, null));
+  } else if (state.pageId && state.pageRaw === null) {
+    errors.push(DOC.page(state.pageId) + ': page document is missing');
+  }
+  shadow.replaceChildren(base, design, root);
+
+  // Problems.
+  const pl = $('#problems');
+  pl.replaceChildren();
+  if (!errors.length) {
+    const li = document.createElement('li'); li.className = 'none'; li.textContent = 'None'; pl.appendChild(li);
+  }
+  for (const e of errors.slice(0, 200)) {
+    const li = document.createElement('li'); li.textContent = e; pl.appendChild(li);
+  }
+}
+
+function selectPage(id) {
+  if (id === state.pageId) return;
+  if (state.unwatchPage) { state.unwatchPage(); state.unwatchPage = null; }
+  state.pageId = id;
+  state.pageRaw = undefined;
+  try { if (id) localStorage.setItem('mini-ui:last-page', id); } catch (e) { /* no storage: not important */ }
+  if (id) state.unwatchPage = state.store.watch(DOC.page(id), d => { state.pageRaw = d; queueRender(); });
+  queueRender();
+}
+
+async function loadSample() {
+  if (state.readOnly) return;
+  const at = nowUtc();
+  const s = SAMPLE;
+  try {
+    // Order from docs/data-model.md, section 7: the index comes last.
+    await state.store.set(DOC.style, s.style);
+    await state.store.set(DOC.components, s.components);
+    for (const [id, root] of Object.entries(s.pages)) {
+      await state.store.set(DOC.page(id), { root, rev: 1, by: 'sample', at });
+    }
+    await state.store.set(DOC.pages, s.index);
+    await state.store.set(DOC.schema, { version: SCHEMA_VERSION });
+    setStatus('Sample design loaded.');
+  } catch (e) {
+    setStatus('Write failed: ' + (e && (e.message || e.code) || e), true);
+  }
+}
+
+// ---------------------------------------------------------------- sample design
+
+const SAMPLE = {
+  style: {
+    tokens: {
+      'color.bg': '#f8fafc', 'color.surface': '#ffffff', 'color.text': '#0f172a',
+      'color.muted': '#64748b', 'color.primary': '#0e7c86', 'color.border': '#e2e8f0',
+      'space.1': '4px', 'space.2': '8px', 'space.3': '16px', 'space.4': '24px', 'space.5': '40px',
+      'radius.1': '6px', 'radius.2': '12px', 'font.body': 'system-ui, sans-serif',
+    },
+    types: {
+      stack: { gap: '{space.3}' },
+      row: { gap: '{space.2}', 'align-items': 'center' },
+      nav: { gap: '{space.3}' },
+      heading: { margin: '0', color: '{color.text}', 'font-family': '{font.body}' },
+      text: { margin: '0', color: '{color.muted}', 'line-height': '1.5' },
+      button: { padding: '{space.2} {space.3}', 'border-radius': '{radius.1}', border: '1px solid {color.border}',
+        background: '{color.surface}', color: '{color.text}', 'font-size': '15px', cursor: 'pointer' },
+      link: { color: '{color.primary}', 'text-decoration': 'none' },
+      input: { padding: '{space.2}', border: '1px solid {color.border}', 'border-radius': '{radius.1}', 'font-size': '15px' },
+      card: { background: '{color.surface}', border: '1px solid {color.border}', 'border-radius': '{radius.2}', padding: '{space.4}' },
+      divider: { border: '0', 'border-top': '1px solid {color.border}', margin: '0', width: '100%' },
+      image: { 'border-radius': '{radius.2}' },
+    },
+    classes: {
+      'app': { gap: '0', background: '{color.bg}', 'min-height': '600px', 'font-family': '{font.body}' },
+      'header': { 'justify-content': 'space-between', padding: '{space.3} {space.5}',
+        background: '{color.surface}', 'border-bottom': '1px solid {color.border}' },
+      'brand': { 'font-weight': '700', color: '{color.text}' },
+      'page': { padding: '{space.5}', gap: '{space.5}' },
+      'hero': { 'max-width': '640px' },
+      'btn-primary': { background: '{color.primary}', color: '#fff', 'border-color': '{color.primary}' },
+      'btn-primary:hover': { opacity: '0.9' },
+      'features': { gap: '{space.3}' },
+      'center': { 'align-items': 'center' },
+      'form': { width: '100%', 'max-width': '380px' },
+      'stack-sm': { gap: '{space.3}' },
+    },
+  },
+  components: {
+    items: {
+      k_header: { name: 'Header', root: { id: 'hdr', type: 'row', class: 'header', children: [
+        { id: 'brand', type: 'text', class: 'brand', props: { text: 'Acme' } },
+        { id: 'nav', type: 'nav', children: [
+          { id: 'nav-home', type: 'link', props: { text: 'Home', target: 'p_home' } },
+          { id: 'nav-login', type: 'link', props: { text: 'Sign in', target: 'p_login' } },
+        ] },
+      ] } },
+    },
+  },
+  pages: {
+    p_home: { id: 'root', type: 'stack', class: 'app', children: [
+      { id: 'header', type: 'instance', props: { ref: 'k_header' } },
+      { id: 'main', type: 'stack', class: 'page', children: [
+        { id: 'hero', type: 'stack', class: 'hero', children: [
+          { id: 'hero-title', type: 'heading', props: { level: 1, text: 'Design the layout. Style it once.' } },
+          { id: 'hero-text', type: 'text', props: { text: 'Pages share one design. Change a token, and every page follows.' } },
+          { id: 'hero-actions', type: 'row', children: [
+            { id: 'cta', type: 'button', class: 'btn-primary', props: { text: 'Get started', target: 'p_login' } },
+            { id: 'more', type: 'button', props: { text: 'Learn more' } },
+          ] },
+        ] },
+        { id: 'features', type: 'grid', class: 'features', props: { cols: 3 }, children: [
+          { id: 'f1', type: 'card', children: [
+            { id: 'f1-h', type: 'heading', props: { level: 3, text: 'Layout' } },
+            { id: 'f1-t', type: 'text', props: { text: 'Stacks, rows and grids. Drag to reorder.' } } ] },
+          { id: 'f2', type: 'card', children: [
+            { id: 'f2-h', type: 'heading', props: { level: 3, text: 'Design' } },
+            { id: 'f2-t', type: 'text', props: { text: 'Tokens and class rules in one place.' } } ] },
+          { id: 'f3', type: 'card', children: [
+            { id: 'f3-h', type: 'heading', props: { level: 3, text: 'Comments' } },
+            { id: 'f3-t', type: 'text', props: { text: 'Pin a comment to any element.' } } ] },
+        ] },
+        { id: 'board', type: 'frame', props: { h_px: 220 }, children: [
+          { id: 'board-img', type: 'image', props: { alt: 'Screenshot', x_px: 0, y_px: 0, w_px: 320, h_px: 200 } },
+          { id: 'board-note', type: 'card', props: { x_px: 260, y_px: 60, w_px: 260 }, children: [
+            { id: 'note-t', type: 'text', props: { text: 'A free frame places children with x and y.' } } ] },
+        ] },
+      ] },
+    ] },
+    p_login: { id: 'root', type: 'stack', class: 'app', children: [
+      { id: 'header', type: 'instance', props: { ref: 'k_header' } },
+      { id: 'main', type: 'stack', class: 'page center', children: [
+        { id: 'login', type: 'card', class: 'form', children: [
+          { id: 'login-stack', type: 'stack', class: 'stack-sm', children: [
+            { id: 'login-h', type: 'heading', props: { level: 2, text: 'Sign in' } },
+            { id: 'email', type: 'input', props: { kind: 'email', label: 'Email', placeholder: 'Email' } },
+            { id: 'pw', type: 'input', props: { kind: 'password', label: 'Password', placeholder: 'Password' } },
+            { id: 'submit', type: 'button', class: 'btn-primary', props: { text: 'Sign in' } },
+            { id: 'sep', type: 'divider' },
+            { id: 'back', type: 'link', props: { text: 'Back to home', target: 'p_home' } },
+          ] },
+        ] },
+      ] },
+    ] },
+  },
+  index: { order: ['p_home', 'p_login'], items: { p_home: { name: 'Home' }, p_login: { name: 'Sign in' } } },
+};
+
+// ---------------------------------------------------------------- start
+
+async function start() {
+  $('#ver').textContent = 'v' + APP_VERSION;
+  shadow = $('#canvas-host').attachShadow({ mode: 'open' });
+  // Canvas links and buttons do nothing in the editor. Page links come in milestone 5.
+  shadow.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); });
+  state.store = await openStore();
+  $('#mode').textContent = state.store.mode;
+
+  $('#page-list').addEventListener('click', e => {
+    const b = e.target.closest('button[data-page]');
+    if (b) selectPage(b.dataset.page);
+  });
+  document.querySelector('.ed-tools').addEventListener('click', e => {
+    const b = e.target.closest('button[data-vp]');
+    if (!b) return;
+    state.viewport_px = Number(b.dataset.vp);
+    for (const x of document.querySelectorAll('.ed-tools button')) x.setAttribute('aria-pressed', String(x === b));
+    queueRender();
+  });
+  $('#load-sample').addEventListener('click', loadSample);
+
+  let last = null;
+  try { last = localStorage.getItem('mini-ui:last-page'); } catch (e) { /* not important */ }
+  if (last && RE.pageId.test(last)) state.lastPage = last;
+
+  for (const key of ['schema', 'style', 'components', 'pages']) {
+    state.store.watch(DOC[key], d => {
+      state.raw[key] = d;
+      if (key === 'pages' && state.lastPage && d && Array.isArray(d.order) && d.order.includes(state.lastPage)) {
+        selectPage(state.lastPage);
+        state.lastPage = null;
+      }
+      queueRender();
+    });
+  }
+  setStatus('Ready.');
+}
+
+start().catch(e => setStatus('Start failed: ' + (e && e.message || e), true));
+</script>
+</body>
+</html>
