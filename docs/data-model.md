@@ -163,6 +163,19 @@ A page uses a component with an `instance` node (`props.ref`). A change to the c
 | `by` | `user` \| `claude` |
 | `replies` | Max. 100 items `{ by, text, at }`. |
 
+## 7a Export
+
+The block `<script id="mui-core">` of `index.html` holds the validators, the style compiler and the exporter. It uses no DOM. `tools/mui-export.js` runs it in Node and writes the same files as the Export dialog:
+
+| File | Content |
+|---|---|
+| `style.css` | Structural CSS, then the compiled `ui/style` (tokens on `.mui-root`, dark values on `.mui-root.mui-dark`). |
+| `index.html` | The first page of `ui/pages`. |
+| `<name>.html` | Each other page. The name comes from the page name: lowercase letters, digits and `-`. |
+| `prototype.html` | All pages in one file. A link goes to `#p-<name>`. |
+
+Each node keeps its id as `data-node`. Button links use `data-href`, links use `href`. A small script sets dark mode from the saved choice or the system setting, and runs the theme switch.
+
 ## 8 Procedure for Claude: first draft
 
 1. Read `meta/schema`. If the version is not 1, stop and tell the user.

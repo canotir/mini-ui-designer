@@ -4,7 +4,7 @@
 
 ## 0.1.0-dev – unreleased
 
-The first version. It contains the milestones M1 to M6: the page, the data model, the skill and the jelk package. Export (M7) comes later.
+The first version. It contains the milestones M1 to M7: the page, the data model, the skill, the jelk package and the export.
 
 ### Added
 
@@ -25,3 +25,5 @@ The first version. It contains the milestones M1 to M6: the page, the data model
 - Read-only mode for an unknown data model version.
 - Skill `/mini-ui` (`skills/mini-ui/SKILL.md`) with `new`, `open`, `list` and `review`. Updates go only through jelk: `/mini-ui update` and `/mini-ui update-skill` tell the user to use `/jelk update mini-ui`.
 - jelk manifest `jelk.json`.
+- Export (M7): Export dialog with a single-file prototype and HTML + CSS files (Copy, Download). The exported design keeps light and dark mode: the system setting, or the choice of the theme switch. `tools/mui-export.js` makes the same files in Node from the database documents. The pure code (data model, validators, style compiler, exporter) is in `<script id="mui-core">`.
+- Skill command `/mini-ui export`: files, prototype, or a Mini Code project through the `/mini-code` skill.

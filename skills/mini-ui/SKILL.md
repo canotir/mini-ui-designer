@@ -1,6 +1,6 @@
 ---
 name: "mini-ui"
-description: "Create, open or list Mini UI Designer artifacts (the single-file UI designer from github.com/canotir/mini-ui-designer), make a first draft of a multi-page UI design, and work on the comments of the user. Use for /mini-ui new, /mini-ui open, /mini-ui list, /mini-ui review, or when the user asks to set up, find or continue a Mini UI design. jelk installs and updates mini-ui and this skill; for /mini-ui update, /mini-ui update-skill, or when the user asks to update Mini UI Designer, tell the user to use /jelk update mini-ui."
+description: "Create, open or list Mini UI Designer artifacts (the single-file UI designer from github.com/canotir/mini-ui-designer), make a first draft of a multi-page UI design, and work on the comments of the user. Use for /mini-ui new, /mini-ui open, /mini-ui list, /mini-ui review, /mini-ui export, or when the user asks to set up, find or continue a Mini UI design. jelk installs and updates mini-ui and this skill; for /mini-ui update, /mini-ui update-skill, or when the user asks to update Mini UI Designer, tell the user to use /jelk update mini-ui."
 ---
 
 # mini-ui
@@ -22,6 +22,7 @@ Source: https://github.com/canotir/mini-ui-designer (MIT license).
 | `/mini-ui open` | Continue the work in one artifact (section 4). |
 | `/mini-ui list` | Show all Mini UI Designer artifacts. Change nothing (section 5). |
 | `/mini-ui review` | Work on the open comments that wait for Claude (section 6). |
+| `/mini-ui export` | Export a design as HTML and CSS files, as one prototype file, or into a Mini Code project (section 7). |
 | `/mini-ui update` | Removed. Tell the user: "jelk updates Mini UI Designer. Use `/jelk update mini-ui`." Do nothing more. |
 | `/mini-ui update-skill` | Removed. Tell the user: "jelk updates this skill together with the package. Use `/jelk update mini-ui`." Do nothing more. |
 
@@ -29,7 +30,7 @@ If the user gives no subcommand, ask which one the user wants. Use a question wi
 
 ## 1 Requirements and rules
 
-- `new`, `open` and `review` need a shell that can reach GitHub. All commands need the artifact tools (list, read, publish, declare capabilities, database read and write). If one of them is missing, tell the user and stop.
+- `new`, `open`, `review` and `export` need a shell that can reach GitHub. `export` also needs Node.js. All commands need the artifact tools (list, read, publish, declare capabilities, database read and write). If one of them is missing, tell the user and stop.
 - A web fetch is not sufficient. It returns a summary, not the exact file.
 - Use only release tags (for example `v0.1.0`). Never use a branch.
 - Publish `index.html` without changes. Do not change the code of Mini UI Designer.
@@ -139,3 +140,15 @@ Follow section 8 of `docs/data-model.md` (first draft) or section 9 (comments).
    - a page comment: read the whole page.
 4. Make the change, then add a reply that says what changed, and set `waiting` to `"user"`. Do not resolve a comment: the user does that.
 5. At the end, give the user a table: comment number, what you changed, open questions.
+
+## 7 `/mini-ui export`
+
+1. Do section 4, steps 1 to 4.
+2. Write the documents that you read into a file `state.json` in a new folder of the working directory: `{"docs": {"<database path>": <data>, ...}}` with `meta/schema`, `ui/style`, `ui/components`, `ui/pages` and every `pages/<id>`. Copy the data without changes.
+3. In the clone of 2.4, run:
+   `node tools/mui-export.js index.html <folder>/state.json <folder>/out`
+   The tool runs the export code of the page (`<script id="mui-core">`), so the files equal the Export dialog of the page. Do not write the HTML or CSS by hand.
+4. Show the problems that the tool reports (data that the export skipped).
+5. Ask the user which output they want: the files (`index.html`, one file for each other page, `style.css`), the single-file prototype (`prototype.html`), or a Mini Code project.
+6. Files or prototype: give them to the user as files.
+7. Mini Code project: use the `/mini-code` skill to make a new Mini Code artifact. Then write the files of `out/` (not `prototype.html`, unless the user wants it) into its project as the integration doc of Mini Code tells you. If the `/mini-code` skill is not installed, tell the user that the jelk package Mini Code has it, and give the files in the meantime.

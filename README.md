@@ -4,7 +4,7 @@
 
 A UI designer in one HTML file. It runs in a browser, or as a claude.ai artifact with a project database. Claude makes a first draft. You select elements from a picker, place, move and delete them on a canvas, style them, and comment on them. Claude reads the comments and answers them.
 
-Status: **0.1.0-dev, milestones 1–6 of 7**.
+Status: **0.1.0-dev, milestones 1–7 of 7**.
 
 ## Concept
 
@@ -18,6 +18,7 @@ The data model is in [`docs/data-model.md`](docs/data-model.md).
 ## Setup
 
 - **Browser:** open `index.html`. The design goes into `localStorage` of that browser.
+- **Export without a browser:** `node tools/mui-export.js index.html state.json out/` (Node.js, no packages). `state.json` holds the database documents: `{"docs": {"<path>": <data>}}`.
 - **claude.ai artifact (jelk):** after the first release, install the package with `/jelk install mini-ui`. Then use the skill:
 
 | Command | Action |
@@ -26,6 +27,7 @@ The data model is in [`docs/data-model.md`](docs/data-model.md).
 | `/mini-ui open` | Continue the work in one artifact. |
 | `/mini-ui list` | Show your Mini UI Designer artifacts. |
 | `/mini-ui review` | Claude works on the open comments that wait for Claude. |
+| `/mini-ui export` | Claude exports the design as files, as one prototype file, or into a Mini Code project. |
 
 jelk updates the page and the skill together (`/jelk update mini-ui`).
 - **claude.ai artifact (by hand):** publish `index.html` as an artifact, and declare the capabilities `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}`.
@@ -49,6 +51,7 @@ jelk updates the page and the skill together (`/jelk update mini-ui`).
 | Free frame units | Select the frame, then **Child x and width in**: px, or % of the frame width. % follows the viewport width. y and height stay in px. |
 | Light and dark | The editor follows your system setting. **Dark** in the toolbar shows the design in dark mode; the token list then edits the dark values. Add a **Theme switch** to the menu bar of your design: in Preview it switches the mode. |
 | Problems | The list shows all data that the page did not accept. |
+| Export | **Export** in the toolbar: a single-file prototype (`prototype.html`, the pages switch with the links), or `index.html` + one file for each other page + `style.css`. Copy or Download each file (in claude.ai, Download can be blocked). For a Mini Code project, use `/mini-ui export`. |
 
 ## Milestones
 
@@ -60,7 +63,7 @@ jelk updates the page and the skill together (`/jelk update mini-ui`).
 | 4 | Comments attached to elements | ✅ |
 | 5 | Page links and preview mode | ✅ |
 | 6 | `/mini-ui` skill and jelk package (`jelk.json`, `skills/mini-ui/SKILL.md`) | ✅ (registry entry after the first release) |
-| 7 | Export: HTML + CSS, single-file prototype, Mini Code | open |
+| 7 | Export: HTML + CSS, single-file prototype, Mini Code (`tools/mui-export.js`) | ✅ |
 
 ## Tests
 

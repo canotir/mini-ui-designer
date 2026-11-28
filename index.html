@@ -137,7 +137,19 @@
   #ghost { position: fixed; display: none; pointer-events: none; z-index: 51; background: var(--ed-text); color: var(--ed-panel);
     font-size: 12px; padding: 3px 8px; border-radius: 6px; opacity: .9; }
   #dlg { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); display: flex; align-items: center; justify-content: center; z-index: 100; }
-  #dlg[hidden] { display: none; }
+  #dlg[hidden], #export[hidden] { display: none; }
+  #export { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); display: flex; align-items: center; justify-content: center; z-index: 90; }
+  .exp-box { background: var(--ed-panel); border-radius: 10px; padding: 14px 16px; width: min(960px, 94vw); height: min(640px, 86vh);
+    display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .exp-h { display: flex; justify-content: space-between; align-items: center; }
+  .exp-h h3 { margin: 0; font-size: 16px; }
+  .exp-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 10px; min-height: 0; }
+  #exp-files { list-style: none; margin: 0; padding: 0; overflow: auto; }
+  #exp-files li { border: 1px solid var(--ed-line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+  #exp-files li[aria-current="true"] { border-color: var(--ed-accent); }
+  #exp-files .fn { font-weight: 600; word-break: break-all; }
+  #exp-text { height: 100%; min-height: 0; white-space: pre; }
+  @media (max-width: 640px) { .exp-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(160px, 1fr); } }
   .dlg-box { background: var(--ed-panel); border-radius: 10px; padding: 16px; width: min(380px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.2); }
   .dlg-box h3 { margin: 0 0 8px; font-size: 16px; }
   .dlg-box p { margin: 0 0 10px; color: var(--ed-muted); }
@@ -195,6 +207,7 @@
       <button type="button" class="btn" id="comment-mode" aria-pressed="false" title="Comment mode: click an element, or drag over an area (Esc: end)">Comment</button>
       <button type="button" class="btn" id="canvas-dark" aria-pressed="false" title="Show and style the design in dark mode">Dark</button>
       <button type="button" class="btn" id="preview" aria-pressed="false" title="Click through the page links">Preview</button>
+      <button type="button" class="btn" id="export-open" title="HTML and CSS files, or one prototype file">Export</button>
     </div>
     <div class="ed-scroll">
       <div id="empty">
@@ -216,6 +229,17 @@
 </div>
 <div id="drop-line"></div>
 <div id="ghost"></div>
+<div id="export" hidden>
+  <div class="exp-box" role="dialog" aria-modal="true" aria-labelledby="exp-title">
+    <div class="exp-h"><h3 id="exp-title">Export</h3><button type="button" class="btn sm" id="exp-close">Close</button></div>
+    <p class="meta" id="exp-meta"></p>
+    <div class="exp-grid">
+      <ul id="exp-files"></ul>
+      <textarea id="exp-text" class="raw" readonly spellcheck="false" aria-label="File content"></textarea>
+    </div>
+    <p class="hint">In claude.ai, Download can be blocked: then use Copy. For a Mini Code project, ask Claude for <code>/mini-ui export</code>.</p>
+  </div>
+</div>
 <div id="dlg" hidden>
   <div class="dlg-box" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
     <h3 id="dlg-title"></h3>
@@ -227,9 +251,10 @@
     </div>
   </div>
 </div>
-<script>
+<script id="mui-core">
 'use strict';
-{
+// Core: data model, validators, style compiler and exporter. No DOM: tools/mui-export.js runs this
+// block in Node. The editor script below uses these top-level names.
 // ================================================================ constants
 
 const APP_VERSION = '0.1.0-dev';
@@ -407,9 +432,8 @@ const DOC = Object.freeze({
   page: id => 'pages/' + id, comments: 'comments', comment: id => 'comments/' + id,
 });
 
-// ================================================================ helpers
+// ================================================================ pure helpers
 
-const $ = sel => document.querySelector(sel);
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -422,103 +446,6 @@ const typeSpec = t => (own(NODE_TYPES, t) ? NODE_TYPES[t] : null);
 // Text for untrusted values: String() on an object can throw or call its code.
 const prim = v => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
 const clampInt = (v, min, max) => Math.max(min, Math.min(max, Math.round(v)));
-
-// DOM builder. Strings become text nodes; nothing is parsed as HTML.
-function h(tag, attrs, ...kids) {
-  const el = document.createElement(tag);
-  if (attrs) for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k === 'text') el.textContent = v;
-    else if (k === 'value') el.value = v;
-    else if (k === 'dataset') { for (const [dk, dv] of Object.entries(v)) if (dv !== undefined && dv !== null) el.dataset[dk] = dv; }
-    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? '' : String(v));
-  }
-  for (const kid of kids.flat()) {
-    if (kid === null || kid === undefined || kid === false) continue;
-    el.append(kid instanceof Node ? kid : String(kid));
-  }
-  return el;
-}
-
-function setStatus(msg, isError) {
-  const el = $('#status');
-  el.textContent = msg;
-  el.className = isError ? 'err' : '';
-}
-
-// ================================================================ storage
-
-// Artifact mode: the project database (claude.use('db')). Browser mode: localStorage,
-// or memory if localStorage is not available.
-async function openStore() {
-  if (window.claude && typeof window.claude.use === 'function') {
-    try {
-      const db = await window.claude.use('db');
-      if (db) return dbStore(db);
-      setStatus('No database in this view. Changes stay in this browser.', true);
-    } catch (e) {
-      setStatus('Database not available. Changes stay in this browser.', true);
-    }
-  }
-  return localStore();
-}
-
-function dbStore(db) {
-  const onErr = path => err => setStatus('Read error on ' + path + ': ' + errText(err), true);
-  return {
-    mode: 'artifact',
-    async get(path) { const s = await db.doc(path).get(); return s.exists ? s.data() : null; },
-    set(path, data) { return db.doc(path).set(data); },
-    del(path) { return db.doc(path).delete(); },
-    watch(path, cb) { return db.doc(path).onSnapshot(s => cb(s.exists ? s.data() : null), onErr(path)); },
-    watchCol(path, cb) {
-      return db.collection(path).onSnapshot(qs => cb(qs.docs.map(d => ({ id: d.id, data: d.data() }))), onErr(path));
-    },
-  };
-}
-
-function localStore() {
-  const PREFIX = 'mini-ui:';
-  const mem = new Map();
-  const docL = new Map();
-  const colL = new Map();
-  let ls = null;
-  try { ls = window.localStorage; ls.getItem(PREFIX); } catch (e) { ls = null; }
-  const parse = t => { try { return t === null || t === undefined ? null : JSON.parse(t); } catch (e) { return null; } };
-  const read = path => parse(ls ? ls.getItem(PREFIX + path) : mem.get(path));
-  const keys = () => {
-    if (!ls) return [...mem.keys()];
-    const out = [];
-    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX)) out.push(k.slice(PREFIX.length)); }
-    return out;
-  };
-  const readCol = col => keys().filter(k => k.startsWith(col + '/') && k.split('/').length === 2)
-    .map(k => ({ id: k.split('/')[1], data: read(k) })).filter(d => d.data);
-  const notify = path => {
-    for (const cb of docL.get(path) || []) setTimeout(() => cb(read(path)), 0);
-    const col = path.split('/')[0];
-    for (const cb of colL.get(col) || []) setTimeout(() => cb(readCol(col)), 0);
-  };
-  const add = (map, path, cb) => {
-    if (!map.has(path)) map.set(path, new Set());
-    map.get(path).add(cb);
-    return () => map.get(path).delete(cb);
-  };
-  return {
-    mode: ls ? 'browser' : 'memory',
-    async get(path) { return read(path); },
-    async set(path, data) {
-      const text = JSON.stringify(data);
-      if (ls) ls.setItem(PREFIX + path, text); else mem.set(path, text);
-      notify(path);
-    },
-    async del(path) { if (ls) ls.removeItem(PREFIX + path); else mem.delete(path); notify(path); },
-    watch(path, cb) { setTimeout(() => cb(read(path)), 0); return add(docL, path, cb); },
-    watchCol(col, cb) { setTimeout(() => cb(readCol(col)), 0); return add(colL, col, cb); },
-  };
-}
 
 // ================================================================ style compiler
 
@@ -712,6 +639,273 @@ function cleanComment(id, d) {
     status: d.status === 'done' ? 'done' : 'open',
     waiting: d.waiting === 'claude' || d.waiting === 'user' ? d.waiting : null,
     by: cleanBy(d.by), at: cleanStr(d.at, 40) || '',
+  };
+}
+
+// ================================================================ export
+// Pure functions: they also run in Node (tools/mui-export.js). No DOM here.
+
+// Structural CSS of an exported design. The design from ui/style comes after it.
+const EXPORT_BASE_CSS = `*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+.mui-root { color-scheme: light; font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 100vh; }
+.mui-root.mui-dark { color-scheme: dark; color: #e8e8e8; background: #121418; }
+.t-stack { display: flex; flex-direction: column; }
+.t-row, .t-nav { display: flex; flex-direction: row; flex-wrap: wrap; }
+.t-grid { display: grid; }
+.t-frame { position: relative; }
+.t-list { margin: 0; padding: 0; list-style: none; }
+.t-image { display: flex; align-items: center; justify-content: center; min-height: 80px; color: #6b7280; font-size: 12px;
+  overflow: hidden; background: repeating-linear-gradient(45deg, #e5e7eb 0 10px, #f3f4f6 10px 20px); }
+.mui-dark .t-image { color: #9ca3af; background: repeating-linear-gradient(45deg, #2a2e35 0 10px, #23272d 10px 20px); }
+.mui-free { position: absolute; }
+.mui-error { outline: 2px dashed #c62828; color: #c62828; padding: 4px 6px; font: 12px system-ui, sans-serif; }
+`;
+
+// Theme switch and button links of an exported design. Light or dark: the saved choice,
+// else the system setting. ES5, so that it runs in old browsers too.
+const EXPORT_SCRIPT = `(function () {
+  var root = document.getElementById('mui-root'), KEY = 'mui-theme', saved = null, dark;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  dark = saved ? saved === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  function apply() {
+    root.classList.toggle('mui-dark', dark);
+    var s = document.querySelectorAll('[data-theme-switch]');
+    for (var i = 0; i < s.length; i++) s[i].setAttribute('aria-pressed', String(dark));
+  }
+  apply();
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-theme-switch]')) {
+      dark = !dark; apply();
+      try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (x) {}
+      return;
+    }
+    var t = e.target.closest('[data-href]');
+    if (t) location.assign(t.getAttribute('data-href'));   // runs only in the exported design
+  });
+})();`;
+
+// Page switching of the single-file prototype: one section for each page, selected by #p-<name>.
+const PROTOTYPE_SCRIPT = `(function () {
+  function show() {
+    var id = location.hash.replace(/^#p-/, '') || 'index', s = document.querySelectorAll('.mui-page'), found = false;
+    for (var i = 0; i < s.length; i++) { var on = s[i].id === 'page-' + id; s[i].hidden = !on; if (on) found = true; }
+    if (!found && s.length) s[0].hidden = false;
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', show);
+  show();
+})();`;
+
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// File name part from a page name: lowercase letters, digits and "-". Unique in `used`.
+function slugFor(name, used) {
+  let base = String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'page';
+  let s = base, i = 2;
+  while (used.has(s)) s = base + '-' + i++;
+  used.add(s);
+  return s;
+}
+
+// Inline style of a free-frame child. All numbers come from the validator.
+function exportGeom(node, parent) {
+  if (!parent || parent.type !== 'frame') return '';
+  const p = node.props;
+  const pct = parent.props.units === 'pct';
+  let s = 'left:' + (pct ? (p.x_pct || 0) + '%' : (p.x_px || 0) + 'px') + ';top:' + (p.y_px || 0) + 'px;';
+  if (pct && p.w_pct !== undefined) s += 'width:' + p.w_pct + '%;';
+  if (!pct && p.w_px !== undefined) s += 'width:' + p.w_px + 'px;';
+  if (p.h_px !== undefined && node.type !== 'frame') s += 'height:' + p.h_px + 'px;';
+  return s;
+}
+
+// HTML of a clean node (from cleanTree). ctx: { components, refStack, href(pageId) }.
+// extraStyle and extraClass: the free-frame placement of an instance, for the component root.
+function exportNode(node, ctx, parent, extraStyle, extraClass) {
+  const p = node.props;
+  const geom = (extraStyle || '') + exportGeom(node, parent);
+  const free = parent && parent.type === 'frame';
+  if (node.type === 'instance') {
+    const comp = ctx.components.get(p.ref);
+    const bad = !comp ? 'Unknown component ' + p.ref
+      : ctx.refStack.includes(p.ref) ? 'Component ' + p.ref + ' contains itself'
+      : ctx.refStack.length >= LIMITS.maxInstanceDepth ? 'Instances nested too deep' : null;
+    if (bad) return '<div class="mui-error' + (free ? ' mui-free' : '') + '"' + (geom ? ' style="' + geom + '"' : '') + '>' + escHtml(bad) + '</div>';
+    ctx.refStack.push(p.ref);
+    const out = exportNode(comp.root, ctx, null, geom, free ? 'mui-free' : '');
+    ctx.refStack.pop();
+    return out;
+  }
+  const tag = node.type === 'heading' ? 'h' + (p.level || 2) : typeSpec(node.type).tag;
+  const cls = ['t-' + node.type].concat(node.classes.map(c => 'c-' + c));
+  if (free || extraClass) cls.push('mui-free');
+  let style = geom;
+  if (node.type === 'grid') style += 'grid-template-columns:repeat(' + (p.cols || 2) + ',minmax(0,1fr));';
+  if (node.type === 'frame' && p.h_px !== undefined) style += 'height:' + p.h_px + 'px;';
+  let attrs = ' class="' + cls.join(' ') + '"';
+  if (!ctx.refStack.length) attrs += ' data-node="' + node.id + '"';
+  if (style) attrs += ' style="' + style + '"';
+  const target = p.target && ctx.href(p.target);
+  let inner = '';
+  switch (node.type) {
+    case 'heading': case 'text': inner = escHtml(p.text || ''); break;
+    case 'button':
+      attrs += ' type="button"' + (target ? ' data-href="' + escHtml(target) + '"' : '');
+      inner = escHtml(p.text || '');
+      break;
+    case 'link': attrs += ' href="' + escHtml(target || '#') + '"'; inner = escHtml(p.text || ''); break;
+    case 'themeswitch': attrs += ' type="button" data-theme-switch aria-pressed="false"'; inner = escHtml(p.text || 'Dark mode'); break;
+    case 'input':
+      attrs += ' type="' + (p.kind || 'text') + '"';
+      if (p.placeholder) attrs += ' placeholder="' + escHtml(p.placeholder) + '"';
+      if (p.label) attrs += ' aria-label="' + escHtml(p.label) + '"';
+      return '<input' + attrs + '>';
+    case 'image': attrs += ' role="img" aria-label="' + escHtml(p.alt || 'Image') + '"'; inner = escHtml(p.alt || 'Image'); break;
+    case 'divider': return '<hr' + attrs + '>';
+  }
+  for (const ch of node.children) {
+    const c = exportNode(ch, ctx, node, '', '');
+    inner += node.type === 'list' ? '<li>' + c + '</li>' : c;
+  }
+  return '<' + tag + attrs + '>' + inner + '</' + tag + '>';
+}
+
+// docs: { '<database path>': data } with meta/schema, ui/style, ui/components, ui/pages and pages/<id>.
+// Returns { files: [{ path, content }], prototype, errors }. The first page is index.html.
+function exportDesign(docs) {
+  const errors = [];
+  const style = compileStyle(docs[DOC.style]);
+  errors.push(...style.errors);
+  const components = cleanComponents(docs[DOC.components], errors);
+  const pages = cleanPageIndex(docs[DOC.pages], errors);
+  const used = new Set(['index', 'style', 'prototype']);
+  const slug = {};
+  pages.forEach((pg, i) => { slug[pg.id] = i === 0 ? 'index' : slugFor(pg.name, used); });
+  const trees = pages.map(pg => {
+    const d = docs[DOC.page(pg.id)];
+    if (!isObj(d)) { errors.push(DOC.page(pg.id) + ': page document is missing'); return { pg, tree: null }; }
+    return { pg, tree: cleanTree(d.root, DOC.page(pg.id), errors) };
+  });
+  const css = EXPORT_BASE_CSS + '\n/* Design (ui/style) */\n' + style.css + '\n';
+  const body = (tree, href) => tree ? exportNode(tree, { components, refStack: [], href }, null, '', '') : '';
+  const head = title => '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + escHtml(title) + '</title>\n';
+  const files = [{ path: 'style.css', content: css }];
+  const fileHref = id => (own(slug, id) ? slug[id] + '.html' : null);
+  for (const { pg, tree } of trees) {
+    files.push({ path: slug[pg.id] + '.html', content: head(pg.name) + '<link rel="stylesheet" href="style.css">\n</head>\n<body>\n' +
+      '<div class="mui-root" id="mui-root">' + body(tree, fileHref) + '</div>\n<script>\n' + EXPORT_SCRIPT + '\n<\/script>\n</body>\n</html>\n' });
+  }
+  const hashHref = id => (own(slug, id) ? '#p-' + slug[id] : null);
+  const sections = trees.map(({ pg, tree }) => '<section class="mui-page" id="page-' + slug[pg.id] + '" aria-label="' + escHtml(pg.name) + '" hidden>' +
+    body(tree, hashHref) + '</section>').join('\n');
+  const prototype = head(pages.length ? pages[0].name : 'Prototype') + '<style>\n' + css + '</style>\n</head>\n<body>\n' +
+    '<div class="mui-root" id="mui-root">\n' + sections + '\n</div>\n<script>\n' + EXPORT_SCRIPT + '\n' + PROTOTYPE_SCRIPT + '\n<\/script>\n</body>\n</html>\n';
+  return { files, prototype, errors };
+}
+</script>
+<script>
+'use strict';
+{
+// ================================================================ DOM helpers
+
+const $ = sel => document.querySelector(sel);
+
+// DOM builder. Strings become text nodes; nothing is parsed as HTML.
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'dataset') { for (const [dk, dv] of Object.entries(v)) if (dv !== undefined && dv !== null) el.dataset[dk] = dv; }
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : String(kid));
+  }
+  return el;
+}
+
+function setStatus(msg, isError) {
+  const el = $('#status');
+  el.textContent = msg;
+  el.className = isError ? 'err' : '';
+}
+
+// ================================================================ storage
+
+// Artifact mode: the project database (claude.use('db')). Browser mode: localStorage,
+// or memory if localStorage is not available.
+async function openStore() {
+  if (window.claude && typeof window.claude.use === 'function') {
+    try {
+      const db = await window.claude.use('db');
+      if (db) return dbStore(db);
+      setStatus('No database in this view. Changes stay in this browser.', true);
+    } catch (e) {
+      setStatus('Database not available. Changes stay in this browser.', true);
+    }
+  }
+  return localStore();
+}
+
+function dbStore(db) {
+  const onErr = path => err => setStatus('Read error on ' + path + ': ' + errText(err), true);
+  return {
+    mode: 'artifact',
+    async get(path) { const s = await db.doc(path).get(); return s.exists ? s.data() : null; },
+    set(path, data) { return db.doc(path).set(data); },
+    del(path) { return db.doc(path).delete(); },
+    watch(path, cb) { return db.doc(path).onSnapshot(s => cb(s.exists ? s.data() : null), onErr(path)); },
+    watchCol(path, cb) {
+      return db.collection(path).onSnapshot(qs => cb(qs.docs.map(d => ({ id: d.id, data: d.data() }))), onErr(path));
+    },
+  };
+}
+
+function localStore() {
+  const PREFIX = 'mini-ui:';
+  const mem = new Map();
+  const docL = new Map();
+  const colL = new Map();
+  let ls = null;
+  try { ls = window.localStorage; ls.getItem(PREFIX); } catch (e) { ls = null; }
+  const parse = t => { try { return t === null || t === undefined ? null : JSON.parse(t); } catch (e) { return null; } };
+  const read = path => parse(ls ? ls.getItem(PREFIX + path) : mem.get(path));
+  const keys = () => {
+    if (!ls) return [...mem.keys()];
+    const out = [];
+    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.startsWith(PREFIX)) out.push(k.slice(PREFIX.length)); }
+    return out;
+  };
+  const readCol = col => keys().filter(k => k.startsWith(col + '/') && k.split('/').length === 2)
+    .map(k => ({ id: k.split('/')[1], data: read(k) })).filter(d => d.data);
+  const notify = path => {
+    for (const cb of docL.get(path) || []) setTimeout(() => cb(read(path)), 0);
+    const col = path.split('/')[0];
+    for (const cb of colL.get(col) || []) setTimeout(() => cb(readCol(col)), 0);
+  };
+  const add = (map, path, cb) => {
+    if (!map.has(path)) map.set(path, new Set());
+    map.get(path).add(cb);
+    return () => map.get(path).delete(cb);
+  };
+  return {
+    mode: ls ? 'browser' : 'memory',
+    async get(path) { return read(path); },
+    async set(path, data) {
+      const text = JSON.stringify(data);
+      if (ls) ls.setItem(PREFIX + path, text); else mem.set(path, text);
+      notify(path);
+    },
+    async del(path) { if (ls) ls.removeItem(PREFIX + path); else mem.delete(path); notify(path); },
+    watch(path, cb) { setTimeout(() => cb(read(path)), 0); return add(docL, path, cb); },
+    watchCol(col, cb) { setTimeout(() => cb(readCol(col)), 0); return add(colL, col, cb); },
   };
 }
 
@@ -2290,6 +2484,7 @@ function onCanvasClick(e) {
 }
 
 function onKey(e) {
+  if (!$('#export').hidden) { if (e.key === 'Escape') closeExport(); return; }
   if (!$('#dlg').hidden) {
     if (e.key === 'Escape') dlgResolve(null);
     if (e.key === 'Enter' && e.target === $('#dlg-input')) { e.preventDefault(); dlgResolve(true); }
@@ -2316,6 +2511,72 @@ function onKey(e) {
   const step_px = e.shiftKey ? 10 : 1;
   const d = { ArrowLeft: [-step_px, 0], ArrowRight: [step_px, 0], ArrowUp: [0, -step_px], ArrowDown: [0, step_px] }[e.key];
   if (d && nudgeSelected(d[0], d[1])) e.preventDefault();
+}
+
+// ================================================================ export dialog
+
+let exportItems = [];
+
+async function openExport() {
+  if (!loaded()) { setStatus('Still loading.', true); return; }
+  const docs = {};
+  for (const p of SHARED_DOCS) docs[p] = state.docs[p];
+  try {
+    for (const pg of state.view.pages) {
+      const path = DOC.page(pg.id);
+      docs[path] = state.docs[path] !== undefined ? state.docs[path] : await state.store.get(path);
+    }
+  } catch (e) { setStatus('Read failed: ' + errText(e), true); return; }
+  const res = exportDesign(docs);
+  exportItems = [{ path: 'prototype.html', label: 'Single-file prototype', content: res.prototype }]
+    .concat(res.files.map(f => ({ path: f.path, label: f.path === 'style.css' ? 'Shared design' : 'Page', content: f.content })));
+  $('#exp-meta').textContent = state.view.pages.length + ' pages. ' +
+    (res.errors.length ? res.errors.length + ' problems: data the export skipped. See the Problems list.' : 'No problems.');
+  $('#export').hidden = false;
+  showExportItem(0);
+  setTimeout(() => $('#exp-close').focus(), 0);
+}
+
+function closeExport() { $('#export').hidden = true; exportItems = []; }
+
+function showExportItem(i) {
+  const ul = $('#exp-files');
+  ul.replaceChildren();
+  exportItems.forEach((it, j) => {
+    const kb = (new Blob([it.content]).size / 1024).toFixed(1) + ' KB';
+    ul.append(h('li', { 'aria-current': String(i === j) },
+      h('button', { type: 'button', class: 'lnk fn', onclick: () => showExportItem(j) }, it.path),
+      h('div', { class: 'meta' }, it.label + ' · ' + kb),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn sm', onclick: () => copyText(it.content, it.path) }, 'Copy'),
+        h('button', { type: 'button', class: 'btn sm', onclick: () => downloadText(it.content, it.path) }, 'Download'))));
+  });
+  $('#exp-text').value = exportItems[i] ? exportItems[i].content : '';
+  $('#exp-text').scrollTop = 0;
+}
+
+function copyText(text, name) {
+  const fallback = () => {
+    const ta = $('#exp-text');
+    ta.value = text; ta.focus(); ta.select();
+    setStatus('Copy is blocked here. The text is selected: press Ctrl+C.', true);
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => setStatus('Copied ' + name + '.'), fallback);
+  } catch (e) { fallback(); }
+}
+
+function downloadText(text, name) {
+  try {
+    const type = name.endsWith('.css') ? 'text/css' : 'text/html';
+    const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+    const a = h('a', { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setStatus('Download of ' + name + ' started. If nothing happens, use Copy.');
+  } catch (e) { setStatus('Download is blocked here: use Copy.', true); }
 }
 
 // ================================================================ sample design
@@ -2489,6 +2750,8 @@ async function start() {
     queueRender();
   });
   $('#load-sample').addEventListener('click', loadSample);
+  $('#export-open').addEventListener('click', openExport);
+  $('#exp-close').addEventListener('click', closeExport);
   $('#page-add').addEventListener('click', addPage);
   $('#comp-done').addEventListener('click', () => setTarget(state.pageId ? { kind: 'page', id: state.pageId } : null));
   $('#comp-rename').addEventListener('click', () => state.target && state.target.kind === 'comp' && renameComponent(state.target.id));
