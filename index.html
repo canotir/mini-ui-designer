@@ -40,7 +40,7 @@
   .btn:hover:not(:disabled) { border-color: var(--ed-accent); }
   .btn:disabled { opacity: .45; cursor: default; }
   .btn[aria-pressed="true"] { border-color: var(--ed-accent); color: var(--ed-accent); background: var(--ed-accent-bg); }
-  .btn.primary { background: var(--ed-accent); border-color: var(--ed-accent); color: #fff; }
+  .btn.primary { background: var(--ed-accent); border-color: var(--ed-accent); color: light-dark(#fff, #0b1f22); }
   .btn.danger { color: var(--ed-err); }
   .btn.sm { padding: 1px 7px; font-size: 12px; }
   .lnk { border: 0; background: none; padding: 0 2px; color: var(--ed-accent); font-size: 12px; }
@@ -366,7 +366,7 @@ const COMMENT_KINDS = ['note', 'change', 'question'];
 // Editor marks use !important: design values cannot contain "!", so the design cannot hide them.
 const CANVAS_BASE_CSS = `
   :host { display: block; }
-  .mui-root { position: relative; font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 400px; }
+  .mui-root { position: relative; color-scheme: light; font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 400px; }
   .mui-root.mui-dark { color-scheme: dark; color: #e8e8e8; background: #121418; }
   .mui-root * { box-sizing: border-box; }
   .t-stack { display: flex; flex-direction: column; }
@@ -389,8 +389,9 @@ const CANVAS_BASE_CSS = `
   .mui-sel { outline: 2px solid #0e7c86 !important; outline-offset: -2px !important; }
   .mui-drop { outline: 2px dashed #d9480f !important; outline-offset: -2px !important; }
   .mui-dragging { opacity: .3 !important; }
-  .mui-drag-ghost { position: fixed !important; margin: 0 !important; pointer-events: none !important; z-index: 2147483647;
-    opacity: .85; box-shadow: 0 8px 24px rgba(0,0,0,.28) !important; outline: none !important; }
+  .mui-drag-ghost { position: fixed !important; margin: 0 !important; pointer-events: none !important; z-index: 40;
+    opacity: .6; box-shadow: 0 8px 24px rgba(0,0,0,.28) !important; outline: none !important; }
+  .mui-drag-ghost.mui-drag-empty { min-width: 120px; min-height: 40px; border: 2px dashed #94a3b8 !important; }
   .mui-pins { position: absolute; inset: 0; pointer-events: none; }
   .mui-pin { position: absolute; pointer-events: auto; min-width: 22px; height: 22px; padding: 0 5px;
     border-radius: 11px 11px 11px 2px; border: 0; background: #d9480f; color: #fff;
@@ -571,6 +572,7 @@ function compileStyle(raw) {
   }
   // Dark values override the light values of the same tokens, when the canvas shows dark mode.
   const darkDecls = [];
+  if (raw.dark !== undefined && !isObj(raw.dark)) errors.push(DOC.style + ': dark is not an object');
   for (const [name, value] of Object.entries(isObj(raw.dark) ? raw.dark : {})) {
     if (!tokens.has(name)) { errors.push(DOC.style + ': dark token "' + name.slice(0, 40) + '" is not in tokens'); continue; }
     const r = cleanCssValue(value, null);
@@ -695,14 +697,16 @@ function cleanComment(id, d) {
   const replies = Array.isArray(d.replies) ? d.replies.slice(0, LIMITS.maxReplies)
     .filter(r => isObj(r) && cleanStr(r.text, LIMITS.maxComment) !== undefined)
     .map(r => ({ by: cleanBy(r.by), text: r.text, at: cleanStr(r.at, 40) || '' })) : [];
-  let area = null;
-  if (isObj(d.area)) {
+  let area = null, areaErr = false;
+  if (d.area !== undefined && d.area !== null && d.node !== null && d.node !== undefined) areaErr = true;   // area only without node
+  else if (d.area !== undefined && d.area !== null && !isObj(d.area)) areaErr = true;
+  else if (isObj(d.area)) {
     const a = { x_pct: P.num(0, 100)(d.area.x_pct), y_px: P.int(0, LIMITS.maxArea_px)(d.area.y_px),
       w_pct: P.num(0.01, 100)(d.area.w_pct), h_px: P.int(1, LIMITS.maxArea_px)(d.area.h_px) };
-    if (Object.values(a).every(v => v !== undefined)) area = a;
+    if (Object.values(a).every(v => v !== undefined)) area = a; else areaErr = true;
   }
   return {
-    id, n: d.n, page: d.page, text, replies, area,
+    id, n: d.n, page: d.page, text, replies, area, areaErr,
     node: typeof d.node === 'string' && RE.nodeId.test(d.node) ? d.node : null,
     kind: COMMENT_KINDS.includes(d.kind) ? d.kind : 'note',
     status: d.status === 'done' ? 'done' : 'open',
@@ -1216,10 +1220,11 @@ function duplicateSelected() {
   const f = root && state.sel ? findRaw(root, state.sel) : null;
   if (!f || !f.parent) return;
   let xy = null;
-  const el = nodeEl(f.node.id), fe = nodeEl(f.parent.id);
-  if (f.parent.type === 'frame' && el && fe) {
-    const r = el.getBoundingClientRect(), fr = fe.getBoundingClientRect();
-    xy = [r.left - fr.left - fe.clientLeft + DUP_OFFSET_px, r.top - fr.top - fe.clientTop + DUP_OFFSET_px];
+  if (f.parent.type === 'frame') {
+    const p = isObj(f.node.props) ? f.node.props : {};
+    const num = v => (typeof v === 'number' ? v : 0);
+    const x_px = framePct(f.parent) ? num(p.x_pct) / 100 * frameWidth_px(f.parent.id) : num(p.x_px);
+    xy = [x_px + DUP_OFFSET_px, num(p.y_px) + DUP_OFFSET_px];
   }
   insertNode(f.parent.id, { after: f.node.id }, f.node, xy, f.parent);
 }
@@ -1249,9 +1254,9 @@ function nudgeSelected(dx_px, dy_px) {
     const p = isObj(g.node.props) ? g.node.props : (g.node.props = {});
     if (framePct(g.parent)) {
       const W = frameWidth_px(g.parent.id);
-      if (W) p.x_pct = round2(Math.max(0, Math.min(100, (p.x_pct || 0) + dx_px / W * 100)));
-    } else p.x_px = clampInt((p.x_px || 0) + dx_px, 0, LIMITS.maxGeom_px);
-    p.y_px = clampInt((p.y_px || 0) + dy_px, 0, LIMITS.maxGeom_px);
+      if (W) p.x_pct = round2(Math.max(0, Math.min(100, (typeof p.x_pct === 'number' ? p.x_pct : 0) + dx_px / W * 100)));
+    } else p.x_px = clampInt((typeof p.x_px === 'number' ? p.x_px : 0) + dx_px, 0, LIMITS.maxGeom_px);
+    p.y_px = clampInt((typeof p.y_px === 'number' ? p.y_px : 0) + dy_px, 0, LIMITS.maxGeom_px);
   }, { merge: 'nudge:' + state.sel });
   return true;
 }
@@ -1500,7 +1505,12 @@ function renderAll() {
   const components = cleanComponents(state.docs[DOC.components], errors);
   const pages = cleanPageIndex(state.docs[DOC.pages], errors);
   const comments = [];
-  for (const [id, d] of state.comments) { const c = cleanComment(id, d); if (c) comments.push(c); else errors.push(DOC.comment(id) + ': not a valid comment'); }
+  for (const [id, d] of state.comments) {
+    const c = cleanComment(id, d);
+    if (!c) { errors.push(DOC.comment(id) + ': not a valid comment'); continue; }
+    if (c.areaErr) errors.push(DOC.comment(id) + ': area not valid (or set with node); shown without the area');
+    comments.push(c);
+  }
   comments.sort((a, b) => a.n - b.n);
 
   // Schema state.
@@ -1671,7 +1681,7 @@ function positionPins() {
   const root = shadow && shadow.querySelector('.mui-root');
   if (!root) return;
   const rr = root.getBoundingClientRect();
-  for (const box of shadow.querySelectorAll('.mui-area')) {
+  for (const box of shadow.querySelectorAll('.mui-area[data-area]')) {
     const r = areaRect(JSON.parse(box.dataset.area), rr.width);
     Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   }
@@ -1969,6 +1979,7 @@ function setCanvasDark(on) {
 
 function select(id) {
   state.sel = id || null;
+  if (id) state.pendingArea = null;
   queueRender();
 }
 
@@ -1977,6 +1988,7 @@ function setTarget(t) {
   state.target = t;
   state.sel = null;
   state.replyOpen = null;
+  state.pendingArea = null;
   queueRender();
 }
 
@@ -2125,6 +2137,7 @@ function showDrop(d) {
 let dragGhost = null;
 
 function makeDragGhost() {
+  dragGhost = null;   // a copy from before a render is gone with the old canvas
   const root = shadow && shadow.querySelector('.mui-root');
   if (!root || !press) return;
   let el = null;
@@ -2144,6 +2157,8 @@ function makeDragGhost() {
   el.classList.add('mui-drag-ghost');
   if (press.size) { el.style.width = press.size[0] + 'px'; el.style.height = press.size[1] + 'px'; }
   root.appendChild(el);
+  const r = el.getBoundingClientRect();
+  if (r.width < 4 || r.height < 4) el.classList.add('mui-drag-empty');   // an empty new container has no size
   dragGhost = el;
   moveDragGhost();
 }

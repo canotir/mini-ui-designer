@@ -155,7 +155,7 @@ A page uses a component with an `instance` node (`props.ref`). A change to the c
 | `n` | Integer ≥ 1. The number shown as `#n`. Use the highest `n` + 1. |
 | `page` | The anchor: a page id, or a component id for a comment on a component. |
 | `node` | Node id in that tree, or `null` for the whole page or component, or for an area. |
-| `area` | Optional, with `node` `null`: a rectangle the user marked. `{ x_pct, y_px, w_pct, h_px }` relative to the top left of the canvas root. `x_pct` 0–100 and `w_pct` 0.01–100 are % of the canvas width; `y_px` and `h_px` are CSS px. To find the elements in it, render the page at the width the user works at, or ask. |
+| `area` | Optional, with `node` `null`: a rectangle the user marked. `{ x_pct, y_px, w_pct, h_px }` relative to the top left of the canvas root. `x_pct` 0–100 and `w_pct` 0.01–100 are % of the canvas width (rounded to 0.01); `y_px` (integer 0–100000) and `h_px` (integer 1–100000) are CSS px. `node` must be `null`. A bad area is a Problem, and the comment then shows as a page comment. To find the elements in it, render the page at the width the user works at, or ask. |
 | `kind` | `note` \| `change` \| `question` |
 | `text` | Max. 4000 characters. Plain text. |
 | `status` | `open` \| `done` |
