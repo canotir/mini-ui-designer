@@ -57,7 +57,7 @@ try:
     for n in ['bad1', 'bad2', 'bad3', 'bad4']:
         check('bad value reported: ' + n, f'p_a › {n}: bad value' in pr, pr[:500])
     # picker adds each new type
-    pg.click('#page-list .row-btn'); pg.wait_for_timeout(200)
+    pg.select_option('#page-select', pg.eval_on_selector('#page-select', 'e => [...e.options].find(o => !o.disabled).value')); pg.wait_for_timeout(200)
     for label in ['Select', 'Checkbox', 'Radio', 'Toggle', 'Text area', 'Table', 'Tabs', 'Badge', 'Icon', 'Modal']:
         pg.evaluate("() => document.querySelector('#canvas-host').shadowRoot.querySelector('[data-node=root]').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, composed: true, button: 0}))")
         pg.click('#picker .pick:text-is("' + label + '")'); pg.wait_for_timeout(150)

@@ -27,12 +27,15 @@ Owner decisions of 2026-11-28:
 | 13 | Feature set 2 | Multi-select and clipboard, wrap and unwrap, text on the canvas, layout panel, Claude's changes with undo, more element types, zoom and snapping, layer tools, starter blocks (M8–M12). Not now: persistent history, image upload, breakpoints, accessibility check, variants, interactions, touch. |
 | 14 | Layout panel | Writes into the class rule of the container (a new class if it has none), so that layout and design stay separate. |
 | 15 | Data model 2 | New types, layer fields and changesets. The page reads version 1 and writes version 2 at the first edit; a page of version 1 then opens the design read-only. |
+| 16 | Editor layout | Left bar: what you add (page drop-down with buttons, Add, Blocks, Components, Problems). Right bar: tabs Inspect, Layers, Style, Comments, Activity. Both bars resizable; sections collapsible. Preview and Export in the top bar. |
+| 17 | Viewport | A drop-down with common widths and a custom width (200 to 4000 px). |
+| 18 | Guides | Guide lines of the user, stored in the page document (`guides`), the same for all viewers and for Claude; undo works. A guide change is a change of the page document: Activity undo then skips that page for an earlier change of Claude (as for any later edit). |
 
 ## 1 Goal and scope
 
 Claude makes a first draft of a UI design. The user selects elements from a picker, places, moves and deletes them on a canvas, styles them, and comments on them. Claude reads the comments and answers them. Version 1 has these functions:
 
-- A canvas with 26 element types (section 3) in a shadow root, and the viewport widths Fill, 360 px, 768 px and 1280 px.
+- A canvas with 26 element types (section 3) in a shadow root. Viewport: Fill, common widths from 320 to 1920 px, or a custom width.
 - Several pages with one shared design and shared components.
 - Editing with the mouse and the keyboard, a layer tree, an inspector, a style panel, undo and redo.
 - Comments on elements, areas and pages, with replies and "waiting for".
@@ -65,7 +68,7 @@ Data model version 2. The full rules are in `claude/integration.md`, sections 2 
 | `ui/style` | `tokens`, `dark`, `types`, `classes` |
 | `ui/components` | `{items: {k_<id>: {name, root}}}` |
 | `ui/pages` | `{order, items}` |
-| `pages/<p_id>` | `{root, rev, by, at}` |
+| `pages/<p_id>` | `{root, rev, by, at, guides?}`; `guides` `{x: [int], y: [int]}` is optional |
 | `comments/<c_id>` | One comment with replies |
 | `changesets/<cs_id>` | One change of Claude: documents before and after |
 
@@ -82,12 +85,14 @@ Safety rules of the page:
 
 ### 4.1 Layout of the editor
 
-- Top bar: name, version, mode (artifact, browser, memory), status.
-- Left panel: pages, picker (Add), components, layers, problems.
-- Center: toolbar (viewports, zoom, Undo, Redo, Comment, Dark, Preview, Export), rulers and the canvas.
-- Right panel: tabs Inspect, Style, Comments, Activity.
-- Left panel also: starter blocks, and a search, rename, hide and lock in the layer tree.
-- Below 1100 px the right panel goes below the canvas; below 640 px all panels stack.
+- Top bar: name, version, mode (artifact, browser, memory), status, Preview, Export.
+- Left bar: sections Page (a drop-down, and the buttons Add, Rename, Duplicate, ↑, ↓, Delete), Add, Blocks, Components, Problems. A click on a section header closes or opens it.
+- Center: toolbar (viewport drop-down, zoom, Undo, Redo, Comment, Guides, Dark), rulers and the canvas.
+- Right bar: tabs Inspect, Layers (tree with search, rename, hide and lock), Style, Comments, Activity.
+- Splitters between the bars and the canvas: drag (200 px to half the window; the canvas area keeps at least 320 px), arrow keys (16 px), `End` (widest), double-click or `Home` (default width: left 240 px, right 340 px). After a smaller window, the set width comes back when the window grows.
+- Tabs: arrow keys left and right move between the tabs.
+- Per viewer, in the browser storage: bar widths, closed sections, viewport, Guides on or off.
+- Below 1100 px the right bar goes below the canvas (no splitters); below 640 px all bars stack.
 
 ### 4.2 Editing
 
@@ -99,7 +104,8 @@ Safety rules of the page:
 - Clipboard: in the page and in the browser storage of the viewer (also across pages and reloads); the system clipboard gets JSON text where the sandbox allows it. Elements from a frame keep x, y, width and height in px; a paste into a frame places them 16 px right and down. A paste checks the data as any other data and refuses a tree with any problem. `Ctrl+C` and `Ctrl+X` do nothing to elements while text is selected; a click on the canvas ends a text selection.
 - `Enter` and `Space` on a button or link that has the keyboard focus activate it. A mouse click leaves no focus on a button.
 - Text on the canvas: double-click or `Enter`; `Enter` saves, `Shift+Enter` makes a new line, `Esc` cancels.
-- Zoom 25–200 %. Free-frame drops snap to the edges and centers of other children (6 px), else to an 8 px grid; `Alt` turns snapping off.
+- Zoom 25–200 %. Free-frame drops snap to the guides and to the edges and centers of other children (6 px), else to an 8 px grid; `Alt` turns snapping off.
+- Guides: drag from the top ruler (horizontal guide) or the left ruler (vertical guide). While you drag, a guide snaps to the edges and centers of the elements (6 px), else to the 8 px grid; `Alt` turns snapping off. Drag a guide to move it, or onto a ruler to delete it. Double-click a guide to type its position (empty: delete). Double-click the top ruler: a vertical guide at that x; the left ruler: a horizontal guide at that y; both open the value dialog. A guide is 3 px wide to grab; a click next to it reaches the canvas. Guides outside the canvas are not drawn. Duplicate page copies the guides. Guides have no keyboard access yet (open point). Guides are not in the export and not in preview. The Guides button shows or hides them (hidden guides do not snap).
 - Undo and redo cover the design documents. A step that changes several documents is one undo step, and its writes go out in order.
 - The page writes one document at a time, only the newest state, and reads it back after the write. Edits wait until the shared documents are loaded.
 
@@ -155,6 +161,7 @@ Commands `new`, `open`, `list`, `review`, `export`. Updates only through jelk (`
 | M10 | Element types of data model 2, starter blocks | done |
 | M11 | Zoom, rulers, pan, snapping | done |
 | M12 | Changesets of Claude, Activity, undo | done |
+| M13 | Editor layout, viewport drop-down, guides | done |
 
 Tests: `tests/run_all.py` runs the package check and the browser tests with a mock database (Playwright, Chrome). Three clean-context reviews were done during development; their findings are covered by `test_safety.py`, `test_theme.py`, `test_comments.py` and `test_export_limits.py`.
 

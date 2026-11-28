@@ -11,7 +11,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = ['test_package.py', 'test_page.py', 'test_edit.py', 'test_safety.py', 'test_theme.py',
          'test_comments.py', 'test_export.py', 'test_export_limits.py', 'test_select.py', 'test_elements.py',
-         'test_canvas.py']
+         'test_canvas.py', 'test_guides.py']
 TIMEOUT_S = 600   # per file
 
 failed = 0

@@ -17,6 +17,7 @@
   :root {
     color-scheme: light dark;
     --ed-bg: light-dark(#f4f5f7, #15171b); --ed-panel: light-dark(#ffffff, #1d2026);
+    --ed-canvas: light-dark(#e4e7ec, #0f1114); --ed-guide: light-dark(#d6198a, #ff5cb8); --ed-sec: light-dark(#eef0f3, #262a31);
     --ed-text: light-dark(#1f2328, #e6e8eb); --ed-muted: light-dark(#6a737d, #9aa3ad);
     --ed-line: light-dark(#d8dde3, #343941); --ed-input: light-dark(#ffffff, #15171b);
     --ed-accent: light-dark(#0e7c86, #3fb6c0); --ed-accent-bg: light-dark(#e3f3f4, #12363a);
@@ -43,12 +44,18 @@
   .btn.primary { background: var(--ed-accent); border-color: var(--ed-accent); color: light-dark(#fff, #0b1f22); }
   .btn.danger { color: var(--ed-err); }
   .btn.sm { padding: 1px 7px; font-size: 12px; }
-  .lnk { border: 0; background: none; padding: 0 2px; color: var(--ed-accent); font-size: 12px; }
+  /* Small action buttons (.lnk) look like buttons; .lnk.link is a text link (a reference, not an action). */
+  .lnk { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 5px; padding: 1px 7px;
+    color: var(--ed-text); font-size: 12px; line-height: 1.4; }
+  .lnk:hover:not(:disabled) { border-color: var(--ed-accent); color: var(--ed-accent); }
   .lnk.danger { color: var(--ed-err); }
+  .lnk.link { border: 0; background: none; padding: 0 2px; color: var(--ed-accent); }
+  .lnk.link:hover { text-decoration: underline; }
 
   header.ed-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px;
     background: var(--ed-panel); border-bottom: 1px solid var(--ed-line); }
   .ed-title { font-weight: 700; }
+  .ed-bar-actions { display: flex; gap: 6px; flex: none; }
   .ed-ver, .ed-badge { color: var(--ed-muted); font-size: 12px; }
   .ed-badge { border: 1px solid var(--ed-line); border-radius: 10px; padding: 1px 8px; }
   #status { margin-left: auto; color: var(--ed-muted); font-size: 12px; text-align: right; }
@@ -57,19 +64,32 @@
   #ro-banner { background: var(--ed-warn-bg); color: var(--ed-warn); }
   #comp-banner { background: var(--ed-comp-bg); color: var(--ed-comp); }
 
-  .ed-main { flex: 1; display: grid; grid-template-columns: 230px minmax(0, 1fr) 300px; min-height: 0; }
+  .ed-main { flex: 1; display: grid; min-height: 0;
+    grid-template-columns: var(--left-w, 240px) 5px minmax(0, 1fr) 5px var(--right-w, 340px); }
   .ed-left, .ed-right { background: var(--ed-panel); overflow: auto; }
-  .ed-left { border-right: 1px solid var(--ed-line); padding: 4px 10px 16px; }
-  .ed-right { border-left: 1px solid var(--ed-line); display: flex; flex-direction: column; }
-  .ed-left h2 { display: flex; align-items: center; justify-content: space-between; font-size: 11px;
-    text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted); margin: 14px 4px 6px; }
+  .ed-right { display: flex; flex-direction: column; }
+  /* The splitters are the borders between the bars and the work area. */
+  .ed-split { cursor: col-resize; background: linear-gradient(var(--ed-line), var(--ed-line)) center / 1px 100% no-repeat; touch-action: none; }
+  .ed-split:hover, .ed-split:focus-visible, .ed-split.drag { background: var(--ed-accent); outline: none; }
+  .sec { border-bottom: 1px solid var(--ed-line); }
+  .sec-h { margin: 0; }
+  .sec-t { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: var(--ed-sec); padding: 6px 10px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted); text-align: left; }
+  .sec-t::before { content: '▾'; font-size: 10px; width: 10px; }
+  .sec-t[aria-expanded="false"]::before { content: '▸'; }
+  .sec-t:hover { color: var(--ed-text); }
+  .sec-b { padding: 8px 10px 10px; }
+  .sec-t[aria-expanded="false"] + .sec-b, .sec-h:has(.sec-t[aria-expanded="false"]) + .sec-b { display: none; }
   .ed-left ul { list-style: none; margin: 0; padding: 0; }
+  .page-sel { display: flex; gap: 4px; }
+  .page-sel select { flex: 1; min-width: 0; border: 1px solid var(--ed-line); border-radius: 6px; padding: 4px 6px;
+    background: var(--ed-input); font-weight: 600; }
+  .page-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  #layers-pane { padding: 8px 10px; }
   .row-btn { width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 6px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row-btn:hover { background: var(--ed-bg); }
   .row-btn[aria-current="true"] { background: var(--ed-accent-bg); color: var(--ed-accent); font-weight: 600; }
-  .page-actions { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 0 8px 4px 16px; }
-  .page-actions .lnk { flex: none; }
   .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .pick { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 6px; padding: 5px 6px;
     text-align: left; font-size: 12px; cursor: grab; touch-action: none; }
@@ -98,7 +118,11 @@
   .ed-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 10px;
     border-bottom: 1px solid var(--ed-line); background: var(--ed-panel); }
   .ed-tools .sep { flex: 1; }
-  .ed-scroll { flex: 1; overflow: auto; padding: 16px; }
+  .vp-box { display: inline-flex; align-items: center; gap: 4px; }
+  .vp-box select, .vp-box input { border: 1px solid var(--ed-line); border-radius: 6px; padding: 3px 6px; background: var(--ed-input); }
+  .vp-box select { width: 10.5em; }
+  .vp-box input { width: 72px; }
+  .ed-scroll { flex: 1; overflow: auto; padding: 16px; background: var(--ed-canvas); }
   #stage { position: relative; width: fit-content; margin: 0 auto; padding: 18px 0 0 18px; }
   #sizer { position: relative; }
   #canvas-host { position: absolute; top: 0; left: 0; transform-origin: 0 0; box-shadow: 0 1px 4px var(--ed-shadow); min-height: 400px; }
@@ -108,6 +132,17 @@
   .ruler span { position: absolute; line-height: 1; }
   #ruler-top span { top: 1px; }
   #ruler-left span { left: 1px; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .guides-edit .ruler { cursor: copy; }
+  #guides { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+  .ug { position: absolute; background: var(--ed-guide); pointer-events: auto; }
+  .ug.x { top: 0; bottom: 0; width: 1px; cursor: ew-resize; }
+  .ug.y { left: 0; right: 0; height: 1px; cursor: ns-resize; }
+  .ug::after { content: ''; position: absolute; inset: -1px; }   /* 3 px to grab: clicks next to it reach the canvas */
+  .ug.ro { pointer-events: none; }
+  .ug.drag { opacity: .8; }
+  .ug.del { opacity: .3; }
+  #guide-tip { position: fixed; display: none; z-index: 61; background: var(--ed-text); color: var(--ed-panel); font-size: 11px;
+    padding: 1px 6px; border-radius: 4px; pointer-events: none; white-space: nowrap; }
   .guide { position: fixed; display: none; background: var(--ed-pin); pointer-events: none; z-index: 52; }
   #ghost-host { position: fixed; inset: 0; pointer-events: none; z-index: 51; }
   body.pan-ready .ed-scroll, body.pan-ready .ed-scroll * { cursor: grab !important; }
@@ -116,8 +151,8 @@
   .cs-items { margin: 4px 0; padding-left: 16px; font-size: 12px; }
   #empty { display: none; max-width: 420px; margin: 60px auto; text-align: center; color: var(--ed-muted); }
 
-  .tabs { display: flex; border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; background: var(--ed-panel); z-index: 1; }
-  .tabs button { flex: 1; border: 0; background: none; padding: 9px 4px; border-bottom: 2px solid transparent; color: var(--ed-muted); }
+  .tabs { display: flex; flex: none; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; background: var(--ed-sec); z-index: 1; }
+  .tabs button { flex: 1 1 auto; border: 0; background: none; padding: 9px 5px; font-size: 12px; white-space: nowrap; border-bottom: 2px solid transparent; color: var(--ed-muted); }
   .tabs button[aria-selected="true"] { color: var(--ed-accent); border-bottom-color: var(--ed-accent); font-weight: 600; }
   .tab { padding: 10px 12px 20px; }
   .tab h3 { font-size: 12px; margin: 14px 0 6px; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
@@ -183,7 +218,9 @@
 
   @media (max-width: 1100px) {
     .ed-main { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 38vh); }
-    .ed-right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--ed-line); }
+    .ed-split { display: none; }
+    .ed-left { border-right: 1px solid var(--ed-line); }
+    .ed-right { grid-column: 1 / -1; border-top: 1px solid var(--ed-line); }
   }
   @media (max-width: 640px) {
     .ed-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(360px, 1fr) auto; overflow: auto; }
@@ -197,6 +234,10 @@
   <span class="ed-ver" id="ver"></span>
   <span class="ed-badge" id="mode">starting</span>
   <span id="status" role="status">Loading…</span>
+  <span class="ed-bar-actions">
+    <button type="button" class="btn" id="preview" aria-pressed="false" title="Click through the page links">Preview</button>
+    <button type="button" class="btn primary" id="export-open" title="HTML and CSS files, or one prototype file">Export</button>
+  </span>
 </header>
 <div id="ro-banner" class="banner" role="alert"></div>
 <div id="comp-banner" class="banner">
@@ -205,29 +246,50 @@
   <button type="button" class="btn sm primary" id="comp-done">Done</button>
 </div>
 <div class="ed-main">
-  <aside class="ed-left">
-    <h2>Pages <button type="button" class="lnk" id="page-add" title="Add a page">+ Add</button></h2>
-    <ul id="page-list"></ul>
-    <h2>Add</h2>
-    <div id="picker" class="picker"></div>
-    <p class="hint">Click: add after the selection. Drag: drop on the canvas.</p>
-    <h2>Blocks</h2>
-    <div id="blocks" class="picker"></div>
-    <h2>Components</h2>
-    <ul id="comp-list"></ul>
-    <h2>Layers</h2>
-    <input type="search" id="layer-search" class="layer-search" placeholder="Search layers" aria-label="Search layers">
-    <div id="layers"></div>
-    <h2>Problems</h2>
-    <ul id="problems"></ul>
+  <aside class="ed-left" id="left-bar" aria-label="Pages and elements">
+    <section class="sec" data-sec="pages">
+      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-pages" aria-expanded="true">Page</button></h2>
+      <div class="sec-b" id="sec-pages">
+        <div class="page-sel">
+          <select id="page-select" aria-label="Page"></select>
+          <button type="button" class="btn sm" id="page-add" title="Add a page">+ Add</button>
+        </div>
+        <div class="page-actions" role="group" aria-label="Page actions">
+          <button type="button" class="btn sm" id="page-rename" title="Rename the page">Rename</button>
+          <button type="button" class="btn sm" id="page-dup" title="Duplicate the page">Duplicate</button>
+          <button type="button" class="btn sm" id="page-up" title="Move the page up in the list" aria-label="Move up">↑</button>
+          <button type="button" class="btn sm" id="page-down" title="Move the page down in the list" aria-label="Move down">↓</button>
+          <button type="button" class="btn sm danger" id="page-del" title="Delete the page">Delete</button>
+        </div>
+      </div>
+    </section>
+    <section class="sec" data-sec="add">
+      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-add" aria-expanded="true">Add</button></h2>
+      <div class="sec-b" id="sec-add">
+        <div id="picker" class="picker"></div>
+        <p class="hint">Click: add after the selection. Drag: drop on the canvas.</p>
+      </div>
+    </section>
+    <section class="sec" data-sec="blocks">
+      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-blocks" aria-expanded="true">Blocks</button></h2>
+      <div class="sec-b" id="sec-blocks"><div id="blocks" class="picker"></div></div>
+    </section>
+    <section class="sec" data-sec="components">
+      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-components" aria-expanded="true">Components</button></h2>
+      <div class="sec-b" id="sec-components"><ul id="comp-list"></ul></div>
+    </section>
+    <section class="sec" data-sec="problems">
+      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-problems" aria-expanded="true">Problems</button></h2>
+      <div class="sec-b" id="sec-problems"><ul id="problems"></ul></div>
+    </section>
   </aside>
+  <div class="ed-split" id="split-left" data-side="left" aria-controls="left-bar" role="separator" aria-orientation="vertical" aria-label="Width of the left bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
   <section class="ed-work">
     <div class="ed-tools" role="toolbar" aria-label="Canvas">
-      <span class="seg" id="vp" aria-label="Viewport width">
-        <button type="button" data-vp="0" aria-pressed="true">Fill</button>
-        <button type="button" data-vp="360">360 px</button>
-        <button type="button" data-vp="768">768 px</button>
-        <button type="button" data-vp="1280">1280 px</button>
+      <span class="vp-box">
+        <select id="vp" aria-label="Viewport width" title="Width of the canvas"></select>
+        <input type="number" id="vp-custom" aria-label="Custom width in px" title="Custom width, 200 to 4000 px" min="200" max="4000" step="1" hidden>
+        <span id="vp-unit" class="meta" hidden>px</span>
       </span>
       <span class="seg" id="zoom" aria-label="Zoom">
         <button type="button" data-z="-" title="Zoom out (Ctrl+wheel)">−</button>
@@ -239,9 +301,8 @@
       <button type="button" class="btn" id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
       <button type="button" class="btn" id="redo" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
       <button type="button" class="btn" id="comment-mode" aria-pressed="false" title="Comment mode: click an element, or drag over an area (Esc: end)">Comment</button>
+      <button type="button" class="btn" id="show-guides" aria-pressed="true" title="Show guide lines. Add one: drag from a ruler, or double-click a ruler.">Guides</button>
       <button type="button" class="btn" id="canvas-dark" aria-pressed="false" title="Show and style the design in dark mode">Dark</button>
-      <button type="button" class="btn" id="preview" aria-pressed="false" title="Click through the page links">Preview</button>
-      <button type="button" class="btn" id="export-open" title="HTML and CSS files, or one prototype file">Export</button>
     </div>
     <div class="ed-scroll">
       <div id="empty">
@@ -252,21 +313,28 @@
       <div id="stage">
         <div id="ruler-top" class="ruler" aria-hidden="true"></div>
         <div id="ruler-left" class="ruler" aria-hidden="true"></div>
-        <div id="sizer"><div id="canvas-host"></div></div>
+        <div id="sizer"><div id="canvas-host"></div><div id="guides" aria-hidden="true"></div></div>
       </div>
     </div>
   </section>
-  <aside class="ed-right">
+  <div class="ed-split" id="split-right" data-side="right" aria-controls="right-bar" role="separator" aria-orientation="vertical" aria-label="Width of the right bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
+  <aside class="ed-right" id="right-bar" aria-label="Selection and design">
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="inspect" aria-selected="true">Inspect</button>
-      <button type="button" role="tab" data-tab="style" aria-selected="false">Style</button>
-      <button type="button" role="tab" data-tab="comments" aria-selected="false">Comments <span id="cm-count"></span></button>
-      <button type="button" role="tab" data-tab="activity" aria-selected="false">Activity <span id="cs-count"></span></button>
+      <button type="button" role="tab" data-tab="inspect" aria-controls="panel" aria-selected="true">Inspect</button>
+      <button type="button" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-pane">Layers</button>
+      <button type="button" role="tab" data-tab="style" aria-controls="panel" aria-selected="false">Style</button>
+      <button type="button" role="tab" data-tab="comments" aria-controls="panel" aria-selected="false">Comments <span id="cm-count"></span></button>
+      <button type="button" role="tab" data-tab="activity" aria-controls="panel" aria-selected="false">Activity <span id="cs-count"></span></button>
     </div>
     <div id="panel" class="tab" role="tabpanel"></div>
+    <div id="layers-pane" class="tab" role="tabpanel" aria-label="Layers" hidden>
+      <input type="search" id="layer-search" class="layer-search" placeholder="Search layers" aria-label="Search layers">
+      <div id="layers"></div>
+    </div>
   </aside>
 </div>
 <div id="drop-line"></div>
+<div id="guide-tip" role="status"></div>
 <div id="guide-x" class="guide"></div>
 <div id="guide-y" class="guide"></div>
 <div id="ghost-host"></div>
@@ -325,6 +393,7 @@ const LIMITS = Object.freeze({
   maxTableCols: 12,      // cells in one table row
   maxChangesetItems: 50, // documents in one changeset
   maxSummary: 2000,      // characters in a changeset summary
+  maxGuides: 50,         // guide lines of a page, for each axis
   maxProblems: 200,      // shown problems
 });
 
@@ -728,6 +797,23 @@ function cleanPageIndex(raw, errors) {
     list.push({ id, name: cleanName(isObj(items[id]) ? items[id].name : undefined, id) });
   }
   return list;
+}
+
+// Guide lines of a page: { x: [CSS px from the left], y: [CSS px from the top] }, whole numbers, sorted, no doubles.
+function cleanGuides(raw, where, errors) {
+  const out = { x: [], y: [] };
+  if (raw === undefined) return out;
+  if (!isObj(raw)) { errors.push(where + ': guides must be an object'); return out; }
+  for (const axis of ['x', 'y']) {
+    const v = own(raw, axis) ? raw[axis] : undefined;
+    if (v === undefined) continue;
+    if (!Array.isArray(v)) { errors.push(where + ': guides.' + axis + ' must be a list'); continue; }
+    const ok = v.filter(n => Number.isInteger(n) && n >= 0 && n <= LIMITS.maxGeom_px);
+    if (ok.length !== v.length) errors.push(where + ': guides.' + axis + ': bad value (whole numbers 0 to ' + LIMITS.maxGeom_px + ')');
+    out[axis] = [...new Set(ok)].sort((a, b) => a - b).slice(0, LIMITS.maxGuides);
+    if (ok.length > LIMITS.maxGuides) errors.push(where + ': guides.' + axis + ': more than ' + LIMITS.maxGuides);
+  }
+  return out;
 }
 
 const cleanStr = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
@@ -1378,6 +1464,7 @@ const state = {
   tab: 'inspect',
   preview: false,
   canvasDark: false,        // the design is shown in dark mode (per viewer)
+  showGuides: true,         // guide lines shown and used for snapping (per viewer)
   viewport_px: 0,           // 0 = fill the work area
   zoom: 1,                  // scale of the canvas (1 = 100 %)
   spaceDown: false,         // Space is held: a drag on the canvas pans
@@ -1759,6 +1846,19 @@ function duplicateSelected() {
 
 // ---------------------------------------------------------------- clipboard (M8)
 
+// Common viewport widths (CSS px). 0 = fill the work area; -1 = custom width.
+const VIEWPORTS = Object.freeze([
+  [0, 'Fill'], [320, '320 px · small phone'], [360, '360 px · phone'], [375, '375 px · phone'], [390, '390 px · phone'],
+  [414, '414 px · large phone'], [768, '768 px · tablet'], [1024, '1024 px · tablet landscape'],
+  [1280, '1280 px · laptop'], [1440, '1440 px · desktop'], [1920, '1920 px · full HD'], [-1, 'Custom…']]);
+const VIEWPORT_MIN_px = 200;    // smaller is not useful for a page design
+const VIEWPORT_MAX_px = 4000;   // above 4K width
+const LAYOUT_KEY = 'mini-ui:layout';   // per viewer: bar widths, closed sections, viewport
+const BAR_DEFAULT_px = Object.freeze({ left: 240, right: 340 });
+const BAR_MIN_px = 200;
+const BAR_MAX_FRACTION = 0.5;   // of the window width
+const BAR_KEY_STEP_px = 16;     // arrow keys on a splitter
+
 const CLIP_KEY = 'mini-ui:clipboard';   // per viewer, so that a copy also works across pages and reloads
 
 function copySelection(cut) {
@@ -2047,7 +2147,8 @@ function duplicatePage(id) {
   const pg = state.view.pages.find(p => p.id === id);
   const nid = 'p_' + rand(6);
   transact(() => {
-    editDoc(DOC.page(nid), () => ({ root: clone(src.root), rev: 1, by: 'user', at: nowUtc() }));
+    const g = cleanGuides(src.guides, '', []);
+    editDoc(DOC.page(nid), () => Object.assign({ root: clone(src.root), rev: 1, by: 'user', at: nowUtc() }, g.x.length || g.y.length ? { guides: g } : {}));
     editDoc(DOC.pages, idx => {
       if (!isObj(idx) || !Array.isArray(idx.order)) return false;
       idx.items = isObj(idx.items) ? idx.items : {};
@@ -2276,10 +2377,11 @@ function renderAll() {
   }
   const t = state.target;
   let tree = null;
+  let guides = { x: [], y: [] };
   if (t && t.kind === 'page') {
     const d = state.docs[DOC.page(t.id)];
     if (d === null) errors.push(DOC.page(t.id) + ': page document is missing');
-    else if (isObj(d)) tree = cleanTree(d.root, DOC.page(t.id), errors);
+    else if (isObj(d)) { tree = cleanTree(d.root, DOC.page(t.id), errors); guides = cleanGuides(d.guides, DOC.page(t.id), errors); }
   } else if (t && t.kind === 'comp') tree = components.get(t.id).root;
   if (state.sel && !(tree && findRaw(tree, state.sel))) state.sel = null;
   const ps = state.pendingSel;
@@ -2292,7 +2394,7 @@ function renderAll() {
   if (!state.sel) state.multi = [];
   else if (!state.multi.includes(state.sel)) state.multi = [state.sel];
 
-  state.view = { style, components, pages, comments, tree, errors, applied };
+  state.view = { style, components, pages, comments, tree, errors, applied, guides };
 
   const cb = $('#comp-banner');
   cb.style.display = t && t.kind === 'comp' ? 'flex' : 'none';
@@ -2315,23 +2417,30 @@ function renderAll() {
 
 function renderPageList() {
   const { pages } = state.view;
-  const ul = $('#page-list');
-  ul.replaceChildren();
-  pages.forEach((pg, i) => {
-    const cur = state.target && state.target.kind === 'page' && pg.id === state.pageId;
-    const li = h('li', null, h('button', { type: 'button', class: 'row-btn', 'aria-current': cur ? 'true' : 'false',
-      title: pg.name, onclick: () => selectPage(pg.id) }, pg.name));
-    if (cur && !state.preview) {
-      li.append(h('div', { class: 'page-actions' },
-        h('button', { type: 'button', class: 'lnk', onclick: () => renamePage(pg.id) }, 'Rename'),
-        h('button', { type: 'button', class: 'lnk', onclick: () => duplicatePage(pg.id) }, 'Duplicate'),
-        i > 0 ? h('button', { type: 'button', class: 'lnk', title: 'Move up', onclick: () => movePage(pg.id, -1) }, 'Up') : null,
-        i < pages.length - 1 ? h('button', { type: 'button', class: 'lnk', title: 'Move down', onclick: () => movePage(pg.id, 1) }, 'Down') : null,
-        h('button', { type: 'button', class: 'lnk danger', onclick: () => deletePage(pg.id) }, 'Delete')));
+  const sel = $('#page-select');
+  const inComp = !!(state.target && state.target.kind === 'comp');
+  const cur = inComp ? null : pages.findIndex(pg => pg.id === state.pageId);
+  // Rebuild the options only when the list changes, so that an open drop-down stays open.
+  const key = JSON.stringify([pages.map(pg => [pg.id, pg.name]), inComp ? state.target.id : null]);
+  if (sel.dataset.key !== key) {
+    sel.dataset.key = key;
+    sel.replaceChildren();
+    if (inComp) {
+      const c = state.view.components.get(state.target.id);
+      sel.append(h('option', { value: '', disabled: true }, 'Component: ' + (c ? c.name : state.target.id)));
     }
-    ul.append(li);
-  });
+    if (!pages.length) sel.append(h('option', { value: '', disabled: true }, 'No pages'));
+    for (const pg of pages) sel.append(h('option', { value: pg.id }, pg.name));
+  }
+  sel.value = inComp || cur < 0 ? '' : state.pageId;
+  sel.disabled = !pages.length;
+  const off = state.readOnly || state.preview || inComp || cur === null || cur < 0;
   $('#page-add').disabled = state.readOnly;
+  $('#page-rename').disabled = off;
+  $('#page-dup').disabled = off;
+  $('#page-up').disabled = off || cur === 0;
+  $('#page-down').disabled = off || cur === pages.length - 1;
+  $('#page-del').disabled = off;
 }
 
 function renderCompList() {
@@ -2487,6 +2596,7 @@ function updateStage() {
   left.style.height = hgt * z + 'px';
   top.style.background = tick('to right');
   left.style.background = tick('to bottom');
+  renderGuides();
   const key = [w, hgt, z].join(',');
   if (top.dataset.key === key) return;   // the labels only change with the size or the zoom
   top.dataset.key = key;
@@ -2502,6 +2612,183 @@ function startPan(e) {
   panPress = { x0: e.clientX, y0: e.clientY, left: sc.scrollLeft, top: sc.scrollTop };
 }
 
+// ---------------------------------------------------------------- guide lines (page document, field guides)
+
+const guidesOn = () => state.showGuides && !state.preview && !!state.target && state.target.kind === 'page' && !!state.view && !!state.view.tree;
+
+let guideDragActive = false;   // a guide drag holds the pointer capture on its element: do not rebuild then
+
+function renderGuides() {
+  const stage = $('#stage');
+  stage.classList.toggle('guides-edit', guidesOn() && !state.readOnly);
+  if (guideDragActive) return;
+  const box = $('#guides');
+  box.replaceChildren();
+  if (!guidesOn()) return;
+  const z = state.zoom;
+  for (const axis of ['x', 'y']) {
+    state.view.guides[axis].forEach((v, i) => {
+      const g = h('div', { class: 'ug ' + axis + (state.readOnly ? ' ro' : ''), title: axis + ' ' + v + ' px. Drag to move, onto the ruler to delete. Double-click: exact value.',
+        dataset: { axis, index: String(i) } });
+      g.style[axis === 'x' ? 'left' : 'top'] = v * z + 'px';
+      box.append(g);
+    });
+  }
+}
+
+// User guides in the CSS px of a frame (for snapInFrame).
+function userGuideLines(fr, frameEl) {
+  if (!guidesOn()) return { x: [], y: [] };
+  const sr = $('#sizer').getBoundingClientRect(), z = state.zoom;
+  return {
+    x: state.view.guides.x.map(v => (sr.left + v * z - fr.left) / z - frameEl.clientLeft),
+    y: state.view.guides.y.map(v => (sr.top + v * z - fr.top) / z - frameEl.clientTop),
+  };
+}
+
+// Edges and centers of all elements on the canvas, in canvas CSS px: snap targets for a guide.
+function canvasLines(axis) {
+  const sr = $('#sizer').getBoundingClientRect(), z = state.zoom;
+  const out = [];
+  if (!shadow) return out;
+  for (const el of shadow.querySelectorAll('.mui-root [data-node]')) {
+    const r = el.getBoundingClientRect();
+    const a = axis === 'x' ? (r.left - sr.left) / z : (r.top - sr.top) / z;
+    const len = (axis === 'x' ? r.width : r.height) / z;
+    out.push(a, a + len, a + len / 2);
+    if (out.length > 3 * 2000) break;   // enough targets; keeps a drag fast on large pages
+  }
+  return out;
+}
+
+function snapGuide(v, lines, noSnap) {
+  if (noSnap) return Math.round(v);
+  let best = null;
+  for (const l of lines) { const d = Math.abs(v - l); if (d <= SNAP.edge_px && (!best || d < best.d)) best = { d, l }; }
+  return best ? Math.round(best.l) : Math.round(v / SNAP.grid_px) * SNAP.grid_px;
+}
+
+// Remove the guide at oldV (if not null) and add one at newV (if not null), on the current data of the page:
+// a change of another viewer in the meantime is kept.
+function saveGuides(axis, oldV, newV) {
+  const t = state.target;
+  if (!t || t.kind !== 'page') return;
+  editDoc(DOC.page(t.id), doc => {
+    if (!isObj(doc) || !isObj(doc.root)) return false;
+    const g = cleanGuides(doc.guides, '', []);
+    let list = g[axis].slice();
+    if (oldV !== null) { const i = list.indexOf(oldV); if (i >= 0) list.splice(i, 1); }
+    if (newV !== null) list.push(newV);
+    list = [...new Set(list)].sort((a, b) => a - b);
+    if (list.length > LIMITS.maxGuides) { setStatus('At most ' + LIMITS.maxGuides + ' guides for each direction.', true); return false; }
+    if (JSON.stringify(g[axis]) === JSON.stringify(list)) return false;
+    g[axis] = list;
+    doc.guides = g;
+    doc.rev = (Number.isInteger(doc.rev) ? doc.rev : 0) + 1;
+    doc.by = 'user';
+    doc.at = nowUtc();
+  });
+}
+
+// axis 'x': a vertical line (from the left ruler); 'y': a horizontal line (from the top ruler).
+// index: an existing guide, or null for a new one.
+function startGuideDrag(e, axis, index, target) {
+  if (e.button !== 0 || state.readOnly || !guidesOn()) return;
+  e.preventDefault();
+  e.stopPropagation();
+  target.setPointerCapture(e.pointerId);
+  guideDragActive = true;
+  const lines = canvasLines(axis);
+  const old = index === null ? null : state.view.guides[axis][index];
+  const x0 = e.clientX, y0 = e.clientY;
+  const tip = $('#guide-tip');
+  let ghost = null, value = old, del = false, moved = false;
+  const posOf = ev => {
+    const sr = $('#sizer').getBoundingClientRect(), z = state.zoom;
+    const c = axis === 'x' ? ev.clientX - sr.left : ev.clientY - sr.top;
+    return { raw: c / z, off: c < 0 };   // off: back on the ruler (or before it)
+  };
+  const move = ev => {
+    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < TIMING.dragStart_px) return;
+    moved = true;
+    const p = posOf(ev);
+    del = p.off;
+    value = Math.min(LIMITS.maxGeom_px, Math.max(0, snapGuide(p.raw, lines, ev.altKey)));
+    if (!ghost) {
+      if (index !== null) ghost = $('#guides').querySelector('.ug.' + axis + '[data-index="' + index + '"]');
+      if (!ghost) { ghost = h('div', { class: 'ug ' + axis }); $('#guides').append(ghost); }
+      ghost.classList.add('drag');
+    }
+    ghost.style[axis === 'x' ? 'left' : 'top'] = value * state.zoom + 'px';
+    ghost.classList.toggle('del', del);
+    tip.textContent = del ? 'Delete' : axis + ' ' + value + ' px';
+    Object.assign(tip.style, { display: 'block', left: ev.clientX + 12 + 'px', top: ev.clientY + 12 + 'px' });
+  };
+  const up = () => {
+    target.removeEventListener('pointermove', move);
+    target.removeEventListener('pointerup', up);
+    target.removeEventListener('pointercancel', cancel);
+    tip.style.display = 'none';
+    guideDragActive = false;
+    if (!moved) { queueRender(); return; }   // a click: a double-click opens the value dialog
+    saveGuides(axis, old, del ? null : value);
+    queueRender();
+  };
+  const cancel = () => { moved = false; up(); queueRender(); };
+  target.addEventListener('pointermove', move);
+  target.addEventListener('pointerup', up);
+  target.addEventListener('pointercancel', cancel);
+}
+
+// Exact value: double-click on a guide (change or delete) or on a ruler (new guide).
+async function editGuideValue(axis, index, start) {
+  if (state.readOnly || !guidesOn()) return;
+  const old = index === null ? null : state.view.guides[axis][index];
+  const dirText = axis === 'x' ? 'from the left edge' : 'from the top edge';
+  const r = await ask({ title: index === null ? 'New guide' : 'Guide', ok: 'Save', input: String(start),
+    text: (axis === 'x' ? 'Vertical' : 'Horizontal') + ' guide: position ' + dirText + ' of the canvas, in px (0 to ' + LIMITS.maxGeom_px + ').' + (index === null ? '' : ' Leave empty to delete.') });
+  if (r === null) return;
+  const txt = r.trim();
+  if (index !== null && txt === '') { saveGuides(axis, old, null); return; }
+  const v = Number(txt);
+  if (!/^\d+$/.test(txt) || v > LIMITS.maxGeom_px) { setStatus('Guide: a whole number from 0 to ' + LIMITS.maxGeom_px + ' px.', true); return; }
+  saveGuides(axis, old, v);
+}
+
+function initGuides() {
+  state.showGuides = readLayout().guides;
+  const btn = $('#show-guides');
+  btn.setAttribute('aria-pressed', String(state.showGuides));
+  btn.addEventListener('click', () => {
+    state.showGuides = !state.showGuides;
+    btn.setAttribute('aria-pressed', String(state.showGuides));
+    saveLayout({ guides: state.showGuides });
+    queueRender();
+  });
+  // Top ruler: horizontal guide (y). Left ruler: vertical guide (x).
+  const rulerPos = (axis, e) => {
+    const sr = $('#sizer').getBoundingClientRect();
+    return Math.max(0, Math.round((axis === 'x' ? e.clientX - sr.left : e.clientY - sr.top) / state.zoom));
+  };
+  for (const [id, axis] of [['#ruler-top', 'y'], ['#ruler-left', 'x']]) {
+    const r = $(id);
+    r.addEventListener('pointerdown', e => startGuideDrag(e, axis, null, r));
+    // A double-click on the top ruler at x makes a vertical guide there, on the left ruler at y a horizontal one.
+    r.addEventListener('dblclick', e => { const a = axis === 'x' ? 'y' : 'x'; editGuideValue(a, null, rulerPos(a, e)); });
+  }
+  const box = $('#guides');
+  box.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.ug');
+    if (g && g.dataset.index !== undefined) startGuideDrag(e, g.dataset.axis, Number(g.dataset.index), g);
+  });
+  box.addEventListener('dblclick', e => {
+    const g = e.target.closest('.ug');
+    if (!g || g.dataset.index === undefined) return;
+    const axis = g.dataset.axis, i = Number(g.dataset.index);
+    editGuideValue(axis, i, state.view.guides[axis][i]);
+  });
+}
+
 // Snap a free-frame position (CSS px from the frame's top left): to the edges and centers of
 // the other children (with a guide line), else to the grid. Alt during the drag: no snapping.
 function snapInFrame(frameEl, xy, p) {
@@ -2513,6 +2800,15 @@ function snapInFrame(frameEl, xy, p) {
   const moving = new Set(p.ids || (p.id ? [p.id] : []));
   const w = p.size ? p.size[0] : 0, hgt = p.size ? p.size[1] : 0;
   let bx = null, by = null;
+  const ug = userGuideLines(fr, frameEl);
+  for (const line of ug.x) for (const off of [0, w, w / 2]) {
+    const d = Math.abs(x + off - line);
+    if (d <= SNAP.edge_px && (!bx || d < bx.d)) bx = { d, v: line - off, line };
+  }
+  for (const line of ug.y) for (const off of [0, hgt, hgt / 2]) {
+    const d = Math.abs(y + off - line);
+    if (d <= SNAP.edge_px && (!by || d < by.d)) by = { d, v: line - off, line };
+  }
   for (const c of childEls(frameEl)) {
     if (moving.has(c.dataset.node)) continue;
     const r = c.getBoundingClientRect();
@@ -2588,6 +2884,10 @@ function positionPins() {
 function renderPanel() {
   const panel = $('#panel');
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
+  const layersTab = state.tab === 'layers';
+  panel.hidden = layersTab;
+  $('#layers-pane').hidden = !layersTab;
+  if (layersTab) return;   // the layer tree is drawn by renderLayers
   // Do not rebuild the fields while the user types in them.
   const ae = document.activeElement;
   if (ae && panel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { panelDirty = true; return; }
@@ -2982,9 +3282,9 @@ function commentsTab() {
     const box = h('div', { class: 'cm' + (c.status === 'done' ? ' done' : ''), dataset: { cm: c.id } },
       h('div', { class: 'cm-h' }, h('span', { class: 'cm-n' }, '#' + c.n), c.kind, '·', c.by,
         c.status === 'done' ? 'done' : (c.waiting ? h('span', { class: 'wait' + (c.waiting === 'user' ? ' user' : '') }, 'waiting for ' + (c.waiting === 'user' ? 'you' : 'Claude')) : 'open'),
-        c.area ? h('button', { type: 'button', class: 'lnk', onclick: () => { state.activeComment = state.activeComment === c.id ? null : c.id; queueRender(); } },
+        c.area ? h('button', { type: 'button', class: 'lnk link', onclick: () => { state.activeComment = state.activeComment === c.id ? null : c.id; queueRender(); } },
             state.activeComment === c.id ? 'hide area' : 'show area')
-          : c.node ? (anchor ? h('button', { type: 'button', class: 'lnk', onclick: () => select(c.node) }, 'on ' + c.node) : h('span', null, 'element removed')) : 'on page'),
+          : c.node ? (anchor ? h('button', { type: 'button', class: 'lnk link', onclick: () => select(c.node) }, 'on ' + c.node) : h('span', null, 'element removed')) : 'on page'),
       h('div', { class: 'cm-t' }, c.text),
       c.replies.map(r => h('div', { class: 'cm-r' }, h('b', null, r.by), h('div', { class: 'cm-t' }, r.text))));
     if (state.replyOpen === c.id) {
@@ -3057,6 +3357,137 @@ function selectPage(id) {
     }
   }
   setTarget(id ? { kind: 'page', id } : null);
+}
+
+// ================================================================ layout of the editor (per viewer)
+
+function readLayout() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch (e) { d = null; }
+  // Stored data of this viewer, but other pages of the origin can change it: take only checked values.
+  const out = { left: null, right: null, closed: [], viewport: 0, guides: true };
+  if (!isObj(d)) return out;
+  if (d.guides === false) out.guides = false;
+  for (const side of ['left', 'right']) if (Number.isInteger(d[side]) && d[side] >= BAR_MIN_px && d[side] <= LIMITS.maxGeom_px) out[side] = d[side];
+  if (Array.isArray(d.closed)) out.closed = d.closed.filter(k => typeof k === 'string' && /^[a-z]{1,20}$/.test(k)).slice(0, 20);
+  if (Number.isInteger(d.viewport) && (d.viewport === 0 || (d.viewport >= VIEWPORT_MIN_px && d.viewport <= VIEWPORT_MAX_px))) out.viewport = d.viewport;
+  return out;
+}
+
+function saveLayout(change) {
+  const d = Object.assign(readLayout(), change);
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(d)); } catch (e) { /* no storage: not important */ }
+}
+
+const WORK_MIN_px = 320;   // the canvas area keeps at least this width
+const SPLIT_px = 5;        // width of a splitter (CSS: .ed-main grid columns)
+const barWanted = { left: null, right: null };   // the width the user set (null: default); the shown width can be less
+
+function barMax_px(side) {
+  const other = side === 'left' ? 'right' : 'left';
+  const otherW = Number($('#split-' + other).getAttribute('aria-valuenow')) || BAR_DEFAULT_px[other];
+  const byWindow = Math.floor(window.innerWidth * BAR_MAX_FRACTION);
+  const byWork = window.innerWidth - otherW - WORK_MIN_px - 2 * SPLIT_px;
+  return Math.max(BAR_MIN_px, Math.min(byWindow, byWork));
+}
+
+function setBar(side, w_px, save) {
+  const main = $('.ed-main');
+  barWanted[side] = w_px === null ? null : Math.round(w_px);
+  const want = w_px === null ? BAR_DEFAULT_px[side] : w_px;
+  const w = Math.min(barMax_px(side), Math.max(BAR_MIN_px, Math.round(want)));
+  main.style.setProperty('--' + side + '-w', w + 'px');
+  const sp = $('#split-' + side);
+  sp.setAttribute('aria-valuemin', String(BAR_MIN_px));
+  sp.setAttribute('aria-valuemax', String(barMax_px(side)));
+  sp.setAttribute('aria-valuenow', String(w));
+  sp.setAttribute('aria-valuetext', w + ' px');
+  if (save) saveLayout({ [side]: w_px === null ? null : w });
+  queueRender();   // the canvas width and the rulers depend on it
+}
+
+function initLayout() {
+  const lay = readLayout();
+  setBar('left', lay.left, false);
+  setBar('right', lay.right, false);
+  for (const sec of document.querySelectorAll('.sec')) {
+    const t = sec.querySelector('.sec-t');
+    t.setAttribute('aria-expanded', String(!lay.closed.includes(sec.dataset.sec)));
+    t.addEventListener('click', () => {
+      const open = t.getAttribute('aria-expanded') !== 'true';
+      t.setAttribute('aria-expanded', String(open));
+      const closed = readLayout().closed.filter(k => k !== sec.dataset.sec);
+      if (!open) closed.push(sec.dataset.sec);
+      saveLayout({ closed });
+    });
+  }
+  for (const sp of document.querySelectorAll('.ed-split')) {
+    const side = sp.dataset.side;
+    const width = () => Number(sp.getAttribute('aria-valuenow')) || BAR_DEFAULT_px[side];
+    sp.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      sp.setPointerCapture(e.pointerId);
+      sp.classList.add('drag');
+      const r = $('.ed-main').getBoundingClientRect();
+      const move = ev => setBar(side, side === 'left' ? ev.clientX - r.left : r.right - ev.clientX, false);
+      const up = () => {
+        sp.classList.remove('drag');
+        sp.removeEventListener('pointermove', move);
+        sp.removeEventListener('pointerup', up);
+        sp.removeEventListener('pointercancel', up);
+        setBar(side, width(), true);
+      };
+      sp.addEventListener('pointermove', move);
+      sp.addEventListener('pointerup', up);
+      sp.addEventListener('pointercancel', up);
+    });
+    sp.addEventListener('dblclick', () => setBar(side, null, true));
+    sp.addEventListener('keydown', e => {
+      // The arrow points where the splitter goes.
+      const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (dir) { e.preventDefault(); e.stopPropagation(); setBar(side, width() + (side === 'left' ? dir : -dir) * BAR_KEY_STEP_px, true); }
+      else if (e.key === 'Home') { e.preventDefault(); e.stopPropagation(); setBar(side, null, true); }
+      else if (e.key === 'End') { e.preventDefault(); e.stopPropagation(); setBar(side, barMax_px(side), true); }
+    });
+  }
+  // On a window resize, show the width the user set again, as far as it fits.
+  window.addEventListener('resize', () => { for (const side of ['left', 'right']) setBar(side, barWanted[side], false); });
+}
+
+function initViewport() {
+  const sel = $('#vp'), inp = $('#vp-custom'), unit = $('#vp-unit');
+  for (const [w, label] of VIEWPORTS) sel.append(h('option', { value: String(w) }, label));
+  const show = w => {
+    const preset = VIEWPORTS.some(([v]) => v === w && v >= 0);
+    sel.value = preset ? String(w) : '-1';
+    inp.hidden = unit.hidden = preset;
+    if (!preset) inp.value = String(w);
+  };
+  const apply = w => { state.viewport_px = w; saveLayout({ viewport: w }); show(w); queueRender(); };
+  sel.addEventListener('change', () => {
+    const v = Number(sel.value);
+    if (v >= 0) { apply(v); return; }
+    inp.hidden = unit.hidden = false;
+    inp.value = String(state.viewport_px || Math.round($('.ed-scroll').clientWidth) || 1000);
+    inp.focus(); inp.select();
+  });
+  const takeCustom = () => {
+    const v = Number(inp.value);
+    if (!Number.isInteger(v) || v < VIEWPORT_MIN_px || v > VIEWPORT_MAX_px) {
+      setStatus('Width: a whole number from ' + VIEWPORT_MIN_px + ' to ' + VIEWPORT_MAX_px + ' px.', true);
+      return;
+    }
+    apply(v);
+  };
+  inp.addEventListener('change', takeCustom);
+  inp.addEventListener('blur', () => setTimeout(() => {
+    if (document.activeElement === sel) return;
+    show(state.viewport_px);   // a valid new width is applied on change; else show the current one again
+  }, 0));
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); takeCustom(); } });
+  state.viewport_px = readLayout().viewport;
+  show(state.viewport_px);
 }
 
 // ================================================================ canvas pointer handling
@@ -3411,6 +3842,13 @@ function onKey(e) {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   const mod = e.ctrlKey || e.metaKey;
   const onControl = tag === 'BUTTON' || tag === 'A';   // Enter and Space activate a focused button or link
+  if (t0 && t0.getAttribute && t0.getAttribute('role') === 'tab' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const tabs = [...document.querySelectorAll('.tabs button')];
+    const n = tabs[(tabs.indexOf(t0) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    n.focus(); n.click();
+    return;
+  }
   if (e.code === 'Space' && !mod && !onControl) { e.preventDefault(); if (!state.spaceDown) { state.spaceDown = true; document.body.classList.add('pan-ready'); } return; }
   if (mod && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoomStep(1); return; }
   if (mod && e.key === '-') { e.preventDefault(); zoomStep(-1); return; }
@@ -3475,7 +3913,7 @@ function showExportItem(i) {
   exportItems.forEach((it, j) => {
     const kb = (new Blob([it.content]).size / 1024).toFixed(1) + ' KB';
     ul.append(h('li', { 'aria-current': String(i === j) },
-      h('button', { type: 'button', class: 'lnk fn', onclick: () => showExportItem(j) }, it.path),
+      h('button', { type: 'button', class: 'lnk link fn', onclick: () => showExportItem(j) }, it.path),
       h('div', { class: 'meta' }, it.label + ' · ' + kb),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn sm', onclick: () => copyText(it.content, it.path) }, 'Copy'),
@@ -3842,13 +4280,15 @@ async function start() {
   buildPicker();
   buildBlocks();
 
-  $('#vp').addEventListener('click', e => {
-    const b = e.target.closest('button[data-vp]');
-    if (!b) return;
-    state.viewport_px = Number(b.dataset.vp);
-    for (const x of document.querySelectorAll('#vp button')) x.setAttribute('aria-pressed', String(x === b));
-    queueRender();
-  });
+  initViewport();
+  initLayout();
+  initGuides();
+  $('#page-select').addEventListener('change', e => { if (e.target.value) selectPage(e.target.value); });
+  $('#page-rename').addEventListener('click', () => state.pageId && renamePage(state.pageId));
+  $('#page-dup').addEventListener('click', () => state.pageId && duplicatePage(state.pageId));
+  $('#page-up').addEventListener('click', () => state.pageId && movePage(state.pageId, -1));
+  $('#page-down').addEventListener('click', () => state.pageId && movePage(state.pageId, 1));
+  $('#page-del').addEventListener('click', () => state.pageId && deletePage(state.pageId));
   for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { state.tab = b.dataset.tab; queueRender(); });
   $('#panel').addEventListener('focusout', () => setTimeout(() => { if (panelDirty && !$('#panel').contains(document.activeElement)) renderPanel(); }, 0));
   $('#undo').addEventListener('click', undo);

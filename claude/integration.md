@@ -30,7 +30,7 @@ The database stores documents at paths with two segments (`collection/document`)
 | `ui/style` | Tokens and style rules. See section 5. |
 | `ui/components` | Shared components. See section 6. |
 | `ui/pages` | Page index: `{ "order": ["p_home", ...], "items": { "p_home": { "name": "Home" } } }` |
-| `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>" }` |
+| `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>", "guides": { "x": [120], "y": [64, 480] } }`. `guides` is optional: guide lines of the user in CSS px of the canvas (`x`: vertical lines from the left edge, `y`: horizontal lines from the top). Keep them when you change a page. |
 | `comments/<comment id>` | One comment. See section 7. |
 | `changesets/<changeset id>` | One change of Claude, with the documents before and after. See section 10. |
 
@@ -121,6 +121,7 @@ y and height stay in px in both modes, because the frame height is in px. With `
 | Nested instances | 8 |
 | Lines in a lines prop (`options`, `cells`, `items`) | 50, each max. 200 characters; table rows max. 12 cells. The whole prop is a text prop: max. 2000 characters in total. |
 | Elements of one page after the components are expanded (canvas and export) | 20000. The rest is left out, with a Problem. |
+| Guides of a page (`guides.x`, `guides.y`) | 50 for each axis; whole numbers 0 to 10000. Doubles are removed. |
 
 ## 5 Style (`ui/style`)
 
@@ -245,4 +246,4 @@ Procedure:
 2. Write the documents.
 3. Write the changeset with `before` and the data that you wrote as `after`. Write it last.
 
-Undo in the page: a document is undone only if it still equals `after` and its `before` is valid. A document that changed later is skipped and named in `undoNotes`. A `meta/schema` item is undone only if `before.version` is the current schema version: the page never writes an older schema under newer data. Claude: put a schema upgrade in its own changeset, or expect that undo keeps the new schema.
+A guide change of the user (`guides` in a page) also changes the page document. Undo in the page: a document is undone only if it still equals `after` and its `before` is valid. A document that changed later is skipped and named in `undoNotes`. A `meta/schema` item is undone only if `before.version` is the current schema version: the page never writes an older schema under newer data. Claude: put a schema upgrade in its own changeset, or expect that undo keeps the new schema.

@@ -51,11 +51,11 @@ try:
     check('paste: no problems', problems(pg) == 'None', problems(pg))
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(300)
     click(pg, 'cta'); pg.keyboard.press('Control+c')
-    pg.click('#page-list .row-btn:text-is("Sign in")'); pg.wait_for_timeout(300)
+    pg.select_option('#page-select', label='Sign in'); pg.wait_for_timeout(300)
     click(pg, 'login-h'); pg.keyboard.press('Control+v'); pg.wait_for_timeout(300)
     k = kids(pg, 'login-stack', 'pages/p_login')
     check('paste on another page, after the selection', k[0] == 'login-h' and k[1].startswith('button-'), k)
-    pg.click('#page-list .row-btn:text-is("Home")'); pg.wait_for_timeout(300)
+    pg.select_option('#page-select', label='Home'); pg.wait_for_timeout(300)
     # wrap / unwrap
     click(pg, 'cta'); click(pg, 'more', ['Shift']); pg.keyboard.press('Control+g'); pg.wait_for_timeout(300)
     k = kids(pg, 'hero-actions'); w = find(doc(pg)['root'], k[0]) if k else None
@@ -101,7 +101,9 @@ try:
     check('bad value refused', 'padding' not in doc(pg, 'ui/style')['classes'][cls] and 'Layout padding' in pg.text_content('#status'))
     pg.select_option('#panel select[aria-label="Direction"]', 'stack'); pg.wait_for_timeout(300)
     check('direction changes the type', find(doc(pg)['root'], 'hero-actions')['type'] == 'stack')
-    # layer tree: rename, hide, lock, search
+    # layer tree (Layers tab): rename, hide, lock, search
+    pg.click('.tabs button[data-tab="layers"]'); pg.wait_for_timeout(150)
+    check('layers tab shows the tree, not the panel', pg.is_visible('#layers') and not pg.is_visible('#panel'))
     row = pg.locator('#layers .layer[data-layer="cta"]')
     row.locator('.row-btn').dblclick(); pg.wait_for_timeout(150)
     pg.keyboard.type('Main CTA'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)

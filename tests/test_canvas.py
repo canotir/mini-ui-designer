@@ -76,7 +76,7 @@ try:
     c = box(pg, 'cta')
     check('pin at the element under zoom', c[0] <= pin[1] and pin[0] <= c[2] + 4 and abs(pin[2] - (c[1] - 8 * 0.9 * 0.75)) < 12, (pin, c))
     # fit and pan
-    pg.click('#vp button[data-vp="1280"]'); pg.wait_for_timeout(150); pg.click('#zoom button[data-z="1"]'); pg.wait_for_timeout(150)
+    pg.select_option('#vp', '1280'); pg.wait_for_timeout(150); pg.click('#zoom button[data-z="1"]'); pg.wait_for_timeout(150)
     pg.click('#zoom button[data-z="fit"]'); pg.wait_for_timeout(250)
     zf = pg.evaluate("parseFloat(document.querySelector('#zoom-val').textContent) / 100")
     check('fit makes 1280 px fit', zf < 1 and pg.evaluate("document.querySelector('#sizer').offsetWidth") <= pg.evaluate("document.querySelector('.ed-scroll').clientWidth"), zf)
@@ -88,7 +88,7 @@ try:
     check('space + drag pans', sc1 - sc0 >= 150, (sc0, sc1))
     pg.mouse.move(900, 500); pg.keyboard.down('Control'); pg.mouse.wheel(0, 200); pg.keyboard.up('Control'); pg.wait_for_timeout(200)
     check('ctrl + wheel zooms out', pg.text_content('#zoom-val') != '200%', pg.text_content('#zoom-val'))
-    pg.click('#vp button[data-vp="0"]'); pg.click('#zoom button[data-z="1"]'); pg.wait_for_timeout(250)
+    pg.select_option('#vp', '0'); pg.click('#zoom button[data-z="1"]'); pg.wait_for_timeout(250)
     # --- M12: a change of Claude
     before = doc(pg); after = copy.deepcopy(before)
     find(after['root'], 'hero-title')['props']['text'] = 'From Claude'

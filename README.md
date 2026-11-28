@@ -9,15 +9,15 @@ You can use Mini UI Designer in two modes:
 - **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Installation](#installation).
 - **Browser-only mode.** Open `artifact/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.1.0-dev (milestones M1 to M12). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
+Status: version 0.1.0-dev (milestones M1 to M13). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
 
 ## Screenshots
 
 Screenshots of the page, made with headless Chrome from `tests/make_screenshots.py`. They show the sample design.
 
-![The editor with the sample design: the pages, the picker, the layer tree, the canvas with a selected button, and the inspector](docs/screenshots/editor-sample.png)
+![The editor with the sample design: the page drop-down, the picker, the canvas with a selected button, and the inspector](docs/screenshots/editor-sample.png)
 
-*The sample design. Left: pages, picker, components and layers. Right: the inspector of the selected button.*
+*The sample design with two guide lines. Left: page drop-down, picker, blocks and components. Right: the tabs Inspect (here for the selected button), Layers, Style, Comments and Activity.*
 
 ![The Style tab: the rules for the type button and the class btn-primary, and the tokens](docs/screenshots/style-panel.png)
 
@@ -129,18 +129,24 @@ If the database is not available, the page starts in browser-only mode. The top 
 | **Dark** | Show the design in dark mode. The token list then edits the dark values. |
 | **Preview** | Buttons and links go to their pages. The theme switch switches light and dark. |
 | **Export** | Prototype file, or HTML files and `style.css`. Copy or Download each file. |
-| Fill, 360 px, 768 px, 1280 px | Width of the canvas |
+| Viewport drop-down | Width of the canvas: Fill, common widths from 320 to 1920 px, or **Custom…** (200 to 4000 px) |
+| Drag from a ruler | Add a guide line. It snaps to element edges and centers, else to 8 px (`Alt`: no snap). Drag it onto a ruler to delete it. |
+| Double-click a guide | Type its exact position (empty: delete) |
+| Double-click a ruler | New guide at an exact position: on the top ruler a vertical guide at that x, on the left ruler a horizontal guide at that y |
+| **Guides** | Show or hide the guide lines |
+| Drag the border of a bar | Change the width of the left or right bar. Double-click: default width. |
 
 - **Layout and design are separate.** An element has a type, text and class names. Its look comes from the shared style: rules for each type, rules for each class (also `:hover`, `:focus`, `:active`), and tokens such as `{color.primary}`.
 - **Inspect** edits the text and the other properties of the selection, its classes, and its position in a free frame. **Style** edits the rules and the tokens, or all style data as JSON.
 - **Free frames** place their children with x and y. Select the frame and set **Child x and width in** to px, or to % of the frame width. % follows the width of the viewport.
 - **Layout panel** (Inspect, for containers): direction, gap, padding, alignment and wrap. It writes into the class rule of the container, so the layout stays in the shared design.
-- **Layers:** double-click a layer to rename it. **Hide** and **Lock** appear on hover. The search box filters the layers.
+- **Left bar:** the page drop-down and its buttons, then **Add**, **Blocks**, **Components** and **Problems**. Click a section header to close or open it. **Right bar:** the tabs **Inspect**, **Layers**, **Style**, **Comments** and **Activity**.
+- **Layers** (tab in the right bar): double-click a layer to rename it. **Hide** and **Lock** appear on hover. The search box filters the layers.
 - **Blocks:** navbar, hero, form and card list. Click or drag them like elements. They bring their class rules.
 - **Activity** lists the changes of Claude: a summary, what changed on each page, **Show** and **Undo this change**. Undo skips a document that changed later and says so.
-- **Free frames** snap to the edges of the other children (with a guide line) and to an 8 px grid.
+- **Free frames** snap to your guides and to the edges of the other children (with a guide line), else to an 8 px grid. Guides are saved with the page.
 - **Components:** select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages.
-- **Pages:** **+ Add**, then Rename, Duplicate, Up, Down or Delete for the current page.
+- **Pages:** select a page in the drop-down. **+ Add**, **Rename**, **Duplicate**, **↑**, **↓** and **Delete** are next to it.
 - **Comments:** a pin on the canvas shows each open comment. Reply, **Resolve** or **Reopen**. The filters show open, resolved and all comments. A new comment waits for Claude.
 - **Problems** lists all data that the page did not accept.
 - The editor follows the light or dark setting of your system. Add a **Theme switch** to the menu bar of your design: in Preview and in the export, it switches the design between light and dark.
@@ -170,11 +176,12 @@ python3 tests/test_export_limits.py   # element budget, nested instances, file n
 python3 tests/test_select.py          # multi-select, clipboard, wrap, text on the canvas, layout panel, layers
 python3 tests/test_elements.py        # element types of data model 2, starter blocks
 python3 tests/test_canvas.py          # zoom, rulers, pan, snapping, changes of Claude, data model upgrade
+python3 tests/test_guides.py          # guides, viewport drop-down, bars, sections, page drop-down
 ```
 
 The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets the path of the browser.
 
-Last run (2026-11-28, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 32 of 32 in `test_select.py`, 33 of 33 in `test_elements.py` and 25 of 25 in `test_canvas.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
+Last run (2026-11-28, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py` and 45 of 45 in `test_guides.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
 ## Skill for Claude
 

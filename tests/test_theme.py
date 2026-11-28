@@ -30,9 +30,9 @@ with sync_playwright() as p:
     pg.evaluate("delete document.documentElement.dataset.theme")
     pg.click('#load-sample'); pg.wait_for_timeout(500)
     check('sample: no problems', problems(pg)=='None', problems(pg))
-    pg.click('#page-list .row-btn:has-text("Sign in")'); pg.wait_for_timeout(300)
+    pg.select_option('#page-select', label='Sign in'); pg.wait_for_timeout(300)
     check('R2-1: light canvas keeps light inputs (OS dark)', sh(pg,"return getComputedStyle(s.querySelector('[data-node=email]')).colorScheme")=='light')
-    pg.click('#page-list .row-btn:has-text("Home")'); pg.wait_for_timeout(300)
+    pg.select_option('#page-select', label='Home'); pg.wait_for_timeout(300)
     pg.screenshot(path=tmp('t5-editor-dark.png'))
     # canvas dark switch
     light_bg = sh(pg,"return getComputedStyle(s.querySelector('[data-node=root]')).backgroundColor")
@@ -74,11 +74,11 @@ with sync_playwright() as p:
     check('same place after convert', abs(note_before[2]-note_after[2])<1.5 and abs((note_before[4]-note_before[2])-(note_after[4]-note_after[2]))<1.5, (note_before, note_after))
     check('no problems after convert', 'not used' not in problems(pg), problems(pg))
     # viewport change: % child follows
-    pg.click('#vp button[data-vp="768"]'); pg.wait_for_timeout(300)
+    pg.select_option('#vp', '768'); pg.wait_for_timeout(300)
     W2=pg.evaluate("() => document.querySelector('#canvas-host').shadowRoot.querySelector('[data-node=board]').clientWidth")
     n2=center(pg,'board-note'); f2=center(pg,'board')
     check('pct child scales with viewport', abs((n2[2]-f2[2]) - bd['board-note']['x_pct']/100*W2) < 2, (n2[2]-f2[2], W2))
-    pg.click('#vp button[data-vp="0"]'); pg.wait_for_timeout(300)
+    pg.select_option('#vp', '0'); pg.wait_for_timeout(300)
     # drag in pct frame
     a=center(pg,'board-img')
     pg.mouse.move(a[2]+10,a[3]+10); pg.mouse.down(); pg.mouse.move(a[2]+20,a[3]+20,steps=3); pg.mouse.move(a[2]+110,a[3]+20,steps=8)

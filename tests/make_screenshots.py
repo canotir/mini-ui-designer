@@ -52,8 +52,11 @@ def main():
     ok = True
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        # 1 The editor with the sample design and a selected button.
+        # 1 The editor with the sample design, guides and a selected button.
         pg, errs = open_page(b)
+        # Two guide lines of the user (the left content edge and the top of the cards).
+        pg.evaluate("() => { const d = __get('pages/p_home'); d.guides = {x: [40], y: [264]}; __set('pages/p_home', d); }")
+        pg.wait_for_timeout(UI_MS)
         x0, y0, x1, y1 = box(pg, 'cta')
         pg.mouse.click((x0 + x1) / 2, (y0 + y1) / 2)
         ok &= shot(pg, 'editor-sample.png')

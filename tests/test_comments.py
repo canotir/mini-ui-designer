@@ -63,7 +63,7 @@ with sync_playwright() as p:
     # R2-4: pending area cleared on page switch
     pg.click('#comment-mode'); pg.wait_for_timeout(100)
     f1=center(pg,'f1'); pg.mouse.move(f1[2]+5,f1[3]+5); pg.mouse.down(); pg.mouse.move(f1[2]+60,f1[3]+60,steps=5); pg.mouse.up(); pg.wait_for_timeout(300)
-    pg.click('#page-list .row-btn:has-text("Sign in")'); pg.wait_for_timeout(300)
+    pg.focus('#page-select'); pg.select_option('#page-select', label='Sign in'); pg.wait_for_timeout(300)
     check('R2-4: area cleared on page switch', 'the selected area' not in pg.text_content('#panel') and sh(pg,"return s.querySelectorAll('.mui-area').length")==0)
     pg.click('#comment-mode'); pg.wait_for_timeout(100)
     # R2-2: container from picker shows a visible copy
