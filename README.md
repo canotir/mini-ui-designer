@@ -2,9 +2,9 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human.
 
-A UI designer in one HTML file. It runs in a browser, or as a claude.ai artifact with a project database. Claude makes a first draft. You select elements, place them on a canvas, and comment on them.
+A UI designer in one HTML file. It runs in a browser, or as a claude.ai artifact with a project database. Claude makes a first draft. You select elements from a picker, place, move and delete them on a canvas, style them, and comment on them. Claude reads the comments and answers them.
 
-Status: **0.1.0-dev, milestone 1 of 7**. The page renders designs. Editing on the canvas comes in milestone 2.
+Status: **0.1.0-dev, milestones 1–5 of 7**.
 
 ## Concept
 
@@ -18,24 +18,35 @@ The data model is in [`docs/data-model.md`](docs/data-model.md).
 ## Setup
 
 - **Browser:** open `index.html`. The design goes into `localStorage` of that browser.
-- **claude.ai artifact:** publish `index.html` as an artifact with a database. Later, the jelk package `mini-ui` does this (milestone 6).
+- **claude.ai artifact:** publish `index.html` as an artifact, and declare the capabilities `db` and `user`. Later, the jelk package `mini-ui` does this (milestone 6).
 
-## Use (milestone 1)
+## Use
 
-1. Open the page. With no design, click **Load sample design**, or ask Claude for a first draft.
-2. Select a page in the left panel.
-3. Select a viewport width: Fill, 360 px, 768 px or 1280 px.
-4. Read the **Problems** list. It shows all data that the page did not accept.
+| Task | How |
+|---|---|
+| Start | Ask Claude for a first draft, add a page (**Pages › + Add**), or click **Load sample design**. |
+| Select | Click an element on the canvas or in **Layers**. **Esc** selects the parent. |
+| Add | Click an item in **Add**: it goes into the selected container, or after the selected element. Or drag it onto the canvas. |
+| Move | Drag an element. A line shows the drop place. In a free frame, the drop place sets x and y. **Alt+↑/↓** moves it earlier or later. Arrow keys move a free-frame child by 1 px (**Shift**: 10 px). |
+| Delete, duplicate | **Del**, **Ctrl+D**, or the buttons in **Inspect**. |
+| Undo | **Ctrl+Z**, redo **Ctrl+Shift+Z**. Comments are not part of undo. |
+| Edit | **Inspect**: text and other props, classes, frame position. |
+| Style | **Style**: rules for the type and the classes of the selection, tokens, or all style data as JSON. |
+| Components | Select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages. |
+| Comment | **Comments**: a comment goes on the selected element, or on the page. A pin shows it on the canvas. |
+| Preview | **Preview**: click links and buttons to go to their target pages. |
+| Viewport | Fill, 360 px, 768 px or 1280 px. |
+| Problems | The list shows all data that the page did not accept. |
 
 ## Milestones
 
 | # | Content | Status |
 |---|---|---|
 | 1 | Data model, validator, renderer, pages | ✅ |
-| 2 | Picker, select, add, delete, move, layer tree | open |
-| 3 | Inspector, style panel, components | open |
-| 4 | Comments attached to elements | open |
-| 5 | Page links and preview mode | open |
+| 2 | Picker, select, add, delete, move, layer tree, undo | ✅ |
+| 3 | Inspector, style panel, components | ✅ |
+| 4 | Comments attached to elements | ✅ |
+| 5 | Page links and preview mode | ✅ |
 | 6 | `/mini-ui` skill and jelk package | open |
 | 7 | Export: HTML + CSS, single-file prototype, Mini Code | open |
 

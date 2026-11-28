@@ -19,14 +19,14 @@ The database stores documents at paths with two segments (`collection/document`)
 
 | Path | Content |
 |---|---|
-| `meta/schema` | `{ "version": 1 }`. If the version is higher than the page knows, the page opens in read-only mode. |
+| `meta/schema` | `{ "version": 1 }`. If the version is higher than the page knows, or is not an integer of 1 or more, the page opens in read-only mode. |
 | `ui/style` | Tokens and style rules. See section 5. |
 | `ui/components` | Shared components. See section 6. |
 | `ui/pages` | Page index: `{ "order": ["p_home", ...], "items": { "p_home": { "name": "Home" } } }` |
 | `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>" }` |
 | `comments/<comment id>` | One comment. See section 7. |
 
-Concurrent edits: the page writes the whole document. The last write wins. The page writes one document at a time and reads it back after each write.
+Concurrent edits: the page writes the whole document. The last write wins. The page writes one write at a time for each document and reads it back after the write. A step that changes several documents (for example "add page") writes them one after the other, in the order of section 8; if one write fails, the later ones are not written.
 
 ## 3 Identifiers
 
@@ -120,8 +120,8 @@ A value can refer to a token as `{token.name}`. The page writes it as `var(--t-t
 ### 5.2 Allowed values
 
 - Max. 200 characters.
-- Characters: letters, digits, space, `# % ( ) , . - + * / _ ' "`. Quotes must be balanced.
-- Not allowed: `url(`, `image(`, `image-set(`, `expression`, `@import`, `\`, `;`, `{`, `}` (except in a token reference), `<`, `>`, `!`.
+- Characters: letters, digits, space, `# % ( ) , . - + * / _ ' "`. Quotes must be balanced. No tabs or line breaks.
+- Not allowed: `url(`, `image(`, `image-set(`, `expression`, `@import`, `/*`, `*/`, `\`, `;`, `{`, `}` (except in a token reference), `<`, `>`, `!`.
 
 ## 6 Components (`ui/components`)
 

@@ -257,8 +257,10 @@ const RE = Object.freeze({
   classKey: /^([a-z][a-z0-9-]{0,39})(:hover|:focus|:active)?$/,
   token: /^[a-z][a-z0-9]*(\.[a-z0-9]+){0,3}$/,
   tokenRef: /\{([a-z0-9.]+)\}/g,
-  cssChars: /^[A-Za-z0-9\s#%(),.\-+*\/_'"]*$/,
-  cssForbidden: /url\s*\(|image\s*\(|image-set\s*\(|expression|@import/i,
+  // A literal space only: tabs and line breaks can end a CSS string early.
+  cssChars: /^[A-Za-z0-9 #%(),.\-+*\/_'"]*$/,
+  // "/*" and "*/" would start or end a CSS comment and hide the rules after it.
+  cssForbidden: /url\s*\(|image\s*\(|image-set\s*\(|expression|@import|\/\*|\*\//i,
   hexColor: /^#[0-9a-fA-F]{6}$/,
 });
 
@@ -382,7 +384,12 @@ const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)))
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const nowUtc = () => new Date().toISOString();
 const rand = n => { let s = ''; while (s.length < n) s += Math.random().toString(36).slice(2); return s.slice(0, n); };
-const errText = e => String((e && (e.message || e.code)) || e).slice(0, 200);
+const errText = e => { try { return String((e && (e.message || e.code)) || e).slice(0, 200); } catch (x) { return 'unknown error'; } };
+// Own keys only: inherited names such as "constructor" or "__proto__" never count.
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const typeSpec = t => (own(NODE_TYPES, t) ? NODE_TYPES[t] : null);
+// Text for untrusted values: String() on an object can throw or call its code.
+const prim = v => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
 const clampInt = (v, min, max) => Math.max(min, Math.min(max, Math.round(v)));
 
 // DOM builder. Strings become text nodes; nothing is parsed as HTML.
@@ -501,7 +508,7 @@ function cleanCssValue(raw, tokens) {
     if (unknown) return { err: 'unknown token "' + unknown + '"' };
   }
   if (!RE.cssChars.test(v)) return { err: 'character not allowed' };
-  if (RE.cssForbidden.test(v)) return { err: 'function not allowed' };
+  if (RE.cssForbidden.test(v)) return { err: 'function or comment not allowed' };
   if ((v.split("'").length - 1) % 2 || (v.split('"').length - 1) % 2) return { err: 'unbalanced quotes' };
   return { v };
 }
@@ -534,7 +541,7 @@ function compileStyle(raw) {
   }
   const parts = ['.mui-root{' + tokenDecls.join(';') + '}'];
   for (const [type, decls] of Object.entries(isObj(raw.types) ? raw.types : {})) {
-    if (!NODE_TYPES[type] || type === 'instance') { errors.push(DOC.style + ': unknown type "' + type + '"'); continue; }
+    if (!typeSpec(type) || type === 'instance') { errors.push(DOC.style + ': unknown type "' + type + '"'); continue; }
     parts.push(compileRuleSet('.mui-root .t-' + type, decls, DOC.style + ' types.' + type, tokens, errors));
   }
   // Class rules come after type rules: same specificity, so class rules win.
@@ -565,8 +572,8 @@ function cleanTree(raw, where, errors) {
     const here = n.id;
     if (ids.has(n.id)) { err(here, 'duplicate node id'); return null; }
     ids.add(n.id);
-    const spec = NODE_TYPES[n.type];
-    if (!spec) { err(here, 'unknown type "' + String(n.type).slice(0, 40) + '"'); return null; }
+    const spec = typeSpec(n.type);
+    if (!spec) { err(here, 'unknown type "' + prim(n.type).slice(0, 40) + '"'); return null; }
 
     const out = { id: n.id, type: n.type, classes: [], props: {}, children: [] };
     if (n.class !== undefined) {
@@ -583,7 +590,7 @@ function cleanTree(raw, where, errors) {
     if (!isObj(props)) err(here, 'props is not an object');
     else {
       for (const [k, v] of Object.entries(props)) {
-        const check = spec.props[k] || (parentType === 'frame' ? FRAME_CHILD_PROPS[k] : undefined);
+        const check = own(spec.props, k) ? spec.props[k] : (parentType === 'frame' && own(FRAME_CHILD_PROPS, k) ? FRAME_CHILD_PROPS[k] : undefined);
         if (!check) { err(here, 'prop "' + k + '" not allowed for ' + n.type); continue; }
         const c = check(v);
         if (c === undefined) err(here, 'bad value for "' + k + '"'); else out.props[k] = c;
@@ -637,7 +644,7 @@ function cleanPageIndex(raw, errors) {
 const cleanStr = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
 const cleanBy = v => (v === 'claude' ? 'claude' : 'user');
 
-// Returns a clean comment, or null. See docs/data-model.md, section 6.
+// Returns a clean comment, or null. See docs/data-model.md, section 7.
 function cleanComment(id, d) {
   if (!RE.commentId.test(id) || !isObj(d)) return null;
   const text = cleanStr(d.text, LIMITS.maxComment);
@@ -696,7 +703,7 @@ function renderNode(node, ctx, parentType) {
     return el;
   }
 
-  const tag = node.type === 'heading' ? 'h' + (p.level || 2) : NODE_TYPES[node.type].tag;
+  const tag = node.type === 'heading' ? 'h' + (p.level || 2) : typeSpec(node.type).tag;
   const el = document.createElement(tag);
   el.className = ['t-' + node.type].concat(node.classes.map(c => 'c-' + c)).join(' ');
   if (!ctx.refStack.length) el.dataset.node = node.id;
@@ -735,9 +742,9 @@ function walkRaw(root, fn) {
   const stack = [[root, null, -1]];
   while (stack.length) {
     const [n, parent, index] = stack.pop();
-    if (!isObj(n)) continue;
+    if (!validRaw(n)) continue;   // the validator drops this node, so edits ignore it too
     if (fn(n, parent, index) === false) return;
-    if (Array.isArray(n.children)) for (let i = n.children.length - 1; i >= 0; i--) stack.push([n.children[i], n, i]);
+    if (isContainerRaw(n) && Array.isArray(n.children)) for (let i = n.children.length - 1; i >= 0; i--) stack.push([n.children[i], n, i]);
   }
 }
 function findRaw(root, id) {
@@ -747,18 +754,26 @@ function findRaw(root, id) {
 }
 function idsOf(root) { const s = new Set(); walkRaw(root, n => { if (typeof n.id === 'string') s.add(n.id); }); return s; }
 function newId(used, type) {
-  const base = NODE_TYPES[type] ? type : 'node';
+  const base = typeSpec(type) ? type : 'node';
   for (;;) { const id = base + '-' + rand(4); if (!used.has(id)) { used.add(id); return id; } }
 }
-function withNewIds(node, used) { const c = clone(node); walkRaw(c, n => { n.id = newId(used, n.type); }); return c; }
-const isContainerRaw = n => isObj(n) && NODE_TYPES[n.type] && NODE_TYPES[n.type].container;
+function withNewIds(node, used) {
+  const c = clone(node);
+  const all = [];
+  walkRaw(c, n => { all.push(n); });
+  for (const n of all) n.id = newId(used, n.type);   // after the walk: ids must stay valid while walking
+  return c;
+}
+const isContainerRaw = n => isObj(n) && !!typeSpec(n.type) && typeSpec(n.type).container;
+// A raw node the validator keeps (apart from its props and classes).
+const validRaw = n => isObj(n) && typeof n.id === 'string' && RE.nodeId.test(n.id) && !!typeSpec(n.type);
 
 // Frame-child geometry: set when the node is in a frame, remove when it is not.
 function setPlacement(node, inFrame, x_px, y_px) {
   const props = isObj(node.props) ? node.props : {};
-  const own = NODE_TYPES[node.type] ? NODE_TYPES[node.type].props : {};
+  const spec = typeSpec(node.type);
   if (inFrame) { props.x_px = x_px; props.y_px = y_px; }
-  else for (const k of Object.keys(FRAME_CHILD_PROPS)) if (!own[k]) delete props[k];
+  else for (const k of Object.keys(FRAME_CHILD_PROPS)) if (!(spec && own(spec.props, k))) delete props[k];
   if (Object.keys(props).length) node.props = props; else delete node.props;
 }
 
@@ -780,6 +795,7 @@ const state = {
   cmFilter: 'open',
   replyOpen: null,
   flashComment: null,
+  commentsLoaded: false,    // first snapshot of the comments collection arrived
   view: null,               // results of the last render
 };
 
@@ -805,35 +821,72 @@ function targetTreeRaw() {
 // ================================================================ writes and undo
 
 // One write at a time for each document; only the newest data is written.
+// held > 0: a write for the path waits in an ordered sequence (see writeSequence).
 const writers = new Map();
 
-function enqueueWrite(path, data) {
+function writerFor(path) {
   let w = writers.get(path);
-  if (!w) { w = { busy: false, has: false, latest: null }; writers.set(path, w); }
+  if (!w) { w = { busy: false, has: false, latest: null, held: 0, idle: Promise.resolve(true), done: null }; writers.set(path, w); }
+  return w;
+}
+
+// True while the page writes, or will write, this document: snapshots for it are ignored then.
+const isWriting = path => { const w = writers.get(path); return !!w && (w.busy || w.held > 0); };
+
+// Returns a promise for true (written) or false (a write failed).
+function enqueueWrite(path, data) {
+  const w = writerFor(path);
   w.latest = data; w.has = true;
-  if (!w.busy) runWriter(path, w);
+  if (!w.busy) {
+    w.busy = true;
+    w.idle = new Promise(res => { w.done = res; });
+    runWriter(path, w);
+  }
+  return w.idle;
 }
 
 async function runWriter(path, w) {
-  w.busy = true;
-  let failed = false;
-  while (w.has) {
-    const d = w.latest; w.has = false;
+  let ok = true;
+  for (;;) {
+    while (w.has) {
+      const d = w.latest; w.has = false;
+      try {
+        if (d === null) await state.store.del(path); else await state.store.set(path, d);
+      } catch (e) {
+        ok = false;
+        setStatus('Write failed on ' + path + ': ' + errText(e), true);
+      }
+    }
+    // Read back once, so that the page shows the stored state (also after a refused write).
     try {
-      if (d === null) await state.store.del(path); else await state.store.set(path, d);
-    } catch (e) {
-      failed = true;
-      setStatus('Write failed on ' + path + ': ' + errText(e), true);
+      const fresh = await state.store.get(path);
+      if (!w.has && !w.held) applyRemote(path, fresh);
+    } catch (e) { /* the next snapshot corrects it */ }
+    if (!w.has) break;
+  }
+  if (ok) setStatus('Saved ' + new Date().toLocaleTimeString() + '.');
+  w.busy = false;
+  w.done(ok);
+}
+
+// Write several documents one after the other, in the given order.
+// If one write fails, stop, and read the other documents back from the store.
+async function writeSequence(items) {
+  for (const it of items) writerFor(it.path).held++;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    writerFor(it.path).held--;
+    const ok = await enqueueWrite(it.path, it.data);
+    if (!ok) {
+      for (const rest of items.slice(i + 1)) {
+        const w = writerFor(rest.path);
+        w.held--;
+        try { if (!isWriting(rest.path)) applyRemote(rest.path, await state.store.get(rest.path)); } catch (e) { /* next snapshot */ }
+      }
+      setStatus('A write failed. The later changes of this step were not written.', true);
+      return;
     }
   }
-  if (!failed) setStatus('Saved ' + new Date().toLocaleTimeString() + '.');
-  // Read back once, so that the page shows the stored state (also after a refused write).
-  try {
-    const fresh = await state.store.get(path);
-    if (!w.has) applyRemote(path, fresh);
-  } catch (e) { /* the next snapshot corrects it */ }
-  w.busy = w.has;
-  if (w.has) runWriter(path, w);
 }
 
 function applyRemote(path, data) {
@@ -863,8 +916,13 @@ function setLocal(path, data) {
 
 // Change one document. mutate(draft) changes the draft in place, or returns a new document,
 // or returns false to cancel. opts: { undo: false } for no undo entry, { merge: key } to merge nudges.
+// The shared documents must be loaded before any edit: "missing" and "not loaded yet" differ.
+const SHARED_DOCS = [DOC.schema, DOC.style, DOC.components, DOC.pages];
+const loaded = () => !!state.store && state.commentsLoaded && SHARED_DOCS.every(p => state.docs[p] !== undefined);
+
 function editDoc(path, mutate, opts) {
   opts = opts || {};
+  if (!loaded()) { setStatus('Still loading. Try again in a moment.', true); return false; }
   if (state.readOnly) { setStatus('Read-only: changes are not possible.', true); return false; }
   const before = clone(localDoc(path));
   const draft = clone(before);
@@ -873,14 +931,17 @@ function editDoc(path, mutate, opts) {
   const after = res === undefined ? draft : res;
   if (same(after, before)) return false;
   setLocal(path, clone(after));
-  enqueueWrite(path, clone(after));
+  if (tx) {
+    const ex = tx.writes.find(w => w.path === path);
+    if (ex) ex.data = clone(after); else tx.writes.push({ path, data: clone(after) });
+  } else enqueueWrite(path, clone(after));
   if (opts.undo !== false) recordUndo({ path, before, after }, opts.merge);
   queueRender();
   return true;
 }
 
 function recordUndo(item, mergeKey) {
-  if (tx) {
+  if (tx) {   // transact() records the whole step
     const ex = tx.items.find(i => i.path === item.path);
     if (ex) ex.after = item.after; else tx.items.push(item);
     return;
@@ -897,11 +958,12 @@ function recordUndo(item, mergeKey) {
   redoStack.length = 0;
 }
 
-// Run several editDoc calls as one undo entry.
+// Run several editDoc calls as one undo entry. The writes go out in the order of the calls.
 function transact(fn) {
-  tx = { items: [] };
+  tx = { items: [], writes: [] };
   try { fn(); } finally {
     const t = tx; tx = null;
+    if (t.writes.length) writeSequence(t.writes);
     if (t.items.length) {
       undoStack.push({ items: t.items, merge: null, time: Date.now() });
       if (undoStack.length > LIMITS.maxUndo) undoStack.shift();
@@ -911,15 +973,17 @@ function transact(fn) {
 }
 
 function applyUndo(from, to, key) {
-  if (state.readOnly) return;
+  if (state.readOnly || !loaded()) return;
   const entry = from.pop();
   if (!entry) return;
   const items = key === 'before' ? entry.items.slice().reverse() : entry.items;
+  const writes = [];
   for (const it of items) {
-    const data = clone(it[key]);
+    const data = it[key] === undefined ? null : clone(it[key]);
     setLocal(it.path, data);
-    enqueueWrite(it.path, data === undefined ? null : data);
+    writes.push({ path: it.path, data });
   }
+  writeSequence(writes);
   to.push(entry);
   queueRender();
 }
@@ -948,36 +1012,66 @@ function editTree(fn, opts) {
 
 // ================================================================ edit operations
 
-function insertNode(parentId, index, node, frameXY) {
+// Position in a raw children array: { before: id | null } (null = at the end) or { after: id }.
+// Positions use ids, not indexes, because the raw array can hold nodes the canvas does not show.
+function rawIndex(children, pos) {
+  if (pos.after !== undefined) { const i = children.findIndex(c => isObj(c) && c.id === pos.after); return i < 0 ? children.length : i + 1; }
+  if (pos.before === null || pos.before === undefined) return children.length;
+  const i = children.findIndex(c => isObj(c) && c.id === pos.before);
+  return i < 0 ? children.length : i;
+}
+
+// True if component `ref` is `target`, or contains an instance that leads to `target`.
+function compReaches(ref, target, seen) {
+  if (ref === target) return true;
+  seen = seen || new Set();
+  if (seen.has(ref)) return false;
+  seen.add(ref);
+  const doc = state.docs[DOC.components];
+  const it = isObj(doc) && isObj(doc.items) && own(doc.items, ref) ? doc.items[ref] : null;
+  if (!isObj(it)) return false;
+  let hit = false;
+  walkRaw(it.root, n => {
+    if (n.type === 'instance' && isObj(n.props) && typeof n.props.ref === 'string' && compReaches(n.props.ref, target, seen)) { hit = true; return false; }
+  });
+  return hit;
+}
+
+function insertNode(parentId, pos, node, frameXY) {
+  const t = state.target;
+  if (t && t.kind === 'comp') {
+    let cyc = false;
+    walkRaw(node, n => { if (n.type === 'instance' && isObj(n.props) && compReaches(n.props.ref, t.id)) { cyc = true; return false; } });
+    if (cyc) { setStatus('A component cannot contain itself.', true); return false; }
+  }
   let ok = false;
   editTree(root => {
     const dst = findRaw(root, parentId);
     if (!dst || !isContainerRaw(dst.node)) return false;
     if (!Array.isArray(dst.node.children)) dst.node.children = [];
-    const used = idsOf(root);
-    const n = withNewIds(node, used);
-    setPlacement(n, dst.node.type === 'frame', frameXY ? frameXY[0] : 0, frameXY ? frameXY[1] : 0);
-    const i = dst.node.type === 'frame' ? dst.node.children.length : clampInt(index, 0, dst.node.children.length);
-    dst.node.children.splice(i, 0, n);
+    const n = withNewIds(node, idsOf(root));
+    const inFrame = dst.node.type === 'frame';
+    setPlacement(n, inFrame, frameXY ? frameXY[0] : 0, frameXY ? frameXY[1] : 0);
+    // In a frame the order is the stacking order: a new child goes on top.
+    dst.node.children.splice(inFrame ? dst.node.children.length : rawIndex(dst.node.children, pos), 0, n);
     state.sel = n.id;
     ok = true;
   });
   return ok;
 }
 
-function moveNode(id, parentId, index, frameXY) {
+function moveNode(id, parentId, pos, frameXY) {
+  if (pos.before === id || pos.after === id) return;   // dropped on its own place
   editTree(root => {
     const src = findRaw(root, id);
     const dst = findRaw(root, parentId);
     if (!src || !src.parent || !dst || !isContainerRaw(dst.node)) return false;
     if (findRaw(src.node, parentId)) return false;   // not into itself
-    let i = index;
     src.parent.children.splice(src.index, 1);
-    if (dst.node === src.parent && i > src.index) i--;
     if (!Array.isArray(dst.node.children)) dst.node.children = [];
-    if (dst.node.type === 'frame') i = dst.node.children.length;   // last child is on top
-    setPlacement(src.node, dst.node.type === 'frame', frameXY ? frameXY[0] : 0, frameXY ? frameXY[1] : 0);
-    dst.node.children.splice(clampInt(i, 0, dst.node.children.length), 0, src.node);
+    const inFrame = dst.node.type === 'frame';
+    setPlacement(src.node, inFrame, frameXY ? frameXY[0] : 0, frameXY ? frameXY[1] : 0);
+    dst.node.children.splice(inFrame ? dst.node.children.length : rawIndex(dst.node.children, pos), 0, src.node);
   });
 }
 
@@ -986,9 +1080,9 @@ function addByClick(node) {
   const root = targetTreeRaw();
   if (!isObj(root)) { setStatus('Select or add a page first.', true); return; }
   const f = state.sel ? findRaw(root, state.sel) : null;
-  if (f && isContainerRaw(f.node)) insertNode(f.node.id, Array.isArray(f.node.children) ? f.node.children.length : 0, node);
-  else if (f && f.parent) insertNode(f.parent.id, f.index + 1, node);
-  else insertNode(root.id, Array.isArray(root.children) ? root.children.length : 0, node);
+  if (f && isContainerRaw(f.node)) insertNode(f.node.id, { before: null }, node);
+  else if (f && f.parent) insertNode(f.parent.id, { after: f.node.id }, node);
+  else insertNode(root.id, { before: null }, node);
 }
 
 function deleteSelected() {
@@ -1007,19 +1101,20 @@ function duplicateSelected() {
   if (!f || !f.parent) return;
   const xy = f.parent.type === 'frame' && isObj(f.node.props)
     ? [(f.node.props.x_px || 0) + 16, (f.node.props.y_px || 0) + 16] : null;
-  insertNode(f.parent.id, f.index + 1, f.node, xy);
+  insertNode(f.parent.id, { after: f.node.id }, f.node, xy);
 }
 
 function reorderSelected(delta) {
   const root = targetTreeRaw();
   const f = root && state.sel ? findRaw(root, state.sel) : null;
   if (!f || !f.parent) return;
-  const j = f.index + delta;
-  if (j < 0 || j >= f.parent.children.length) return;
   editTree(r => {
     const g = findRaw(r, state.sel);
     if (!g || !g.parent) return false;
     const arr = g.parent.children;
+    let j = g.index + delta;
+    while (j >= 0 && j < arr.length && !validRaw(arr[j])) j += delta;   // skip nodes the canvas does not show
+    if (j < 0 || j >= arr.length) return false;
     [arr[g.index], arr[j]] = [arr[j], arr[g.index]];
   });
 }
@@ -1053,6 +1148,7 @@ function setNodeField(id, key, value) {
 // ---------------------------------------------------------------- pages
 
 async function addPage() {
+  if (!loaded() || state.readOnly) { setStatus(state.readOnly ? 'Read-only.' : 'Still loading.', true); return; }
   const name = await ask({ title: 'New page', text: 'Name of the page:', input: '', ok: 'Add' });
   if (name === null) return;
   const id = 'p_' + rand(6);
@@ -1083,6 +1179,7 @@ async function renamePage(id) {
 }
 
 function duplicatePage(id) {
+  if (!loaded() || state.readOnly) { setStatus(state.readOnly ? 'Read-only.' : 'Still loading.', true); return; }
   const src = state.docs[DOC.page(id)];
   if (!isObj(src)) return;
   const pg = state.view.pages.find(p => p.id === id);
@@ -1125,6 +1222,7 @@ function movePage(id, delta) {
 // ---------------------------------------------------------------- components
 
 async function makeComponent() {
+  if (!loaded() || state.readOnly) { setStatus(state.readOnly ? 'Read-only.' : 'Still loading.', true); return; }
   const root = targetTreeRaw();
   const f = root && state.sel ? findRaw(root, state.sel) : null;
   if (!f || !f.parent || f.node.type === 'instance') return;
@@ -1263,6 +1361,12 @@ function ask(o) {
 // ================================================================ rendering the editor
 
 function render() {
+  try { renderAll(); } catch (e) {
+    setStatus('Display error: ' + errText(e) + '. Data may be damaged; see Problems or ask Claude.', true);
+  }
+}
+
+function renderAll() {
   const errors = [];
   const style = compileStyle(state.docs[DOC.style]);
   errors.push(...style.errors);
@@ -1273,16 +1377,21 @@ function render() {
   comments.sort((a, b) => a.n - b.n);
 
   // Schema state.
+  // Read-only: a higher version (written by a newer page), or a version this page cannot read.
   const schema = state.docs[DOC.schema];
   const sv = isObj(schema) ? schema.version : undefined;
-  state.readOnly = schema !== null && schema !== undefined && sv !== SCHEMA_VERSION;
+  const hasSchema = schema !== null && schema !== undefined;
+  const badSchema = hasSchema && !(Number.isInteger(sv) && sv >= 1);
+  if (badSchema) errors.push(DOC.schema + ': version is not an integer of 1 or more');
+  state.readOnly = badSchema || (hasSchema && sv > SCHEMA_VERSION);
   const ro = $('#ro-banner');
   ro.style.display = state.readOnly ? 'flex' : 'none';
-  ro.textContent = state.readOnly ? 'Read-only: the design uses data model version ' + String(sv).slice(0, 20) +
-    '. This page knows version ' + SCHEMA_VERSION + '. Update Mini UI Designer.' : '';
+  ro.textContent = !state.readOnly ? '' : badSchema
+    ? 'Read-only: meta/schema has no valid version. Ask Claude to fix it.'
+    : 'Read-only: the design uses data model version ' + sv + '. This page knows version ' + SCHEMA_VERSION + '. Update Mini UI Designer.';
 
   // Target.
-  if (state.docs[DOC.pages] !== undefined && !pages.some(p => p.id === state.pageId)) {
+  if (state.docs[DOC.pages] !== undefined && !pages.some(p => p.id === state.pageId) && (state.pageId !== null || pages.length)) {
     selectPage(pages.length ? pages[0].id : null);
   }
   if (state.target && state.target.kind === 'comp' && !components.has(state.target.id)) {
@@ -1454,7 +1563,7 @@ function renderPanel() {
 
 function propControl(id, key, raw, check) {
   const f = FIELD[key] || { label: key };
-  const cur = raw === undefined ? '' : raw;
+  const cur = prim(raw);
   const errBox = h('div', { class: 'err' });
   const commit = v => {
     if (v === '' || v === undefined) {
@@ -1473,7 +1582,7 @@ function propControl(id, key, raw, check) {
   else if (ui === 'select') {
     ctl = h('select', { onchange: e => commit(f.num ? Number(e.target.value) : e.target.value) },
       h('option', { value: '' }, '(default)'),
-      f.options.map(o => h('option', { value: String(o), selected: String(o) === String(cur) }, String(o))));
+      f.options.map(o => h('option', { value: String(o), selected: String(o) === cur }, String(o))));
   } else if (ui === 'page') {
     ctl = h('select', { onchange: e => commit(e.target.value) }, h('option', { value: '' }, '(none)'),
       state.view.pages.map(pg => h('option', { value: pg.id, selected: pg.id === cur }, pg.name)));
@@ -1502,13 +1611,13 @@ function inspectTab() {
     return out;
   }
   const n = f.node;
-  const spec = NODE_TYPES[n.type];
+  const spec = typeSpec(n.type);
   if (!spec) { out.push(h('p', { class: 'meta' }, 'Unknown type. See Problems.')); return out; }
-  out.push(h('h3', null, n.type), h('p', { class: 'meta' }, 'id ', h('code', null, String(n.id))));
+  out.push(h('h3', null, n.type), h('p', { class: 'meta' }, 'id ', h('code', null, n.id)));
   const isRoot = !f.parent;
   out.push(h('div', { class: 'actions' },
-    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || f.index === 0, onclick: () => reorderSelected(-1) }, 'Up'),
-    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || f.index === f.parent.children.length - 1, onclick: () => reorderSelected(1) }, 'Down'),
+    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || !f.parent.children.slice(0, f.index).some(validRaw), onclick: () => reorderSelected(-1) }, 'Up'),
+    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || !f.parent.children.slice(f.index + 1).some(validRaw), onclick: () => reorderSelected(1) }, 'Down'),
     h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: duplicateSelected }, 'Duplicate'),
     h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: () => select(f.parent.id) }, 'Parent'),
     n.type === 'instance'
@@ -1522,7 +1631,7 @@ function inspectTab() {
 
   if (n.type !== 'instance') {
     const errBox = h('div', { class: 'err' });
-    const ctl = h('input', { type: 'text', id: 'f-class', value: typeof n.class === 'string' ? n.class : '', placeholder: 'e.g. btn-primary',
+    const ctl = h('input', { type: 'text', id: 'f-class', value: prim(n.class), placeholder: 'e.g. btn-primary',
       onchange: e => {
         const names = e.target.value.split(/\s+/).filter(Boolean);
         if (names.length > LIMITS.maxClasses || names.some(c => !RE.className.test(c))) {
@@ -1540,11 +1649,11 @@ function inspectTab() {
       if (spec.props[k]) continue;   // a frame's own h_px is shown above
       const v = props[k];
       geo.append(h('div', { class: 'field' }, h('label', null, k.replace('_px', '')),
-        h('input', { type: 'number', step: '1', value: v === undefined ? '' : String(v),
+        h('input', { type: 'number', step: '1', value: prim(v),
           onchange: e => {
             const s = e.target.value;
             if (s === '') { if (k === 'w_px' || k === 'h_px') setNodeField(n.id, k, undefined); return; }
-            const c = FRAME_CHILD_PROPS[k](Number(s));
+            const c = FRAME_CHILD_PROPS[k](Number(s));   // k is from a fixed list
             if (c !== undefined) setNodeField(n.id, k, c); else e.target.setCustomValidity('Not valid');
           } })));
     }
@@ -1559,7 +1668,7 @@ function ruleBox(part, key, title, decls) {
   const rows = [];
   for (const [prop, val] of Object.entries(isObj(decls) ? decls : {})) {
     rows.push(h('div', { class: 'kv' }, h('span', { class: 'k', title: prop }, prop),
-      h('input', { type: 'text', value: String(val), 'aria-label': prop,
+      h('input', { type: 'text', value: prim(val), 'aria-label': prop,
         onchange: e => editStyle(s => { s[part][key] = isObj(s[part][key]) ? s[part][key] : {}; if (e.target.value.trim()) s[part][key][prop] = e.target.value.trim(); else delete s[part][key][prop]; }) }),
       h('button', { type: 'button', class: 'lnk danger', title: 'Remove', onclick: () => editStyle(s => { if (isObj(s[part][key])) delete s[part][key][prop]; else return false; }) }, '×')));
   }
@@ -1582,7 +1691,7 @@ function styleTab() {
   const root = targetTreeRaw();
   const f = root && state.sel ? findRaw(root, state.sel) : null;
 
-  if (f && NODE_TYPES[f.node.type] && f.node.type !== 'instance') {
+  if (f && typeSpec(f.node.type) && f.node.type !== 'instance') {
     out.push(h('h3', null, 'Rules for the selection'));
     out.push(ruleBox('types', f.node.type, 'Type: ' + f.node.type + ' (all ' + f.node.type + ' elements)', types[f.node.type]));
     const names = typeof f.node.class === 'string' ? f.node.class.split(/\s+/).filter(c => RE.className.test(c)) : [];
@@ -1597,7 +1706,7 @@ function styleTab() {
 
   out.push(h('h3', null, 'Tokens'));
   for (const [name, v] of Object.entries(isObj(raw.tokens) ? raw.tokens : {})) {
-    const sv = String(v);
+    const sv = prim(v);
     const txt = h('input', { type: 'text', value: sv, 'aria-label': name,
       onchange: e => editStyle(s => { if (e.target.value.trim()) s.tokens[name] = e.target.value.trim(); else return false; }) });
     const vv = h('span', { class: 'vv' }, txt);
@@ -1688,6 +1797,7 @@ function select(id) {
 }
 
 function setTarget(t) {
+  if (same(t, state.target)) return;
   state.target = t;
   state.sel = null;
   state.replyOpen = null;
@@ -1702,8 +1812,7 @@ function selectPage(id) {
     if (id) {
       const path = DOC.page(id);
       state.unwatchPage = state.store.watch(path, d => {
-        const w = writers.get(path);
-        if (w && w.busy) return;   // our own write is in progress; the read-back applies the result
+        if (isWriting(path)) return;   // our own write is in progress; the read-back applies the result
         state.docs[path] = d; queueRender();
       });
     }
@@ -1769,7 +1878,7 @@ function indexAt(el, axis, x, y) {
   return kids.length;
 }
 
-// Returns { parent, index, frameXY, el, line } or null.
+// Returns { parent, pos, frameXY, el, line } or null. pos: see rawIndex().
 function dropAt(x, y) {
   const root = targetTreeRaw();
   const hit = shadow.elementFromPoint(x, y);
@@ -1788,23 +1897,27 @@ function dropAt(x, y) {
     const pAxis = f.parent ? axisOf(f.parent.type) : 'y';
     const nearX = x < r.left + TIMING.edgeZone_px || x > r.right - TIMING.edgeZone_px;
     const nearY = y < r.top + TIMING.edgeZone_px || y > r.bottom - TIMING.edgeZone_px;
-    const nearEdge = f.parent && f.parent.type !== 'frame' &&
+    // A child moved inside its own frame stays in it, also near the frame's edge.
+    const ownFrame = moving && f.node.type === 'frame' && moving.parent === f.node;
+    const nearEdge = f.parent && f.parent.type !== 'frame' && !ownFrame &&
       (pAxis === 'x' ? nearX : pAxis === 'y' ? nearY : nearX || nearY);
     if (container && !nearEdge) {
       if (f.node.type === 'frame') {
         const fx = clampInt(x - r.left - press.grab[0], 0, LIMITS.maxGeom_px);
         const fy = clampInt(y - r.top - press.grab[1], 0, LIMITS.maxGeom_px);
-        return { parent: id, index: 0, frameXY: [fx, fy], el };
+        return { parent: id, pos: { before: null }, frameXY: [fx, fy], el };
       }
       const axis = axisOf(f.node.type);
       const index = indexAt(el, axis, x, y);
-      return { parent: id, index, el, line: lineFor(el, axis, index) };
+      const kids = childEls(el);
+      return { parent: id, pos: { before: kids[index] ? kids[index].dataset.node : null }, el, line: lineFor(el, axis, index) };
     }
-    if (!f.parent) return null;
+    if (!f.parent || !parentEl) return null;
     if (f.parent.type === 'frame') { el = parentEl; continue; }
     const after = pAxis === 'y' ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
-    const index = f.index + (after ? 1 : 0);
-    return { parent: f.parent.id, index, el: parentEl, line: lineFor(parentEl, pAxis, index) };
+    const sibs = childEls(parentEl);
+    const index = sibs.indexOf(el) + (after ? 1 : 0);
+    return { parent: f.parent.id, pos: { before: sibs[index] ? sibs[index].dataset.node : null }, el: parentEl, line: lineFor(parentEl, pAxis, index) };
   }
   return null;
 }
@@ -1865,8 +1978,8 @@ function endPress(e, cancel) {
   if (!p.active) { if (p.kind === 'new') addByClick(p.node); return; }
   const d = p.drop;
   if (!d) return;
-  if (p.kind === 'new') insertNode(d.parent, d.index, p.node, d.frameXY);
-  else moveNode(p.id, d.parent, d.index, d.frameXY);
+  if (p.kind === 'new') insertNode(d.parent, d.pos, p.node, d.frameXY);
+  else moveNode(p.id, d.parent, d.pos, d.frameXY);
 }
 
 function onCanvasClick(e) {
@@ -1880,11 +1993,12 @@ function onCanvasClick(e) {
 function onKey(e) {
   if (!$('#dlg').hidden) {
     if (e.key === 'Escape') dlgResolve(null);
-    if (e.key === 'Enter') dlgResolve(true);
-    return;
+    if (e.key === 'Enter' && e.target === $('#dlg-input')) { e.preventDefault(); dlgResolve(true); }
+    return;   // Enter on a button activates that button
   }
   if (e.key === 'Escape' && press) { endPress(e, true); return; }
-  const tag = e.target && e.target.tagName;
+  const t0 = e.composedPath ? e.composedPath()[0] : e.target;   // the real target, also inside the canvas
+  const tag = t0 && t0.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
@@ -2006,7 +2120,7 @@ const SAMPLE = {
 function loadSample() {
   if (state.readOnly) return;
   const at = nowUtc();
-  // Order from docs/data-model.md, section 7: the index comes last.
+  // Order from docs/data-model.md, section 8: the index comes last.
   transact(() => {
     editDoc(DOC.style, () => clone(SAMPLE.style));
     editDoc(DOC.components, () => clone(SAMPLE.components));
@@ -2078,8 +2192,7 @@ async function start() {
     const path = DOC[key];
     state.store.watch(path, d => {
       if (key === 'pages') { clearTimeout(timer); if (/Loading/.test($('#status').textContent)) setStatus('Ready.'); }
-      const w = writers.get(path);
-      if (w && w.busy) return;
+      if (isWriting(path)) return;
       state.docs[path] = d;
       if (key === 'pages' && state.lastPage && isObj(d) && Array.isArray(d.order) && d.order.includes(state.lastPage)) {
         const p = state.lastPage; state.lastPage = null; selectPage(p);
@@ -2090,13 +2203,14 @@ async function start() {
   state.store.watchCol(DOC.comments, list => {
     const next = new Map();
     for (const { id, data } of list) next.set(id, data);
-    for (const [path, w] of writers) {
-      if (!w.busy || !path.startsWith(DOC.comments + '/')) continue;
+    for (const path of writers.keys()) {
+      if (!isWriting(path) || !path.startsWith(DOC.comments + '/')) continue;
       const id = path.slice(DOC.comments.length + 1);
       const local = state.comments.get(id);
       if (local) next.set(id, local); else next.delete(id);
     }
     state.comments = next;
+    state.commentsLoaded = true;
     queueRender();
   });
 }
