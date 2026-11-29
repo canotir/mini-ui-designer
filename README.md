@@ -9,7 +9,7 @@ You can use Mini UI Designer in two modes:
 - **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Installation](#installation).
 - **Browser-only mode.** Open `artifact/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.1.0-dev (milestones M1 to M13). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
+Status: version 0.1.0-dev (milestones M1 to M14). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
 
 ## Screenshots
 
@@ -119,6 +119,9 @@ If the database is not available, the page starts in browser-only mode. The top 
 | Arrow keys | Move a free-frame child by 1 px (`Shift`: 10 px) |
 | `Ctrl+Z`, `Ctrl+Shift+Z` | Undo, redo. Comments are not part of undo. |
 | `Shift` or `Ctrl` + click | Select several elements (also in **Layers**). A drag moves all of them. |
+| Drag a handle of the selection | Resize. `Shift` keeps the ratio. Double-click a handle: fit the content again. **Inspect → Size**: W and H as Fit content, Fixed or Fill. |
+| Drag inside the selected element | Move the selected element (for example a card by its text). A click there selects the inner element. |
+| Drag on the page background, an unselected free frame or beside the page | Marquee: select the elements that the rectangle touches |
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste. Also between pages and components. |
 | `Ctrl+G`, `Ctrl+Shift+G` | Wrap the selection in a container, unwrap a container |
 | Double-click, `Enter` | Edit the text on the canvas. `Enter` saves, `Esc` cancels. |
@@ -177,11 +180,12 @@ python3 tests/test_select.py          # multi-select, clipboard, wrap, text on t
 python3 tests/test_elements.py        # element types of data model 2, starter blocks
 python3 tests/test_canvas.py          # zoom, rulers, pan, snapping, changes of Claude, data model upgrade
 python3 tests/test_guides.py          # guides, viewport drop-down, bars, sections, page drop-down
+python3 tests/test_direct.py          # selection marks, resize, size fields, drag of the selection, marquee
 ```
 
 The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets the path of the browser.
 
-Last run (2026-11-28, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py` and 45 of 45 in `test_guides.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
+Last run (2026-11-29, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
 ## Skill for Claude
 

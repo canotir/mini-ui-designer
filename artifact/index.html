@@ -17,7 +17,8 @@
   :root {
     color-scheme: light dark;
     --ed-bg: light-dark(#f4f5f7, #15171b); --ed-panel: light-dark(#ffffff, #1d2026);
-    --ed-canvas: light-dark(#e4e7ec, #0f1114); --ed-guide: light-dark(#d6198a, #ff5cb8); --ed-sec: light-dark(#eef0f3, #262a31);
+    --ed-canvas: light-dark(#e4e7ec, #0f1114); --ed-guide: light-dark(#d6198a, #ff5cb8);
+    --ed-sel: #1a6dff;   /* editor selection color, the same in light and dark */ --ed-sec: light-dark(#eef0f3, #262a31);
     --ed-text: light-dark(#1f2328, #e6e8eb); --ed-muted: light-dark(#6a737d, #9aa3ad);
     --ed-line: light-dark(#d8dde3, #343941); --ed-input: light-dark(#ffffff, #15171b);
     --ed-accent: light-dark(#0e7c86, #3fb6c0); --ed-accent-bg: light-dark(#e3f3f4, #12363a);
@@ -133,6 +134,24 @@
   #ruler-top span { top: 1px; }
   #ruler-left span { left: 1px; writing-mode: vertical-rl; transform: rotate(180deg); }
   .guides-edit .ruler { cursor: copy; }
+  /* Editor marks: one blue with a white halo, so they show on any design color. */
+  #marks { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .mk { position: absolute; box-sizing: border-box; pointer-events: none; }
+  .mk.sel { border: 2px solid var(--ed-sel); box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
+  .mk.sel.multi { border-width: 1px; }
+  .mk.hov { border: 1px solid var(--ed-sel); box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
+  .mk-lab { position: absolute; pointer-events: none; white-space: nowrap; background: var(--ed-sel); color: #fff;
+    font: 600 11px/16px system-ui, sans-serif; padding: 0 6px; border-radius: 3px; transform: translateX(-50%); }
+  .rh { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #fff; border: 1.5px solid var(--ed-sel);
+    border-radius: 2px; pointer-events: auto; box-sizing: border-box; touch-action: none; }
+  .rh::after { content: ''; position: absolute; inset: -1px; }   /* 5 px around the point: a click further in reaches the element */
+  .rh[data-dir=n], .rh[data-dir=s] { cursor: ns-resize; } .rh[data-dir=e], .rh[data-dir=w] { cursor: ew-resize; }
+  .rh[data-dir=nw], .rh[data-dir=se] { cursor: nwse-resize; } .rh[data-dir=ne], .rh[data-dir=sw] { cursor: nesw-resize; }
+  #marquee { position: fixed; display: none; z-index: 45; pointer-events: none; border: 1px solid var(--ed-sel);
+    background: color-mix(in srgb, var(--ed-sel) 12%, transparent); }
+  .geo.size-geo { grid-template-columns: 1fr; }
+  .size-row { display: flex; gap: 6px; } .size-row select { flex: 1 1 auto; min-width: 0; }
+  .geo .size-row input[type=number] { flex: 0 0 96px; width: 96px; }
   #guides { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
   .ug { position: absolute; background: var(--ed-guide); pointer-events: auto; }
   .ug.x { top: 0; bottom: 0; width: 1px; cursor: ew-resize; }
@@ -313,7 +332,7 @@
       <div id="stage">
         <div id="ruler-top" class="ruler" aria-hidden="true"></div>
         <div id="ruler-left" class="ruler" aria-hidden="true"></div>
-        <div id="sizer"><div id="canvas-host"></div><div id="guides" aria-hidden="true"></div></div>
+        <div id="sizer"><div id="canvas-host"></div><div id="guides" aria-hidden="true"></div><div id="marks" aria-hidden="true"></div></div>
       </div>
     </div>
   </section>
@@ -334,6 +353,7 @@
   </aside>
 </div>
 <div id="drop-line"></div>
+<div id="marquee"></div>
 <div id="guide-tip" role="status"></div>
 <div id="guide-x" class="guide"></div>
 <div id="guide-y" class="guide"></div>
@@ -592,8 +612,7 @@ const CANVAS_BASE_CSS = `
   .mui-edit :is(.t-stack, .t-row, .t-grid, .t-card, .t-nav, .t-list, .t-frame):empty {
     min-height: 48px; outline: 1px dashed #94a3b8; outline-offset: -1px; }
   .mui-edit .t-frame { outline: 1px dashed #cbd5e1; outline-offset: -1px; }
-  .mui-hov { outline: 1px dashed #0e7c86 !important; outline-offset: -1px !important; }
-  .mui-sel { outline: 2px solid #0e7c86 !important; outline-offset: -2px !important; }
+  /* Selection and hover marks are drawn by the editor above the canvas (#marks), not in the design. */
   .mui-drop { outline: 2px dashed #d9480f !important; outline-offset: -2px !important; }
   .mui-dragging { opacity: .3 !important; }
   .mui-drag-ghost { position: fixed !important; margin: 0 !important; pointer-events: none !important; z-index: 40;
@@ -730,6 +749,20 @@ function cleanTree(raw, where, errors) {
     if (n.name !== undefined) { if (typeof n.name === 'string' && n.name.length <= LIMITS.maxName) out.name = n.name; else err(here, 'bad name'); }
     if (n.hidden !== undefined) { if (n.hidden === true) out.hidden = true; else if (n.hidden !== false) err(here, 'hidden is not a boolean'); }
     if (n.locked !== undefined) { if (n.locked === true) out.locked = true; else if (n.locked !== false) err(here, 'locked is not a boolean'); }
+    // Size in flow layout (M14): w and h each a whole number of CSS px or "fill"; missing = fit the content.
+    if (n.size !== undefined) {
+      if (!isObj(n.size)) err(here, 'size is not an object');
+      else {
+        const sz = {};
+        for (const k of ['w', 'h']) {
+          const v = own(n.size, k) ? n.size[k] : undefined;
+          if (v === undefined) continue;
+          if (v === 'fill' || (Number.isInteger(v) && v >= 1 && v <= LIMITS.maxGeom_px)) sz[k] = v;
+          else err(here, 'size.' + k + ': a whole number 1 to ' + LIMITS.maxGeom_px + ' or "fill"');
+        }
+        if (sz.w !== undefined || sz.h !== undefined) out.size = sz;
+      }
+    }
     if (n.class !== undefined) {
       if (typeof n.class !== 'string') err(here, 'class is not a string');
       else {
@@ -963,9 +996,31 @@ function slugFor(name, used) {
   return s;
 }
 
-// Inline style of a free-frame child. All numbers come from the validator.
+// CSS of the size of an element in flow layout (field size). [property, value] pairs; the values are
+// numbers from the validator or fixed words. A child of a free frame uses its frame props instead.
+const ROW_TYPES = ['row', 'nav'];
+const COLUMN_TYPES = ['stack', 'modal'];   // by type only: a class that changes the direction is not seen
+// Roots (of a page or a component) get no size: an instance's own size applies to its component.
+// A frame's height is its own prop h_px, so size.h is not used for a frame.
+function sizeDecls(node, parent) {
+  const s = node.size;
+  if (!s || !parent || parent.type === 'frame') return [];
+  const row = !!parent && ROW_TYPES.includes(parent.type);
+  const col = !!parent && COLUMN_TYPES.includes(parent.type);
+  const out = [];
+  if (typeof s.w === 'number') out.push(['width', s.w + 'px'], ['max-width', '100%']);
+  if (row && typeof s.w === 'number') out.push(['flex-shrink', '0']);
+  if (s.w === 'fill') out.push(...(row ? [['flex', '1 1 0px'], ['min-width', '0']] : [['width', '100%'], ['align-self', 'stretch']]));
+  if (node.type === 'frame') return out;
+  if (typeof s.h === 'number') out.push(['height', s.h + 'px']);
+  if (col && typeof s.h === 'number') out.push(['flex-shrink', '0']);
+  if (s.h === 'fill') out.push(...(col ? [['flex', '1 1 0px'], ['min-height', '0']] : row ? [['align-self', 'stretch']] : [['height', '100%']]));
+  return out;
+}
+
+// Inline style of a free-frame child, or the size of an element in flow. All numbers come from the validator.
 function exportGeom(node, parent) {
-  if (!parent || parent.type !== 'frame') return '';
+  if (!parent || parent.type !== 'frame') return sizeDecls(node, parent).map(([k, v]) => k + ':' + v + ';').join('');
   const p = node.props;
   const pct = parent.props.units === 'pct';
   let s = 'left:' + (pct ? (p.x_pct || 0) + '%' : (p.x_px || 0) + 'px') + ';top:' + (p.y_px || 0) + 'px;';
@@ -1227,7 +1282,7 @@ function errorBox(text) {
 
 // parent: the clean parent node, or null.
 function applyFreeGeometry(el, node, parent) {
-  if (!parent || parent.type !== 'frame') return;
+  if (!parent || parent.type !== 'frame') { for (const [k, v] of sizeDecls(node, parent)) el.style.setProperty(k, v); return; }
   const p = node.props;
   const pct = parent.props.units === 'pct';
   el.classList.add('mui-free');
@@ -1404,6 +1459,12 @@ function setPlacement(node, dst, xy_px, src) {
     w_px = W ? props.w_pct / 100 * W : undefined;
   }
   for (const k of Object.keys(FRAME_CHILD_PROPS)) if (k !== 'h_px' && !ownKey(k)) delete props[k];
+  if (isObj(dst) && dst.type === 'frame' && isObj(node.size)) {
+    // A free-frame child has x, y, w, h props: take a fixed flow size over, then drop the flow size.
+    if (w_px === undefined && Number.isInteger(node.size.w)) w_px = node.size.w;
+    if (props.h_px === undefined && Number.isInteger(node.size.h) && !ownKey('h_px')) props.h_px = node.size.h;
+    delete node.size;
+  }
   if (isObj(dst) && dst.type === 'frame') {
     const x_px = xy_px ? xy_px[0] : 0;
     props.y_px = clampInt(xy_px ? xy_px[1] : 0, 0, LIMITS.maxGeom_px);
@@ -1415,7 +1476,16 @@ function setPlacement(node, dst, xy_px, src) {
       props.x_px = clampInt(x_px, 0, LIMITS.maxGeom_px);
       if (w_px !== undefined) props.w_px = clampInt(w_px, 1, LIMITS.maxGeom_px);
     }
-  } else if (!ownKey('h_px')) delete props.h_px;
+  } else {
+    // Out of a frame into flow: the fixed width and height become the flow size.
+    if (isObj(src) && src.type === 'frame') {
+      const sz = isObj(node.size) ? node.size : {};
+      if (w_px !== undefined && sz.w === undefined) sz.w = clampInt(w_px, 1, LIMITS.maxGeom_px);
+      if (typeof props.h_px === 'number' && !ownKey('h_px') && sz.h === undefined) sz.h = clampInt(props.h_px, 1, LIMITS.maxGeom_px);
+      if (Object.keys(sz).length) node.size = sz;
+    }
+    if (!ownKey('h_px')) delete props.h_px;
+  }
   if (Object.keys(props).length) node.props = props; else delete node.props;
 }
 
@@ -2549,10 +2619,10 @@ function renderCanvas() {
     (state.commentMode && !state.preview ? ' mui-cmode' : '') });
   if (tree) root.appendChild(renderNode(tree, { components, refStack: [], dark: state.canvasDark, budget: { left: LIMITS.maxRendered, reported: false } }, null));
   shadow.replaceChildren(h('style', { text: CANVAS_BASE_CSS + TYPES2_CSS }), h('style', { text: style.css }), root);
-  for (const id of state.multi) { const el = nodeEl(id); if (el) el.classList.add('mui-sel'); }
+  for (const id of state.multi) { const el = nodeEl(id); if (el) el.classList.add('mui-sel'); }   // a marker only (no CSS): the marks layer draws
   if (!state.preview) renderPins(root);
-  if (press && press.active) makeDragGhost();   // a render during a drag replaced the canvas
-  updateStage();
+  if (press && press.active && press.kind !== 'resize' && press.kind !== 'marquee') makeDragGhost();   // a render during a drag replaced the canvas
+  updateStage();   // it draws the marks
 }
 
 // ---------------------------------------------------------------- zoom, rulers, pan (M11)
@@ -2597,6 +2667,7 @@ function updateStage() {
   top.style.background = tick('to right');
   left.style.background = tick('to bottom');
   renderGuides();
+  drawMarks();
   const key = [w, hgt, z].join(',');
   if (top.dataset.key === key) return;   // the labels only change with the size or the zoom
   top.dataset.key = key;
@@ -3015,9 +3086,52 @@ function inspectTab() {
           } })));
     }
     out.push(geo);
-  }
+  } else if (f.parent) out.push(...sizeSection(n));
   out.push(h('p', { class: 'hint' }, 'Style the type and the classes in the Style tab.'));
   return out;
+}
+
+// Size of an element in flow layout: fit (the content), fixed px, or fill (the space of the parent).
+function sizeSection(n) {
+  const out = [h('h3', null, 'Size')];
+  const sz = isObj(n.size) ? n.size : {};
+  const el = nodeEl(n.id);
+  const r = el ? el.getBoundingClientRect() : null;
+  const geo = h('div', { class: 'geo size-geo' });
+  const ownH = !!typeSpec(n.type) && own(typeSpec(n.type).props, 'h_px');   // a frame: its height is the prop h_px (above)
+  for (const axis of ownH ? ['w'] : ['w', 'h']) {
+    const v = sz[axis];
+    const mode = v === 'fill' ? 'fill' : typeof v === 'number' ? 'fixed' : 'fit';
+    const m = r ? Math.round((axis === 'w' ? r.width : r.height) / state.zoom) : 0;
+    const measured = m >= 1 ? m : FIXED_FALLBACK_px;   // a hidden element has no size on the canvas
+    const num = h('input', { type: 'number', min: '1', max: String(LIMITS.maxGeom_px), step: '1', value: String(mode === 'fixed' ? v : measured),
+      disabled: mode !== 'fixed', 'aria-label': (axis === 'w' ? 'Width' : 'Height') + ' in px',
+      onchange: e => setNodeSize(n.id, axis, 'fixed', Number(e.target.value), e.target) });
+    const sel = h('select', { 'aria-label': (axis === 'w' ? 'Width' : 'Height') + ' mode',
+      onchange: e => setNodeSize(n.id, axis, e.target.value, Number(num.value) || FIXED_FALLBACK_px, sel) },
+      [['fit', 'Fit content'], ['fixed', 'Fixed'], ['fill', 'Fill']].map(([k, t]) => h('option', { value: k, selected: k === mode }, t)));
+    geo.append(h('div', { class: 'field' }, h('label', null, axis === 'w' ? 'W' : 'H'), h('div', { class: 'size-row' }, sel, num)));
+  }
+  out.push(geo);
+  return out;
+}
+
+// axis 'w' or 'h'; mode 'fit' | 'fixed' | 'fill'; value_px for fixed.
+function setNodeSize(id, axis, mode, value_px, field) {
+  if (mode === 'fixed' && !(Number.isInteger(value_px) && value_px >= 1 && value_px <= LIMITS.maxGeom_px)) {
+    if (field && field.setCustomValidity) field.setCustomValidity('A whole number 1 to ' + LIMITS.maxGeom_px);
+    setStatus('Size: a whole number from 1 to ' + LIMITS.maxGeom_px + ' px.', true);
+    return;
+  }
+  editTree(root => {
+    const g = findRaw(root, id);
+    if (!g || !g.parent || g.parent.type === 'frame') return false;
+    const sz = isObj(g.node.size) ? Object.assign({}, g.node.size) : {};
+    const before = JSON.stringify(sz);
+    if (mode === 'fit') delete sz[axis]; else sz[axis] = mode === 'fill' ? 'fill' : value_px;
+    if (JSON.stringify(sz) === before) return false;
+    if (Object.keys(sz).length) g.node.size = sz; else delete g.node.size;
+  });
 }
 
 // ---------------------------------------------------------------- several selected (M8)
@@ -3490,6 +3604,260 @@ function initViewport() {
   show(state.viewport_px);
 }
 
+// ================================================================ selection marks, resize, marquee (M14)
+
+const RESIZE_DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+const MIN_SIZE_px = 4;   // smallest size by a handle
+const FIXED_FALLBACK_px = 100;   // start value of Fixed when the element has no size on the canvas
+
+function markLabel(id) {
+  const root = targetTreeRaw();
+  const f = root ? findRaw(root, id) : null;
+  if (!f) return id;
+  if (typeof f.node.name === 'string' && f.node.name) return f.node.name;
+  if (f.node.type === 'instance') { const c = state.view.components.get(prim(isObj(f.node.props) ? f.node.props.ref : '')); return c ? c.name : 'instance'; }
+  return f.node.type;
+}
+
+function isLockedEl(el) { return !!(el && el.closest('[data-locked]')); }
+
+// One element can be resized: not the root, not locked, in edit mode.
+function resizable(id) {
+  if (state.readOnly || state.preview || state.commentMode) return false;
+  const root = targetTreeRaw();
+  const f = root ? findRaw(root, id) : null;
+  return !!(f && f.parent && !isLockedEl(nodeEl(id)));
+}
+
+function drawMarks() {
+  const box = $('#marks');
+  if (!box) return;
+  box.replaceChildren();
+  if (!shadow || state.preview || !state.view) return;
+  const dragging = press && press.active && press.kind !== 'resize';
+  if (dragging) return;   // the dimmed original and the drop marks show the drag
+  const sr = $('#sizer').getBoundingClientRect(), z = state.zoom;
+  const place = (d, r) => Object.assign(d.style, { left: r.left - sr.left + 'px', top: r.top - sr.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  const ids = selection();
+  if (hoverEl && hoverEl.isConnected && !ids.includes(hoverEl.dataset.node) && !(press && press.kind === 'resize')) {
+    const d = h('div', { class: 'mk hov' }); place(d, hoverEl.getBoundingClientRect()); box.append(d);
+  }
+  let one = null;
+  for (const id of ids) {
+    const el = nodeEl(id);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    const d = h('div', { class: 'mk sel' + (ids.length > 1 ? ' multi' : '') }); place(d, r); box.append(d);
+    one = ids.length === 1 ? { id, r } : null;
+  }
+  if (!one) return;
+  const { id, r } = one;
+  const w = press && press.kind === 'resize' && press.active ? press.w : Math.round(r.width / z);
+  const hh = press && press.kind === 'resize' && press.active ? press.h : Math.round(r.height / z);
+  const lab = h('div', { class: 'mk-lab' }, markLabel(id) + ' · ' + w + ' × ' + hh);
+  // Below the element; above it if there is no room below the canvas.
+  const below = r.bottom - sr.top + 6;
+  Object.assign(lab.style, { left: r.left - sr.left + r.width / 2 + 'px', top: (below + 18 > sr.height ? r.top - sr.top - 22 : below) + 'px' });
+  box.append(lab);
+  if (!resizable(id)) return;
+  const L = r.left - sr.left, T = r.top - sr.top, W = r.width, H = r.height;
+  const at = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
+  for (const dir of RESIZE_DIRS) {
+    if ((dir === 'n' || dir === 's') && H < 24) continue;   // small elements: only the corners and the sides that fit
+    if ((dir === 'e' || dir === 'w') && W < 24) continue;
+    const hd = h('div', { class: 'rh', dataset: { dir }, title: 'Drag to resize. Shift: keep the ratio. Double-click: fit the content.' });
+    hd.style.left = L + at[dir][0] * W + 'px'; hd.style.top = T + at[dir][1] * H + 'px';
+    box.append(hd);
+  }
+}
+
+function startResize(e, dir) {
+  const id = state.sel;
+  if (e.button !== 0 || !id || !resizable(id)) return;
+  e.preventDefault(); e.stopPropagation();
+  blurFields();
+  const root = targetTreeRaw();
+  const f = findRaw(root, id);
+  const el = nodeEl(id);
+  const r = el.getBoundingClientRect(), z = state.zoom;
+  const inFrame = f.parent.type === 'frame';
+  press = { kind: 'resize', id, dir, el, x0: e.clientX, y0: e.clientY, active: false, inFrame,
+    w0: r.width / z, h0: r.height / z, w: Math.round(r.width / z), h: Math.round(r.height / z),
+    xy0: inFrame ? frameXYOf(f.node, f.parent, 0) : null, style0: el.getAttribute('style') || '' };
+}
+
+function moveResize(e) {
+  const p = press, z = state.zoom;
+  if (!p.active) {
+    if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < TIMING.dragStart_px) return;
+    p.active = true;
+    document.body.classList.add('dragging');
+  }
+  if (!p.el.isConnected) { const el = nodeEl(p.id); if (!el) return; p.el = el; p.style0 = el.getAttribute('style') || ''; }   // a render replaced it
+  const dx = (e.clientX - p.x0) / z, dy = (e.clientY - p.y0) / z;
+  let w = p.w0, hh = p.h0;
+  if (p.dir.includes('e')) w = p.w0 + dx;
+  if (p.dir.includes('w')) w = p.w0 - dx;
+  if (p.dir.includes('s')) hh = p.h0 + dy;
+  if (p.dir.includes('n')) hh = p.h0 - dy;
+  if (e.shiftKey && p.w0 > 0 && p.h0 > 0) {
+    const ratio = p.w0 / p.h0;
+    if (p.dir.length === 2) { if (Math.abs(w / p.w0) >= Math.abs(hh / p.h0)) hh = w / ratio; else w = hh * ratio; }
+    else if (p.dir === 'e' || p.dir === 'w') hh = w / ratio;
+    else w = hh * ratio;
+  }
+  // In a frame, the left and top handles stop at the frame edge (x or y 0): the opposite edge stays.
+  const maxW = p.inFrame && p.dir.includes('w') ? p.w0 + p.xy0[0] : LIMITS.maxGeom_px;
+  const maxH = p.inFrame && p.dir.includes('n') ? p.h0 + p.xy0[1] : LIMITS.maxGeom_px;
+  w = clampInt(w, MIN_SIZE_px, Math.min(LIMITS.maxGeom_px, maxW)); hh = clampInt(hh, MIN_SIZE_px, Math.min(LIMITS.maxGeom_px, maxH));
+  const changesW = /[ew]/.test(p.dir) || e.shiftKey, changesH = /[ns]/.test(p.dir) || e.shiftKey;
+  p.w = w; p.h = hh; p.cw = changesW; p.ch = changesH;
+  // Live preview on the element itself; the commit writes the data, and the render replaces the element.
+  if (changesW) { p.el.style.width = w + 'px'; p.el.style.maxWidth = 'none'; p.el.style.flex = '0 0 auto'; }
+  if (changesH) p.el.style.height = h_or(hh);
+  if (p.inFrame) {
+    if (p.dir.includes('w')) p.el.style.left = Math.max(0, p.xy0[0] + p.w0 - w) + 'px';
+    if (p.dir.includes('n')) p.el.style.top = Math.max(0, p.xy0[1] + p.h0 - hh) + 'px';
+  }
+  showTip(e, w + ' × ' + hh);
+  drawMarks();
+  function h_or(v) { return v + 'px'; }
+}
+
+function endResize(p, cancel) {
+  document.body.classList.remove('dragging');
+  hideTip();
+  if (!p.active || cancel) { if (p.el && p.el.isConnected) p.el.setAttribute('style', p.style0); queueRender(); return; }
+  editTree(root => {
+    const g = findRaw(root, p.id);
+    if (!g || !g.parent) return false;
+    if (g.parent.type === 'frame') {
+      const props = isObj(g.node.props) ? g.node.props : {};
+      const x = p.dir.includes('w') ? Math.max(0, Math.round(p.xy0[0] + p.w0 - p.w)) : p.xy0[0];
+      const y = p.dir.includes('n') ? Math.max(0, Math.round(p.xy0[1] + p.h0 - p.h)) : p.xy0[1];
+      if (p.cw) { props.w_px = p.w; delete props.w_pct; }
+      if (p.ch) props.h_px = p.h;
+      g.node.props = props;
+      setPlacement(g.node, g.parent, [x, y], g.parent);   // converts to % in a % frame
+      return;
+    }
+    const spec = typeSpec(g.node.type);
+    const sz = isObj(g.node.size) ? Object.assign({}, g.node.size) : {};
+    if (p.cw) sz.w = p.w;
+    if (p.ch) {
+      if (spec && own(spec.props, 'h_px')) { g.node.props = isObj(g.node.props) ? g.node.props : {}; g.node.props.h_px = p.h; delete sz.h; }   // a frame's own height
+      else sz.h = p.h;
+    }
+    if (Object.keys(sz).length) g.node.size = sz; else delete g.node.size;
+  });
+}
+
+// Double-click on a handle: the axes of that handle fit the content again.
+function resetSizeByHandle(dir) {
+  const id = state.sel;
+  if (!id || !resizable(id)) return;
+  editTree(root => {
+    const g = findRaw(root, id);
+    if (!g || !g.parent) return false;
+    const axes = [/[ew]/.test(dir) ? 'w' : null, /[ns]/.test(dir) ? 'h' : null].filter(Boolean);
+    let changed = false;
+    if (g.parent.type === 'frame') {
+      const props = isObj(g.node.props) ? g.node.props : {};
+      for (const a of axes) for (const k of a === 'w' ? ['w_px', 'w_pct'] : ['h_px']) if (own(props, k)) { delete props[k]; changed = true; }
+    } else if (isObj(g.node.size)) {
+      for (const a of axes) if (own(g.node.size, a)) { delete g.node.size[a]; changed = true; }
+      if (!Object.keys(g.node.size).length) delete g.node.size;
+    }
+    if (!changed) return false;
+  });
+}
+
+// Marquee: a drag from the page background, an unselected free frame or beside the page selects the
+// children that the rectangle touches (see marqueeIds). Shift adds them to the selection.
+function moveMarquee(e) {
+  const p = press;
+  if (!p.active) {
+    if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < TIMING.dragStart_px) return;
+    p.active = true;
+  }
+  const m = $('#marquee');
+  const x = Math.min(p.x0, e.clientX), y = Math.min(p.y0, e.clientY);
+  Object.assign(m.style, { display: 'block', left: x + 'px', top: y + 'px', width: Math.abs(e.clientX - p.x0) + 'px', height: Math.abs(e.clientY - p.y0) + 'px' });
+  p.box = { left: x, top: y, right: Math.max(p.x0, e.clientX), bottom: Math.max(p.y0, e.clientY) };
+  p.ids = marqueeIds(p.box, p.ctxEl);
+  hoverMarks(p.ids);
+}
+
+// The children that the rectangle touches, of the smallest container (from the pressed one upward)
+// that holds the whole rectangle.
+function marqueeIds(b, startEl) {
+  const inside = r => r.left <= b.left && r.right >= b.right && r.top <= b.top && r.bottom >= b.bottom;
+  let ctx = startEl && startEl.isConnected ? startEl : shadow.querySelector('.mui-root > [data-node]');
+  while (ctx) {
+    const up = ctx.parentElement && ctx.parentElement.closest('[data-node]');
+    if (!up || inside(ctx.getBoundingClientRect())) break;
+    ctx = up;
+  }
+  if (!ctx) return [];
+  return childEls(ctx).filter(el => {
+    if (isLockedEl(el)) return false;
+    const r = el.getBoundingClientRect();
+    return r.width + r.height > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+  }).map(el => el.dataset.node);
+}
+
+// During a marquee: show the elements that will be selected.
+function hoverMarks(ids) {
+  drawMarks();
+  const box = $('#marks'), sr = $('#sizer').getBoundingClientRect();
+  for (const id of ids) {
+    const el = nodeEl(id);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    const d = h('div', { class: 'mk hov' });
+    Object.assign(d.style, { left: r.left - sr.left + 'px', top: r.top - sr.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    box.append(d);
+  }
+}
+
+function endMarquee(p, cancel) {
+  $('#marquee').style.display = 'none';
+  if (cancel) { drawMarks(); return; }
+  if (!p.active) { if (p.rootId) select(p.rootId, p.add); else if (!p.add) select(null); return; }   // a click selects the pressed one
+  const ids = p.ids || [];
+  if (p.add) {
+    const base = state.sel && state.multi.includes(state.sel) ? state.multi.slice() : (state.sel ? [state.sel] : []);
+    for (const id of ids) if (!base.includes(id)) base.push(id);
+    state.multi = base; state.sel = base.length ? base[base.length - 1] : null;
+  } else { state.multi = ids.slice(); state.sel = ids.length ? ids[ids.length - 1] : null; }
+  if (!ids.length && !p.add) state.sel = null;
+  queueRender();
+  if (ids.length) setStatus(ids.length + ' selected.');
+}
+
+function showTip(e, text) {
+  const tip = $('#guide-tip');
+  tip.textContent = text;
+  Object.assign(tip.style, { display: 'block', left: e.clientX + 14 + 'px', top: e.clientY + 14 + 'px' });
+}
+function hideTip() { $('#guide-tip').style.display = 'none'; }
+
+function initMarks() {
+  // A drag on the empty area beside the page draws a marquee too.
+  $('.ed-scroll').addEventListener('pointerdown', e => {
+    if (![$('.ed-scroll'), $('#stage'), $('#sizer')].includes(e.target)) return;
+    if (e.button !== 0 || state.spaceDown || state.preview || state.commentMode || !targetTreeRaw()) return;
+    startPress(e, { kind: 'marquee', rootId: null, ctxEl: null, add: e.shiftKey || e.ctrlKey || e.metaKey });
+  });
+  const box = $('#marks');
+  box.addEventListener('pointerdown', e => { const hd = e.target.closest('.rh'); if (hd) startResize(e, hd.dataset.dir); });
+  box.addEventListener('dblclick', e => { const hd = e.target.closest('.rh'); if (hd) { e.preventDefault(); resetSizeByHandle(hd.dataset.dir); } });
+  // Sizes in the design can change without a render (fonts, images): keep the marks on the elements.
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => drawMarks()).observe($('#canvas-host'));
+  shadow.addEventListener('scroll', () => drawMarks(), true);   // a container of the design that scrolls
+  window.addEventListener('resize', () => drawMarks());
+}
+
 // ================================================================ canvas pointer handling
 
 let press = null;   // { kind: 'move' | 'new', id?, node?, label, x0, y0, active, grab: [dx, dy] }
@@ -3527,9 +3895,33 @@ function onCanvasPointerDown(e) {
   blurFields();
   if (state.commentMode) { startAreaPress(e); return; }
   const el = pickEl(e.target);
-  if (!el) { select(null); return; }
+  const rootRaw = targetTreeRaw();
+  if (!el || !rootRaw) { select(null); return; }
   const id = el.dataset.node;
+  if (state.readOnly) { select(id, e.shiftKey || e.ctrlKey || e.metaKey); return; }   // read-only: select, nothing moves
+  // The own background of the page root or of a free frame that is not selected (as the top-level frame
+  // in Figma): a click selects it, a drag draws a marquee. A selected frame moves with a drag.
+  const fEl = findRaw(rootRaw, id);
+  const onOwnBackground = (e.target.closest && e.target.closest('[data-node]')) === el;
+  const isRootEl = id === rootRaw.id;
+  if (fEl && onOwnBackground && (isRootEl || (fEl.node.type === 'frame' && !selection().includes(id)))) {
+    startPress(e, { kind: 'marquee', rootId: id, ctxEl: el, add: e.shiftKey || e.ctrlKey || e.metaKey });
+    return;
+  }
   if (e.shiftKey || e.ctrlKey || e.metaKey) { select(id, true); return; }
+  // A press inside the selected element drags the selected element; a click without a drag selects the inner one.
+  // So a card can be moved by its text once the card is selected.
+  const selEl = state.sel && state.multi.length <= 1 ? nodeEl(state.sel) : null;
+  if (selEl && selEl !== el && selEl.contains(el) && !isLockedEl(selEl)) {
+    const fs = rootRaw ? findRaw(rootRaw, state.sel) : null;
+    // Not for a free frame: there a drag places the child (the purpose of a frame).
+    if (fs && fs.parent && fs.node.type !== 'frame') {
+      const r = selEl.getBoundingClientRect();
+      startPress(e, { kind: 'move', id: state.sel, ids: [state.sel], clickId: id, label: fs.node.type,
+        grab: [(e.clientX - r.left) / state.zoom, (e.clientY - r.top) / state.zoom], size: [r.width / state.zoom, r.height / state.zoom] });
+      return;
+    }
+  }
   // A press on an element of a multi-selection keeps the selection and moves all of it.
   const keep = state.multi.length > 1 && state.multi.includes(id);
   if (keep) state.sel = id; else select(id);
@@ -3767,15 +4159,16 @@ function onPointerMove(e) {
     return;
   }
   if (areaPress) { moveAreaPress(e); return; }
+  if (press && press.kind === 'resize') { moveResize(e); return; }
+  if (press && press.kind === 'marquee') { moveMarquee(e); return; }
   if (press) press.noSnap = e.altKey;
   if (!press) {
     if (state.preview || !shadow) return;
     const hit = e.composedPath && e.composedPath()[0];
     const el = hit && hit.closest && shadow.contains(hit) ? hit.closest('[data-node]') : null;
     if (el !== hoverEl) {
-      if (hoverEl) hoverEl.classList.remove('mui-hov');
       hoverEl = el;
-      if (el) el.classList.add('mui-hov');
+      drawMarks();
     }
     return;
   }
@@ -3783,7 +4176,7 @@ function onPointerMove(e) {
     if (Math.hypot(e.clientX - press.x0, e.clientY - press.y0) < TIMING.dragStart_px) return;
     press.active = true;
     document.body.classList.add('dragging');
-    if (hoverEl) { hoverEl.classList.remove('mui-hov'); hoverEl = null; }
+    hoverEl = null;
     press.lx = e.clientX; press.ly = e.clientY;
     makeDragGhost();
   }
@@ -3795,6 +4188,9 @@ function onPointerMove(e) {
   Object.assign(g.style, { display: dragGhost ? 'none' : 'block', left: e.clientX + 12 + 'px', top: e.clientY + 12 + 'px' });
   press.drop = dropAt(e.clientX, e.clientY);
   showDrop(press.drop);
+  // Position in a free frame: a label at the cursor.
+  if (press.drop && press.drop.frameXY) showTip(e, 'x ' + press.drop.frameXY[0] + '  y ' + press.drop.frameXY[1]);
+  else hideTip();
 }
 
 function endPress(e, cancel) {
@@ -3803,6 +4199,9 @@ function endPress(e, cancel) {
   if (!press) return;
   const p = press;
   press = null;
+  if (p.kind === 'resize') { endResize(p, cancel); return; }
+  if (p.kind === 'marquee') { endMarquee(p, cancel); return; }
+  hideTip();
   document.body.classList.remove('dragging');
   $('#ghost').style.display = 'none';
   removeDragGhost();
@@ -3810,6 +4209,7 @@ function endPress(e, cancel) {
   if (cancel) return;
   if (!p.active) {
     if (p.kind === 'new') placeNew(p, null);
+    else if (p.clickId) select(p.clickId);   // a click inside the selected element selects the inner one
     else if (p.ids && p.ids.length > 1) select(p.id);   // a click without a drag selects only this element
     return;
   }
@@ -4283,6 +4683,7 @@ async function start() {
   initViewport();
   initLayout();
   initGuides();
+  initMarks();
   $('#page-select').addEventListener('change', e => { if (e.target.value) selectPage(e.target.value); });
   $('#page-rename').addEventListener('click', () => state.pageId && renamePage(state.pageId));
   $('#page-dup').addEventListener('click', () => state.pageId && duplicatePage(state.pageId));

@@ -30,6 +30,8 @@ Owner decisions of 2026-11-28:
 | 16 | Editor layout | Left bar: what you add (page drop-down with buttons, Add, Blocks, Components, Problems). Right bar: tabs Inspect, Layers, Style, Comments, Activity. Both bars resizable; sections collapsible. Preview and Export in the top bar. |
 | 17 | Viewport | A drop-down with common widths and a custom width (200 to 4000 px). |
 | 18 | Guides | Guide lines of the user, stored in the page document (`guides`), the same for all viewers and for Claude; undo works. A guide change is a change of the page document: Activity undo then skips that page for an earlier change of Claude (as for any later edit). |
+| 19 | Size in flow layout | Per element, field `size` `{w, h}`: px, `"fill"` or missing (fit the content), as in Figma. Only this element changes; the export writes an inline style. Free-frame children keep their props `w_px`, `h_px`. |
+| 20 | Picking (web-builder model) | A click selects the deepest element. A press inside the selected element (not a frame) drags the selected element; a click there selects the inner one. The background of the page root or of an unselected free frame, and the area beside the page, start a marquee. |
 
 ## 1 Goal and scope
 
@@ -72,7 +74,7 @@ Data model version 2. The full rules are in `claude/integration.md`, sections 2 
 | `comments/<c_id>` | One comment with replies |
 | `changesets/<cs_id>` | One change of Claude: documents before and after |
 
-Element types: `stack`, `row`, `grid`, `frame`, `card`, `nav`, `list`, `heading`, `text`, `button`, `link`, `input`, `image`, `divider`, `themeswitch`, `instance`; since data model 2 also `select`, `checkbox`, `radio`, `toggle`, `textarea`, `table`, `tabs`, `badge`, `icon`, `modal`. Layer fields: `name`, `hidden`, `locked`.
+Element types: `stack`, `row`, `grid`, `frame`, `card`, `nav`, `list`, `heading`, `text`, `button`, `link`, `input`, `image`, `divider`, `themeswitch`, `instance`; since data model 2 also `select`, `checkbox`, `radio`, `toggle`, `textarea`, `table`, `tabs`, `badge`, `icon`, `modal`. Layer fields: `name`, `hidden`, `locked`; since M14 also `size` (data model 2, optional).
 
 Safety rules of the page:
 
@@ -100,6 +102,11 @@ Safety rules of the page:
 - Picker: a click adds into the selected container or after the selected element; a drag drops at the line that the canvas shows. A copy of the element follows the cursor; the original stays dimmed.
 - Drop rules: into a container (index from the pointer position), before or after an element (edge zones of 8 px), at x and y in a free frame. A child moved inside its own frame stays in it. Nothing is dropped inside a locked element (also a nested one): the drop goes before or after the outermost locked element.
 - Keys: `Del`, `Ctrl+D`, `Alt+↑/↓`, arrows in a free frame (1 px, `Shift` 10 px), `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+C/X/V`, `Ctrl+G`, `Ctrl+Shift+G`, `Enter` (edit text), `Space` + drag (pan), `Ctrl` + `+` `-` `0` (zoom).
+- Selection marks (M14): the editor draws them on its own layer above the canvas (blue #1a6dff with a white halo), never in the design. The label below the selection shows the layer name or type and the size in CSS px. Hover: a thin mark.
+- Resize (M14): 8 handles on a single selection (not the root, not locked, not in preview, comment mode or read-only; sides only if the element is at least 24 px). `Shift` keeps the ratio. Double-click a handle: its axes fit the content again. In flow, the handles write `size`; in a free frame, `w_px`/`w_pct`, `h_px` and, for the left and top handles, x and y (they stop at the frame edge). A frame's height is always its prop `h_px` (handle and Inspect); `size.h` is not used for a frame. Roots of pages and components get no size; the size of an instance applies. Moving an element out of a frame into flow keeps its width and height as `size`. Inspect, section Size: W and H, each Fit content, Fixed (px) or Fill. "Fill" CSS depends on the parent type (row and nav: flex; stack and modal: column), not on a class that changes the direction. Known gaps: resize does not snap to the grid or the guides; a multi-selection has no common box. Read-only: a click selects, nothing moves.
+- Drag of the selected element (M14): a press inside the selected element drags the selected element (so a card moves by its text); a click without a drag selects the inner element. Not for a free frame: there a drag places the child.
+- Marquee (M14): a drag from the background of the page root or of an unselected free frame, or from the area beside the page. It selects the children that the rectangle touches, of the smallest container that holds the whole rectangle. `Shift` adds them. A click on such a background selects the root or the frame.
+- Free-frame drag: a label at the cursor shows x and y.
 - Multi-select: `Shift` or `Ctrl` + click. A drag on a selected element moves all; a click without a drag selects only it. Wrap needs elements with the same parent. Into a frame, the elements from the frame of the grabbed element keep their offsets (one shared clamp at the top and left edge); the others go in a cascade. Unwrap of a frame inside a frame keeps the children where they were.
 - Clipboard: in the page and in the browser storage of the viewer (also across pages and reloads); the system clipboard gets JSON text where the sandbox allows it. Elements from a frame keep x, y, width and height in px; a paste into a frame places them 16 px right and down. A paste checks the data as any other data and refuses a tree with any problem. `Ctrl+C` and `Ctrl+X` do nothing to elements while text is selected; a click on the canvas ends a text selection.
 - `Enter` and `Space` on a button or link that has the keyboard focus activate it. A mouse click leaves no focus on a button.
@@ -162,6 +169,11 @@ Commands `new`, `open`, `list`, `review`, `export`. Updates only through jelk (`
 | M11 | Zoom, rulers, pan, snapping | done |
 | M12 | Changesets of Claude, Activity, undo | done |
 | M13 | Editor layout, viewport drop-down, guides | done |
+| M14 | Direct manipulation: marks layer, resize, size field, drag of the selection, marquee | done |
+| M15 | Picker hover cards, groups and search; Layers tree | planned |
+| M16 | Style controls (color, number with unit, fonts, validation) | planned |
+| M17 | Align, distribute, distance readouts, viewport clipping | planned |
+| M18 | Full-screen preview, Activity diff, accessibility, narrow layout, polish | planned |
 
 Tests: `tests/run_all.py` runs the package check and the browser tests with a mock database (Playwright, Chrome). Three clean-context reviews were done during development; their findings are covered by `test_safety.py`, `test_theme.py`, `test_comments.py` and `test_export_limits.py`.
 

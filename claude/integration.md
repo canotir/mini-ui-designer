@@ -63,6 +63,7 @@ Concurrent edits: the page writes the whole document. The last write wins. The p
 | `name` | string | Optional. Layer name, max. 80 characters. Only for the layer tree. |
 | `hidden` | boolean | Optional. `true`: the element and its children are not on the canvas and not in the export. |
 | `locked` | boolean | Optional. `true`: a click on the canvas does not select the element or its children, and nothing is dropped into it. |
+| `size` | object | Optional (M14). `{ "w": 240, "h": "fill" }`: each axis a whole number of CSS px (1 to 10000) or `"fill"` (the space of the parent); a missing axis fits the content. Only for elements in flow layout: a free-frame child uses `w_px`, `h_px`. Not used on page and component roots, and not `h` for a `frame` (its height is `h_px`). Use it for one element; use class rules for sizes that many elements share. |
 
 ### 4.1 Types
 

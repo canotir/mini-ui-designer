@@ -96,6 +96,7 @@ Follow section 8 of `claude/integration.md` (first draft) or section 9 (comments
 - New pages: `rev` 1. Changed pages: `rev` + 1. Set `by` to `"claude"` and `at` to the time in UTC. Keep the `guides` field of a page (the guide lines of the user).
 - Write one changeset for each turn that changes the design (section 10 of `claude/integration.md`), last, with the documents before and after. The user can review and undo it in the Activity tab.
 - Do not set or change the layer fields `hidden` and `locked` unless the user asks.
+- Use the field `size` (`{w, h}`, px or `"fill"`) only for a size of one element; put sizes that several elements share in class rules.
 
 ## 3 `/mini-ui new`
 

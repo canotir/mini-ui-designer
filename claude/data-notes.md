@@ -6,6 +6,7 @@
 
 First version. Data model version 2. The page reads designs of data model version 1 (development versions) as they are, and writes version 2 at the first edit. No data is deleted.
 
+- Nodes can have `size` `{w, h}` (optional; each a whole number of px 1 to 10000 or `"fill"`). No schema change: an older page ignores the field.
 - Page documents can have `guides` `{x: [int], y: [int]}` (optional, CSS px of the canvas, max. 50 for each axis). Pages without `guides` have no guides. No schema change: an older page ignores the field.
 - Version 2 adds: the element types `select`, `checkbox`, `radio`, `toggle`, `textarea`, `table`, `tabs`, `badge`, `icon`, `modal`; the layer fields `name`, `hidden`, `locked`; the collection `changesets/<id>`; the CSS property `flex-wrap`.
 - Documents: `meta/schema` `{version: 2}`, `ui/style` (`tokens`, `dark`, `types`, `classes`), `ui/components` `{items}`, `ui/pages` `{order, items}`, `pages/<page id>` `{root, rev, by, at}` and optional `guides`, `comments/<comment id>` (see `claude/integration.md`, sections 2 to 7).

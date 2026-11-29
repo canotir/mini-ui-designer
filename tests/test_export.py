@@ -25,6 +25,14 @@ with sync_playwright() as p:
     for c in d['root']['children'][1]['children'][2]['children']:
         c['props'].pop('x_px',None); w=c['props'].pop('w_px',None); c['props']['x_pct']=10
         if w: c['props']['w_pct']=30
+    # sizes in flow (M14): a row child, a stack child, an instance, a frame
+    def walk(n):
+        yield n
+        for c in n.get('children', []): yield from walk(c)
+    byid = {n['id']: n for n in walk(d['root'])}
+    byid['more']['size'] = {'w': 'fill', 'h': 44}
+    byid['hero-title']['size'] = {'w': 480}
+    byid['header']['size'] = {'w': 900, 'h': 'fill'}
     pg.evaluate("d=>__set('pages/p_home',d)", d); pg.wait_for_timeout(300)
     pg.click('#export-open'); pg.wait_for_timeout(400)
     names=pg.eval_on_selector_all('#exp-files .fn','e=>e.map(x=>x.textContent)')
