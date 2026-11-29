@@ -2,9 +2,9 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-## 0.1.0-dev – unreleased
+## 0.1.0 – 2026-11-29
 
-The first version. It contains the milestones M1 to M7: the page, the data model, the skill, the jelk package and the export.
+The first release. It contains the milestones M1 to M20: the page, the data model, the skill, the jelk package, the export, direct editing on the canvas, the editor layout and the UX rounds.
 
 ### Added
 

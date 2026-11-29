@@ -1,7 +1,7 @@
 {
   "jelk": 1,
   "name": "mini-ui",
-  "version": "0.1.0-dev",
+  "version": "0.1.0",
   "description": "A single-file UI designer that you and Claude share: multi-page layouts, one shared design, components, comments and preview.",
   "license": "MIT",
   "homepage": "https://github.com/canotir/mini-ui-designer",

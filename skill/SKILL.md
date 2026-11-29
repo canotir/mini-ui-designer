@@ -5,8 +5,8 @@ description: "Create, open or list Mini UI Designer artifacts (the single-file U
 
 # mini-ui
 
-Skill version: 0.1.0-dev
-Jelk-package: mini-ui@0.1.0-dev
+Skill version: 0.1.0
+Jelk-package: mini-ui@0.1.0
 
 This skill creates, opens and lists Mini UI Designer artifacts. It writes first drafts of UI designs and works on the comments of the user. Mini UI Designer is a UI designer in one HTML file. Each artifact has its own project database with its own pages, style, components and comments.
 

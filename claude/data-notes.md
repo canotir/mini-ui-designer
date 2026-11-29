@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-## 0.1.0-dev
+## 0.1.0
 
 First version. Data model version 2. The page reads designs of data model version 1 (development versions) as they are, and writes version 2 at the first edit. No data is deleted.
 
