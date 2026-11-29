@@ -14,7 +14,11 @@ def check(n, c, i=''): R.append((n, bool(c), i))
 def box(pg, node): return pg.evaluate("""id => { const s=document.querySelector('#canvas-host').shadowRoot; const e=s.querySelector('[data-node="'+id+'"]'); if (!e) return null; const r=e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }""", node)
 def rect(pg, sel): return pg.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }", sel)
 def doc(pg, path='pages/p_home'): return pg.evaluate("p => __get(p)", path)
-def guides(pg, path='pages/p_home'): return (doc(pg, path) or {}).get('guides', {'x': [], 'y': []})
+def _flat(g):  # {px: n} (default color) -> n; other guides stay objects
+    return g['px'] if isinstance(g, dict) and set(g) == {'px'} else g
+def guides(pg, path='pages/p_home'):
+    g = (doc(pg, path) or {}).get('guides', {'x': [], 'y': []})
+    return {k: [_flat(v) for v in g.get(k, [])] for k in ('x', 'y')}
 def find(n, nid):
     if n.get('id') == nid: return n
     for c in n.get('children', []):
@@ -91,7 +95,7 @@ try:
     check('Guides on again', pg.locator('#guides .ug').count() == 1 and guides(pg)['x'] == [250], guides(pg))
     pg.click('#preview'); pg.wait_for_timeout(200)
     check('no guides in preview', pg.locator('#guides .ug').count() == 0)
-    pg.click('#preview'); pg.wait_for_timeout(200)
+    pg.click('#pv-exit'); pg.wait_for_timeout(200)
     pg.click('#export-open'); pg.wait_for_timeout(300)
     check('guides not in the export', 'guide' not in pg.input_value('#exp-text').lower())
     pg.keyboard.press('Escape')
@@ -113,25 +117,25 @@ try:
     # --- bars: resize, keys, reset, max
     sl = rect(pg, '#split-left')
     drag(pg, sl[0] + 2, 500, sl[0] + 102, 500)
-    w = pg.evaluate("document.querySelector('.ed-left').getBoundingClientRect().width")
-    check('left bar resized by drag', abs(w - 340) <= 2, w)
+    w = pg.evaluate("document.querySelector('.ed-right').getBoundingClientRect().width")   # panel bar, now on the left
+    check('left bar resized by drag', abs(w - 480) <= 2, w)
     pg.focus('#split-right'); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(100)
-    w = pg.evaluate("document.querySelector('.ed-right').getBoundingClientRect().width")
-    check('right bar: arrow key widens', abs(w - 356) <= 2, w)
+    w = pg.evaluate("document.querySelector('.ed-left').getBoundingClientRect().width")   # picker bar, now on the right
+    check('right bar: arrow key widens', abs(w - 256) <= 2, w)
     sr_ = rect(pg, '#split-right')
     drag(pg, sr_[0] + 2, 500, 10, 500)
-    w = pg.evaluate("document.querySelector('.ed-right').getBoundingClientRect().width")
-    check('right bar: max half of the window', abs(w - 750) <= 2, w)
+    w = pg.evaluate("document.querySelector('.ed-left').getBoundingClientRect().width")
+    check('right bar: max (half window or room for the canvas)', abs(w - min(750, 1500 - 480 - 320 - 10)) <= 2, w)
     # --- sections
     pg.click('.sec[data-sec=add] .sec-t'); pg.wait_for_timeout(100)
     check('section closes', not pg.is_visible('#picker'))
     pg.reload(); pg.wait_for_timeout(500); pg.click('#load-sample'); pg.wait_for_timeout(500)
-    w = pg.evaluate("document.querySelector('.ed-left').getBoundingClientRect().width")
-    check('kept after reload: width, closed section, viewport', abs(w - 340) <= 2 and not pg.is_visible('#picker')
+    w = pg.evaluate("document.querySelector('.ed-right').getBoundingClientRect().width")
+    check('kept after reload: width, closed section, viewport', abs(w - 480) <= 2 and not pg.is_visible('#picker')
           and pg.input_value('#vp') == '-1' and pg.input_value('#vp-custom') == '555', (w, pg.input_value('#vp')))
     pg.dblclick('#split-left'); pg.wait_for_timeout(100)
-    w = pg.evaluate("document.querySelector('.ed-left').getBoundingClientRect().width")
-    check('double-click: default width', abs(w - 240) <= 2, w)
+    w = pg.evaluate("document.querySelector('.ed-right').getBoundingClientRect().width")
+    check('double-click: default width', abs(w - 380) <= 2, w)
     pg.click('.sec[data-sec=add] .sec-t'); pg.wait_for_timeout(100)
     check('section opens', pg.is_visible('#picker'))
     # --- page drop-down
@@ -168,7 +172,7 @@ try:
     # duplicate page keeps the guides
     p2.click('#page-dup'); p2.wait_for_timeout(400)
     nid = p2.input_value('#page-select')
-    check('duplicate page copies the guides', nid != 'p_home' and guides(p2, ) is not None and (doc(p2, 'pages/' + nid) or {}).get('guides') == {'x': [gx, 10000], 'y': [160, 10000]}, doc(p2, 'pages/' + nid))
+    check('duplicate page copies the guides', nid != 'p_home' and guides(p2, ) is not None and guides(p2, 'pages/' + nid) == {'x': [gx, 10000], 'y': [160, 10000]}, guides(p2, 'pages/' + nid))
     p2.select_option('#page-select', 'p_home'); p2.wait_for_timeout(300)
     # component view: no guides
     p2.click('#comp-list .lnk:has-text("Edit")'); p2.wait_for_timeout(300)
@@ -187,10 +191,10 @@ try:
     check('both bars at max: canvas area at least 320 px', ww >= 318, ww)
     check('no js errors (page 2)', not e2, e2)
     # --- hostile layout storage
-    pg.evaluate("() => localStorage.setItem('mini-ui:layout', JSON.stringify({left: 'x; width: 9999px', right: -4, closed: ['<b>', 1], viewport: 99999}))")
+    pg.evaluate("() => localStorage.setItem('mini-ui:layout-2', JSON.stringify({left: 'x; width: 9999px', right: -4, closed: ['<b>', 1], viewport: 99999}))")
     pg.reload(); pg.wait_for_timeout(700)
     w = pg.evaluate("[document.querySelector('.ed-left').getBoundingClientRect().width, document.querySelector('.ed-right').getBoundingClientRect().width]")
-    check('bad stored layout: defaults', abs(w[0] - 240) <= 2 and abs(w[1] - 340) <= 2 and pg.input_value('#vp') == '0', w)
+    check('bad stored layout: defaults', abs(w[0] - 240) <= 2 and abs(w[1] - 380) <= 2 and pg.input_value('#vp') == '0', w)
     check('no js errors', not errs, errs)
     b.close()
 except Exception as e:  # a crash is a failed check, after the checks so far

@@ -9,7 +9,7 @@ You can use Mini UI Designer in two modes:
 - **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Installation](#installation).
 - **Browser-only mode.** Open `artifact/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.1.0-dev (milestones M1 to M14). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
+Status: version 0.1.0-dev (milestones M1 to M18). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
 
 ## Screenshots
 
@@ -17,7 +17,7 @@ Screenshots of the page, made with headless Chrome from `tests/make_screenshots.
 
 ![The editor with the sample design: the page drop-down, the picker, the canvas with a selected button, and the inspector](docs/screenshots/editor-sample.png)
 
-*The sample design with two guide lines. Left: page drop-down, picker, blocks and components. Right: the tabs Inspect (here for the selected button), Layers, Style, Comments and Activity.*
+*The sample design with two guide lines. Left: the icon bar and the Inspect panel of the selected button. Right: the page drop-down, the element picker and the Library.*
 
 ![The Style tab: the rules for the type button and the class btn-primary, and the tokens](docs/screenshots/style-panel.png)
 
@@ -143,9 +143,13 @@ If the database is not available, the page starts in browser-only mode. The top 
 - **Inspect** edits the text and the other properties of the selection, its classes, and its position in a free frame. **Style** edits the rules and the tokens, or all style data as JSON.
 - **Free frames** place their children with x and y. Select the frame and set **Child x and width in** to px, or to % of the frame width. % follows the width of the viewport.
 - **Layout panel** (Inspect, for containers): direction, gap, padding, alignment and wrap. It writes into the class rule of the container, so the layout stays in the shared design.
-- **Left bar:** the page drop-down and its buttons, then **Add**, **Blocks**, **Components** and **Problems**. Click a section header to close or open it. **Right bar:** the tabs **Inspect**, **Layers**, **Style**, **Comments** and **Activity**.
-- **Layers** (tab in the right bar): double-click a layer to rename it. **Hide** and **Lock** appear on hover. The search box filters the layers.
-- **Blocks:** navbar, hero, form and card list. Click or drag them like elements. They bring their class rules.
+- **Left bar:** an icon bar (as in VS Code) for the panels **Inspect**, **Layers**, **Style**, **Guides**, **Comments** and **Activity**. **Right bar:** the page drop-down and its buttons, **Add** (search, groups, hover cards with a live preview), **Library** and **Problems**. Click a section header to close or open it. Press **?** for all keys.
+- **Layers:** a tree. Click ▸ to open or close a branch, drag a row to move the element, double-click or F2 to rename. Arrow keys move through the tree. The eye and lock icons hide and lock. The search box filters the layers.
+- **Library:** **Templates** insert a copy (built-in: navbar, hero, form, card list; your own: select an element, then **Save as template**). **Components** insert a linked instance; **Detach** in Inspect turns an instance into a plain copy.
+- **Guides panel:** add guides by value (240, 50% or 1/3) or with the presets ½ ⅓ ⅔ ¼ ¾. A % guide keeps its fraction at any viewport. Each guide has a color, a numeric field (↑ ↓ for fine steps) and Delete.
+- **Style:** colors have a swatch and a token chooser; drag the label of a number (for example padding) to change it. A value that the browser does not accept is not saved.
+- **Align:** select children of one free frame, then align or distribute them in Inspect. Hold **Alt** over another element to see the distances.
+- **Preview** fills the window. **Esc** or **Exit preview** ends it.
 - **Activity** lists the changes of Claude: a summary, what changed on each page, **Show** and **Undo this change**. Undo skips a document that changed later and says so.
 - **Free frames** snap to your guides and to the edges of the other children (with a guide line), else to an 8 px grid. Guides are saved with the page.
 - **Components:** select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages.
@@ -181,11 +185,12 @@ python3 tests/test_elements.py        # element types of data model 2, starter b
 python3 tests/test_canvas.py          # zoom, rulers, pan, snapping, changes of Claude, data model upgrade
 python3 tests/test_guides.py          # guides, viewport drop-down, bars, sections, page drop-down
 python3 tests/test_direct.py          # selection marks, resize, size fields, drag of the selection, marquee
+python3 tests/test_ux.py              # icon bar, picker, Library, Guides panel, Layers tree, style controls, align, preview, keys
 ```
 
 The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets the path of the browser.
 
-Last run (2026-11-29, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
+Last run (2026-11-29, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` and 73 of 73 in `test_ux.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
 ## Skill for Claude
 

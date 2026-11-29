@@ -13,13 +13,14 @@
   Data model and rules for Claude: claude/integration.md. Specification: docs/specification.md.
 -->
 <style>
+  [hidden] { display: none !important; }   /* the hidden attribute wins over display rules of the editor */
   /* The editor follows the system setting (prefers-color-scheme), or the viewer's data-theme. */
   :root {
     color-scheme: light dark;
     --ed-bg: light-dark(#f4f5f7, #15171b); --ed-panel: light-dark(#ffffff, #1d2026);
     --ed-canvas: light-dark(#e4e7ec, #0f1114); --ed-guide: light-dark(#d6198a, #ff5cb8);
-    --ed-sel: #1a6dff;   /* editor selection color, the same in light and dark */ --ed-sec: light-dark(#eef0f3, #262a31);
-    --ed-text: light-dark(#1f2328, #e6e8eb); --ed-muted: light-dark(#6a737d, #9aa3ad);
+    --ed-sel: #1660e8;   /* editor selection color, the same in light and dark; white text on it 5:1 */ --ed-sec: light-dark(#eef0f3, #262a31);
+    --ed-text: light-dark(#1f2328, #e6e8eb); --ed-muted: light-dark(#57606a, #a8b1bb);   /* 4.5:1 or more on panel and section backgrounds (WCAG 1.4.3) */
     --ed-line: light-dark(#d8dde3, #343941); --ed-input: light-dark(#ffffff, #15171b);
     --ed-accent: light-dark(#0e7c86, #3fb6c0); --ed-accent-bg: light-dark(#e3f3f4, #12363a);
     --ed-err: light-dark(#c62828, #ff7b7b); --ed-err-bg: light-dark(#fdf0f0, #3a1d1f);
@@ -41,13 +42,14 @@
   .btn { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 6px; padding: 3px 10px; }
   .btn:hover:not(:disabled) { border-color: var(--ed-accent); }
   .btn:disabled { opacity: .45; cursor: default; }
-  .btn[aria-pressed="true"] { border-color: var(--ed-accent); color: var(--ed-accent); background: var(--ed-accent-bg); }
+  .btn[aria-pressed="true"] { border-color: var(--ed-accent); color: var(--ed-accent); background: var(--ed-accent-bg); box-shadow: inset 0 0 0 1px var(--ed-accent); font-weight: 600; }
   .btn.primary { background: var(--ed-accent); border-color: var(--ed-accent); color: light-dark(#fff, #0b1f22); }
   .btn.danger { color: var(--ed-err); }
-  .btn.sm { padding: 1px 7px; font-size: 12px; }
+  .btn.sm { padding: 1px 7px; font-size: 12px; min-height: 24px; }
+  .btn { min-height: 28px; }   /* targets of at least 24 px (WCAG 2.5.8) */
   /* Small action buttons (.lnk) look like buttons; .lnk.link is a text link (a reference, not an action). */
   .lnk { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 5px; padding: 1px 7px;
-    color: var(--ed-text); font-size: 12px; line-height: 1.4; }
+    color: var(--ed-text); font-size: 12px; line-height: 1.4; min-height: 24px; min-width: 24px; }
   .lnk:hover:not(:disabled) { border-color: var(--ed-accent); color: var(--ed-accent); }
   .lnk.danger { color: var(--ed-err); }
   .lnk.link { border: 0; background: none; padding: 0 2px; color: var(--ed-accent); }
@@ -65,10 +67,15 @@
   #ro-banner { background: var(--ed-warn-bg); color: var(--ed-warn); }
   #comp-banner { background: var(--ed-comp-bg); color: var(--ed-comp); }
 
-  .ed-main { flex: 1; display: grid; min-height: 0;
-    grid-template-columns: var(--left-w, 240px) 5px minmax(0, 1fr) 5px var(--right-w, 340px); }
+  /* Left: the panel bar (icon bar and panels). Right: the picker bar (pages, add, library). */
+  .ed-main { flex: 1; display: grid; min-height: 0; grid-template-areas: "lb ls w rs rb";
+    grid-template-columns: var(--left-w, 380px) 5px minmax(0, 1fr) 5px var(--right-w, 240px); }
+  .ed-right { grid-area: lb; } #split-left { grid-area: ls; } .ed-work { grid-area: w; } #split-right { grid-area: rs; } .ed-left { grid-area: rb; }
   .ed-left, .ed-right { background: var(--ed-panel); overflow: auto; }
-  .ed-right { display: flex; flex-direction: column; }
+  .ed-right { display: grid; grid-template-columns: 44px minmax(0, 1fr); overflow: hidden; }
+  .panel-body { overflow: auto; min-width: 0; }
+  .panel-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted);
+    padding: 9px 12px; background: var(--ed-sec); border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; z-index: 1; }
   /* The splitters are the borders between the bars and the work area. */
   .ed-split { cursor: col-resize; background: linear-gradient(var(--ed-line), var(--ed-line)) center / 1px 100% no-repeat; touch-action: none; }
   .ed-split:hover, .ed-split:focus-visible, .ed-split.drag { background: var(--ed-accent); outline: none; }
@@ -87,23 +94,88 @@
     background: var(--ed-input); font-weight: 600; }
   .page-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   #layers-pane { padding: 8px 10px; }
+  .ed-work { position: relative; }
+  #mode-banner { position: absolute; z-index: 55; left: 50%; transform: translateX(-50%); bottom: 16px; background: var(--ed-text); color: var(--ed-panel);
+    font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.2); pointer-events: none; white-space: nowrap; }
+  #mode-banner[hidden] { display: none; }
+  #toast { position: fixed; z-index: 80; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center;
+    background: var(--ed-text); color: var(--ed-panel); padding: 8px 12px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.25); font-size: 13px; }
+  #toast[hidden] { display: none; }
+  #keys-dlg { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.35); display: grid; place-items: center; }
+  #keys-dlg[hidden] { display: none; }
+  .keys-box { width: min(620px, 94vw); max-height: 86vh; overflow: auto; }
+  .keys-grid { display: grid; grid-template-columns: minmax(120px, 42%) minmax(0, 1fr); gap: 4px 14px; font-size: 13px; margin: 6px 0 12px; }
+  .keys-grid kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--ed-line); border-radius: 4px; padding: 1px 5px; background: var(--ed-bg); justify-self: start; }
+  .keys-grid h4 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 12px; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
+  #canvas-host:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 4px; }
+  #toast .btn { background: transparent; color: inherit; border-color: currentColor; }
+  #pv-bar { display: none; align-items: center; gap: 12px; padding: 6px 12px; background: var(--ed-sec); border-bottom: 1px solid var(--ed-line); }
+  body.previewing #pv-bar { display: flex; }
+  body.previewing .ed-bar, body.previewing .ed-left, body.previewing .ed-right, body.previewing .ed-split,
+  body.previewing .ed-tools, body.previewing .ruler, body.previewing #comp-banner { display: none !important; }
+  body.previewing .ed-main { grid-template-areas: "w"; grid-template-columns: minmax(0, 1fr); }
   .row-btn { width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 6px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row-btn:hover { background: var(--ed-bg); }
   .row-btn[aria-current="true"] { background: var(--ed-accent-bg); color: var(--ed-accent); font-weight: 600; }
-  .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-  .pick { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 6px; padding: 5px 6px;
-    text-align: left; font-size: 12px; cursor: grab; touch-action: none; }
+  .picker, .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .pick { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 6px; padding: 5px 6px; min-height: 28px;
+    text-align: left; font-size: 12px; cursor: grab; touch-action: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+  .pick-search { width: 100%; border: 1px solid var(--ed-line); border-radius: 6px; padding: 5px 8px; margin-bottom: 6px; background: var(--ed-input); }
+  .pick-group { margin: 10px 2px 4px; font-size: 11px; font-weight: 700; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
+  .pick-group .meta { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .pick-group:first-child { margin-top: 2px; }
+  #tpl-list, #comp-list { list-style: none; margin: 4px 0 0; padding: 0; }
+  #pick-card { position: fixed; z-index: 70; width: 260px; background: var(--ed-panel); border: 1px solid var(--ed-line); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 10px; pointer-events: none; font-size: 12px; }
+  #pick-card[hidden] { display: none; }
+  .pc-title { font-weight: 700; font-size: 13px; } .pc-kind { color: var(--ed-muted); font-size: 11px; margin-bottom: 6px; }
+  .pc-preview { height: 130px; border: 1px solid var(--ed-line); border-radius: 6px; overflow: hidden; background: #fff; position: relative; }
+  .pc-desc { margin-top: 8px; line-height: 1.4; } .pc-props { margin-top: 6px; color: var(--ed-muted); font-size: 11px; }
   .pick:hover { border-color: var(--ed-accent); color: var(--ed-accent); }
   .hint { color: var(--ed-muted); font-size: 11px; margin: 6px 4px 0; }
   .comp-row { display: flex; align-items: center; gap: 2px; }
   .comp-row .pick { flex: 1; }
-  #layers .row-btn { font-size: 12px; padding: 2px 6px; }
+  .insp-head { margin: 10px 0 8px; } .insp-name { font-size: 15px; font-weight: 700; word-break: break-word; }
+  .act-groups { display: grid; gap: 6px; margin-bottom: 8px; }
+  .act-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .act-label { width: 58px; flex: none; font-size: 11px; color: var(--ed-muted); }
+  .act-group.del { padding-left: 62px; }
+  .icon-btn { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; }
+  .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .align-row { gap: 4px; }
+  .cs-det { margin: 4px 0 6px; } .cs-det summary { cursor: pointer; color: var(--ed-accent); font-size: 12px; }
+  .cs-diff { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; table-layout: fixed; }
+  .cs-diff td { border-top: 1px solid var(--ed-line); padding: 3px 4px; vertical-align: top; word-break: break-word; }
+  .cs-diff del { color: var(--ed-err); } .cs-diff ins { color: #16803c; text-decoration: none; }
+  .kv.decl { display: grid; grid-template-columns: 92px minmax(0, 1fr) 24px; gap: 6px; align-items: start; margin: 3px 0; }
+  .kv.decl.add { grid-template-columns: minmax(0, 1fr); } .kv.decl.add select[aria-label="Property"] { width: 100%; }
+  .kv.decl .k { padding-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .kv.decl .k.scrub { cursor: ew-resize; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .vc-box { display: block; min-width: 0; }
+  .vc { display: flex; gap: 4px; min-width: 0; align-items: center; }
+  .vc input[type=text] { flex: 1 1 auto; min-width: 0; }
+  .vc input[type=color] { flex: none; width: 28px; height: 26px; padding: 0; border: 1px solid var(--ed-line); border-radius: 4px; }
+  .vc select { flex: 0 1 96px; min-width: 64px; }
+  .vc .vc-tok { flex: none; width: 46px; min-width: 46px; padding: 0 2px; }
+  .vc input[aria-invalid=true] { border-color: var(--ed-err); }
+  .vc-err:empty { display: none; }
+  #layers .row-btn { font-size: 12px; padding: 3px 6px; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+  #layers .row-btn svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+  #layers .indent { flex: none; }
+  #layers .row-btn { min-height: 24px; }
+  #layers .twisty { flex: none; width: 24px; height: 24px; border: 0; background: none; color: var(--ed-muted); font-size: 11px; padding: 0; }
+  #layers .layer:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: -2px; }
+  #layers .layer.is-sel { background: var(--ed-accent-bg); border-radius: 4px; box-shadow: inset 2px 0 0 var(--ed-accent); }
+  #layers .layer.is-sel .row-btn { color: var(--ed-text); font-weight: 600; }
   #layers .lt { color: var(--ed-muted); }
   .layer { display: flex; align-items: center; gap: 2px; }
   .layer .row-btn { flex: 1; }
-  .layer .lyr { font-size: 11px; color: var(--ed-muted); visibility: hidden; flex: none; }
-  .layer:hover .lyr, .layer .lyr[aria-pressed="true"] { visibility: visible; }
+  .layer .lyr { font-size: 0; color: var(--ed-muted); opacity: .35; flex: none; width: 26px; height: 24px; display: grid; place-items: center; border: 0; background: none; }
+  .layer .lyr svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .layer:hover .lyr, .layer:focus-within .lyr, .layer .lyr[aria-pressed="true"] { opacity: 1; }
   .layer .lyr[aria-pressed="true"] { color: var(--ed-accent); }
   .layer.is-hidden .row-btn { opacity: .45; }
   .layer-search, .layer-rename { width: 100%; border: 1px solid var(--ed-line); border-radius: 6px; padding: 3px 6px; margin-bottom: 4px;
@@ -121,13 +193,14 @@
   .ed-tools .sep { flex: 1; }
   .vp-box { display: inline-flex; align-items: center; gap: 4px; }
   .vp-box select, .vp-box input { border: 1px solid var(--ed-line); border-radius: 6px; padding: 3px 6px; background: var(--ed-input); }
-  .vp-box select { width: 10.5em; }
+  .vp-box select { width: 9.5em; }
   .vp-box input { width: 72px; }
   .ed-scroll { flex: 1; overflow: auto; padding: 16px; background: var(--ed-canvas); }
+  #canvas-host { box-shadow: 0 0 0 1px var(--ed-line), 0 2px 14px rgba(0,0,0,.18); }
   #stage { position: relative; width: fit-content; margin: 0 auto; padding: 18px 0 0 18px; }
   #sizer { position: relative; }
   #canvas-host { position: absolute; top: 0; left: 0; transform-origin: 0 0; box-shadow: 0 1px 4px var(--ed-shadow); min-height: 400px; }
-  .ruler { position: absolute; color: var(--ed-muted); font-size: 9px; overflow: hidden; background-color: var(--ed-panel); }
+  .ruler { position: absolute; color: var(--ed-text); font-size: 10px; overflow: hidden; background-color: var(--ed-panel); }
   #ruler-top { top: 0; left: 18px; height: 18px; }
   #ruler-left { left: 0; top: 18px; width: 18px; }
   .ruler span { position: absolute; line-height: 1; }
@@ -139,6 +212,7 @@
   .mk { position: absolute; box-sizing: border-box; pointer-events: none; }
   .mk.sel { border: 2px solid var(--ed-sel); box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
   .mk.sel.multi { border-width: 1px; }
+  .mk.sel.inst { border-color: #7c3aed; } .mk-lab.inst { background: #7c3aed; }   /* a component instance, as in Figma */
   .mk.hov { border: 1px solid var(--ed-sel); box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
   .mk-lab { position: absolute; pointer-events: none; white-space: nowrap; background: var(--ed-sel); color: #fff;
     font: 600 11px/16px system-ui, sans-serif; padding: 0 6px; border-radius: 3px; transform: translateX(-50%); }
@@ -150,10 +224,26 @@
   #marquee { position: fixed; display: none; z-index: 45; pointer-events: none; border: 1px solid var(--ed-sel);
     background: color-mix(in srgb, var(--ed-sel) 12%, transparent); }
   .geo.size-geo { grid-template-columns: 1fr; }
+  .dist { position: absolute; background: #e5484d; pointer-events: none; }
+  .dist-lab { position: absolute; transform: translate(-50%, -50%); background: #e5484d; color: #fff; font: 600 10px/14px system-ui, sans-serif;
+    padding: 0 4px; border-radius: 3px; pointer-events: none; white-space: nowrap; }
+  #overflow-flag { position: absolute; z-index: 5; display: none; background: #e5484d; color: #fff; font: 600 11px/18px system-ui, sans-serif;
+    padding: 0 8px; border-radius: 4px; pointer-events: none; white-space: nowrap; }
   .size-row { display: flex; gap: 6px; } .size-row select { flex: 1 1 auto; min-width: 0; }
   .geo .size-row input[type=number] { flex: 0 0 96px; width: 96px; }
+  .geo .size-row input[type=number]:disabled { opacity: .5; background: transparent; }
   #guides { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
-  .ug { position: absolute; background: var(--ed-guide); pointer-events: auto; }
+  .ug { position: absolute; background: var(--gc, var(--ed-guide)); pointer-events: auto; }
+  .ug.hl { box-shadow: 0 0 0 2px var(--gc, var(--ed-guide)); }
+  .gp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+  .gp-add { display: flex; gap: 6px; } .gp-add input { flex: 1; min-width: 0; border: 1px solid var(--ed-line); border-radius: 6px; padding: 4px 6px; background: var(--ed-input); }
+  .gp-add input:invalid, .gp-row input:invalid { border-color: var(--ed-err); }
+  .gp-presets { display: flex; gap: 4px; margin: 6px 0; } .gp-presets .btn { min-width: 32px; }
+  .gp-list { list-style: none; margin: 4px 0 8px; padding: 0; }
+  .gp-row { display: grid; grid-template-columns: 12px 92px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 3px 0; }
+  .gp-row input { min-width: 0; border: 1px solid var(--ed-line); border-radius: 6px; padding: 3px 6px; background: var(--ed-input); }
+  .gp-row select { min-width: 0; border: 1px solid var(--ed-line); border-radius: 6px; padding: 2px 4px; background: var(--ed-input); }
+  .gp-sw { width: 12px; height: 12px; border-radius: 3px; background: var(--gc); }
   .ug.x { top: 0; bottom: 0; width: 1px; cursor: ew-resize; }
   .ug.y { left: 0; right: 0; height: 1px; cursor: ns-resize; }
   .ug::after { content: ''; position: absolute; inset: -1px; }   /* 3 px to grab: clicks next to it reach the canvas */
@@ -170,9 +260,17 @@
   .cs-items { margin: 4px 0; padding-left: 16px; font-size: 12px; }
   #empty { display: none; max-width: 420px; margin: 60px auto; text-align: center; color: var(--ed-muted); }
 
-  .tabs { display: flex; flex: none; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; background: var(--ed-sec); z-index: 1; }
-  .tabs button { flex: 1 1 auto; border: 0; background: none; padding: 9px 5px; font-size: 12px; white-space: nowrap; border-bottom: 2px solid transparent; color: var(--ed-muted); }
-  .tabs button[aria-selected="true"] { color: var(--ed-accent); border-bottom-color: var(--ed-accent); font-weight: 600; }
+  /* Icon bar as in VS Code: one icon for each panel, a bar on the left of the selected one. */
+  .tabs { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 0; overflow-y: auto;
+    background: var(--ed-sec); border-right: 1px solid var(--ed-line); }
+  .tabs button { position: relative; height: 40px; border: 0; background: none; color: var(--ed-muted);
+    font-size: 0; display: grid; place-items: center; border-left: 2px solid transparent; }
+  .tabs button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tabs button:hover { color: var(--ed-text); }
+  .tabs button[aria-selected="true"] { color: var(--ed-text); border-left-color: var(--ed-accent); background: var(--ed-panel); }
+  .tab-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    background: var(--ed-accent); color: #fff; font: 700 10px/16px system-ui, sans-serif; text-align: center; }
+  .tab-badge:empty { display: none; }
   .tab { padding: 10px 12px 20px; }
   .tab h3 { font-size: 12px; margin: 14px 0 6px; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
   .tab h3:first-child { margin-top: 2px; }
@@ -208,7 +306,7 @@
   .wait.user { background: var(--ed-accent-bg); color: var(--ed-accent); }
   .new-cm textarea, .cm textarea { width: 100%; min-height: 60px; border: 1px solid var(--ed-line); border-radius: 6px; padding: 6px; resize: vertical; background: var(--ed-input); }
   .seg { display: inline-flex; border: 1px solid var(--ed-line); border-radius: 6px; overflow: hidden; }
-  .seg button { border: 0; background: none; padding: 2px 10px; font-size: 12px; }
+  .seg button { border: 0; background: none; padding: 2px 10px; font-size: 12px; min-height: 26px; min-width: 26px; }
   .seg button[aria-pressed="true"] { background: var(--ed-accent-bg); color: var(--ed-accent); }
 
   #drop-line { position: fixed; display: none; background: var(--ed-pin); pointer-events: none; z-index: 50; border-radius: 2px; }
@@ -235,15 +333,15 @@
   .dlg-box input { width: 100%; border: 1px solid var(--ed-line); border-radius: 6px; padding: 6px 8px; margin-bottom: 12px; background: var(--ed-input); }
   .dlg-btns { display: flex; justify-content: flex-end; gap: 8px; }
 
-  @media (max-width: 1100px) {
-    .ed-main { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 38vh); }
+  @media (max-width: 900px) {
+    .ed-main { grid-template-areas: "w rb" "lb lb"; grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: minmax(0, 1fr) minmax(0, 38vh); }
     .ed-split { display: none; }
-    .ed-left { border-right: 1px solid var(--ed-line); }
-    .ed-right { grid-column: 1 / -1; border-top: 1px solid var(--ed-line); }
+    .ed-left { border-left: 1px solid var(--ed-line); }
+    .ed-right { border-top: 1px solid var(--ed-line); }
   }
   @media (max-width: 640px) {
-    .ed-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(360px, 1fr) auto; overflow: auto; }
-    .ed-left { max-height: 32vh; border-right: 0; border-bottom: 1px solid var(--ed-line); }
+    .ed-main { grid-template-areas: "rb" "w" "lb"; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(360px, 1fr) auto; overflow: auto; }
+    .ed-left { max-height: 32vh; border-left: 0; border-bottom: 1px solid var(--ed-line); }
   }
 </style>
 </head>
@@ -254,18 +352,80 @@
   <span class="ed-badge" id="mode">starting</span>
   <span id="status" role="status">Loading…</span>
   <span class="ed-bar-actions">
+    <button type="button" class="btn" id="keys-open" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
     <button type="button" class="btn" id="preview" aria-pressed="false" title="Click through the page links">Preview</button>
     <button type="button" class="btn primary" id="export-open" title="HTML and CSS files, or one prototype file">Export</button>
   </span>
 </header>
 <div id="ro-banner" class="banner" role="alert"></div>
+<div id="toast" role="status" hidden></div>
+<div id="keys-dlg" class="overlay" role="dialog" aria-modal="true" aria-labelledby="keys-title" hidden>
+  <div class="dlg-box keys-box" tabindex="-1"><h3 id="keys-title">Keyboard shortcuts</h3><div id="keys-list"></div>
+    <div class="dlg-btns"><button type="button" class="btn primary" id="keys-close">Close</button></div></div>
+</div>
+<div id="pv-bar" role="region" aria-label="Preview"><b>Preview</b><span id="pv-page"></span><span class="meta">Click links and buttons. Esc ends it.</span><button type="button" class="btn sm primary" id="pv-exit">Exit preview</button></div>
 <div id="comp-banner" class="banner">
   <span>Editing component <b id="comp-name"></b>. Changes apply to all pages.</span>
   <button type="button" class="btn sm" id="comp-rename">Rename</button>
   <button type="button" class="btn sm primary" id="comp-done">Done</button>
 </div>
 <div class="ed-main">
-  <aside class="ed-left" id="left-bar" aria-label="Pages and elements">
+  <aside class="ed-right" id="panel-bar" aria-label="Selection and design">
+    <div class="tabs" role="tablist" aria-orientation="vertical" aria-label="Panels">
+      <button type="button" role="tab" data-tab="inspect" aria-controls="panel" aria-selected="true" aria-label="Inspect" title="Inspect: the selected element">Inspect</button>
+      <button type="button" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-pane" aria-label="Layers" title="Layers: the element tree of the page">Layers</button>
+      <button type="button" role="tab" data-tab="style" aria-controls="panel" aria-selected="false" aria-label="Style" title="Style: tokens, types and classes">Style</button>
+      <button type="button" role="tab" data-tab="guides" aria-controls="guides-pane" aria-selected="false" aria-label="Guides" title="Guides: guide lines of the page">Guides</button>
+      <button type="button" role="tab" data-tab="comments" aria-controls="panel" aria-selected="false" aria-label="Comments" title="Comments">Comments <span id="cm-count" class="tab-badge"></span></button>
+      <button type="button" role="tab" data-tab="activity" aria-controls="panel" aria-selected="false" aria-label="Activity" title="Activity: changes of Claude">Activity <span id="cs-count" class="tab-badge"></span></button>
+    </div>
+    <div class="panel-body">
+      <div class="panel-title" id="panel-title">Inspect</div>
+      <div id="panel" class="tab" role="tabpanel"></div>
+      <div id="layers-pane" class="tab" role="tabpanel" aria-label="Layers" hidden>
+        <input type="search" id="layer-search" class="layer-search" placeholder="Search layers" aria-label="Search layers">
+        <div id="layers"></div>
+      </div>
+      <div id="guides-pane" class="tab" role="tabpanel" aria-label="Guides" hidden></div>
+    </div>
+  </aside>
+  <div class="ed-split" id="split-left" data-side="left" aria-controls="panel-bar" role="separator" aria-orientation="vertical" aria-label="Width of the left bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
+  <section class="ed-work">
+    <div id="mode-banner" role="status" hidden></div>
+    <div class="ed-tools" role="toolbar" aria-label="Canvas">
+      <span class="vp-box">
+        <select id="vp" aria-label="Viewport width" title="Width of the canvas"></select>
+        <input type="number" id="vp-custom" aria-label="Custom width in px" title="Custom width, 200 to 4000 px" min="200" max="4000" step="1" hidden>
+        <span id="vp-unit" class="meta" hidden>px</span>
+      </span>
+      <span class="seg" id="zoom" aria-label="Zoom">
+        <button type="button" data-z="-" title="Zoom out (Ctrl+wheel)">−</button>
+        <button type="button" data-z="1" id="zoom-val" title="100 %">100%</button>
+        <button type="button" data-z="+" title="Zoom in (Ctrl+wheel)">+</button>
+        <button type="button" data-z="fit" title="Fit the width">Fit</button>
+      </span>
+      <span class="sep"></span>
+      <button type="button" class="btn icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+      <button type="button" class="btn icon-btn" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+      <button type="button" class="btn" id="comment-mode" aria-pressed="false" title="Comment mode: click an element, or drag over an area (Esc: end)">Comment</button>
+      <button type="button" class="btn" id="show-guides" aria-pressed="true" title="Show guide lines. Add one: drag from a ruler, or double-click a ruler.">Guides</button>
+      <button type="button" class="btn" id="canvas-dark" aria-pressed="false" title="Show and style the design in dark mode">Dark</button>
+    </div>
+    <div class="ed-scroll">
+      <div id="empty">
+        <p>No design yet.</p>
+        <p>Ask Claude for a first draft (<code>/mini-ui new</code>), add a page, or load the sample design.</p>
+        <button type="button" class="btn primary" id="load-sample">Load sample design</button>
+      </div>
+      <div id="stage">
+        <div id="ruler-top" class="ruler" aria-hidden="true"></div>
+        <div id="ruler-left" class="ruler" aria-hidden="true"></div>
+        <div id="sizer"><div id="canvas-host" tabindex="0" role="application" aria-roledescription="design canvas" aria-label="Canvas. Tab and Shift+Tab: next or previous element. Enter: into a container or edit the text. Esc: the parent. ? lists all keys."></div><div id="guides" aria-hidden="true"></div><div id="marks" aria-hidden="true"></div><div id="overflow-flag" role="status"></div></div>
+      </div>
+    </div>
+  </section>
+  <div class="ed-split" id="split-right" data-side="right" aria-controls="picker-bar" role="separator" aria-orientation="vertical" aria-label="Width of the right bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
+  <aside class="ed-left" id="picker-bar" aria-label="Pages and elements">
     <section class="sec" data-sec="pages">
       <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-pages" aria-expanded="true">Page</button></h2>
       <div class="sec-b" id="sec-pages">
@@ -285,75 +445,31 @@
     <section class="sec" data-sec="add">
       <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-add" aria-expanded="true">Add</button></h2>
       <div class="sec-b" id="sec-add">
-        <div id="picker" class="picker"></div>
-        <p class="hint">Click: add after the selection. Drag: drop on the canvas.</p>
+        <input type="search" id="pick-search" class="pick-search" placeholder="Search elements and library" aria-label="Search elements and library">
+        <div id="picker" role="toolbar" aria-label="Elements" aria-orientation="horizontal"></div>
+        <p class="hint" id="pick-none" hidden>No element matches.</p>
+        <p class="hint">Click or Enter: add after the selection. Drag: drop on the canvas. Hover or focus: details.</p>
       </div>
     </section>
-    <section class="sec" data-sec="blocks">
-      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-blocks" aria-expanded="true">Blocks</button></h2>
-      <div class="sec-b" id="sec-blocks"><div id="blocks" class="picker"></div></div>
-    </section>
-    <section class="sec" data-sec="components">
-      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-components" aria-expanded="true">Components</button></h2>
-      <div class="sec-b" id="sec-components"><ul id="comp-list"></ul></div>
+    <section class="sec" data-sec="library">
+      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-library" aria-expanded="true">Library</button></h2>
+      <div class="sec-b" id="sec-library">
+        <h3 class="pick-group">Templates <span class="meta">insert a copy</span></h3>
+        <div id="blocks" class="picker"></div>
+        <ul id="tpl-list"></ul>
+        <h3 class="pick-group">Components <span class="meta">linked: edits change all</span></h3>
+        <ul id="comp-list"></ul>
+      </div>
     </section>
     <section class="sec" data-sec="problems">
       <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-problems" aria-expanded="true">Problems</button></h2>
       <div class="sec-b" id="sec-problems"><ul id="problems"></ul></div>
     </section>
   </aside>
-  <div class="ed-split" id="split-left" data-side="left" aria-controls="left-bar" role="separator" aria-orientation="vertical" aria-label="Width of the left bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
-  <section class="ed-work">
-    <div class="ed-tools" role="toolbar" aria-label="Canvas">
-      <span class="vp-box">
-        <select id="vp" aria-label="Viewport width" title="Width of the canvas"></select>
-        <input type="number" id="vp-custom" aria-label="Custom width in px" title="Custom width, 200 to 4000 px" min="200" max="4000" step="1" hidden>
-        <span id="vp-unit" class="meta" hidden>px</span>
-      </span>
-      <span class="seg" id="zoom" aria-label="Zoom">
-        <button type="button" data-z="-" title="Zoom out (Ctrl+wheel)">−</button>
-        <button type="button" data-z="1" id="zoom-val" title="100 %">100%</button>
-        <button type="button" data-z="+" title="Zoom in (Ctrl+wheel)">+</button>
-        <button type="button" data-z="fit" title="Fit the width">Fit</button>
-      </span>
-      <span class="sep"></span>
-      <button type="button" class="btn" id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
-      <button type="button" class="btn" id="redo" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
-      <button type="button" class="btn" id="comment-mode" aria-pressed="false" title="Comment mode: click an element, or drag over an area (Esc: end)">Comment</button>
-      <button type="button" class="btn" id="show-guides" aria-pressed="true" title="Show guide lines. Add one: drag from a ruler, or double-click a ruler.">Guides</button>
-      <button type="button" class="btn" id="canvas-dark" aria-pressed="false" title="Show and style the design in dark mode">Dark</button>
-    </div>
-    <div class="ed-scroll">
-      <div id="empty">
-        <p>No design yet.</p>
-        <p>Ask Claude for a first draft (<code>/mini-ui new</code>), add a page, or load the sample design.</p>
-        <button type="button" class="btn primary" id="load-sample">Load sample design</button>
-      </div>
-      <div id="stage">
-        <div id="ruler-top" class="ruler" aria-hidden="true"></div>
-        <div id="ruler-left" class="ruler" aria-hidden="true"></div>
-        <div id="sizer"><div id="canvas-host"></div><div id="guides" aria-hidden="true"></div><div id="marks" aria-hidden="true"></div></div>
-      </div>
-    </div>
-  </section>
-  <div class="ed-split" id="split-right" data-side="right" aria-controls="right-bar" role="separator" aria-orientation="vertical" aria-label="Width of the right bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
-  <aside class="ed-right" id="right-bar" aria-label="Selection and design">
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="inspect" aria-controls="panel" aria-selected="true">Inspect</button>
-      <button type="button" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-pane">Layers</button>
-      <button type="button" role="tab" data-tab="style" aria-controls="panel" aria-selected="false">Style</button>
-      <button type="button" role="tab" data-tab="comments" aria-controls="panel" aria-selected="false">Comments <span id="cm-count"></span></button>
-      <button type="button" role="tab" data-tab="activity" aria-controls="panel" aria-selected="false">Activity <span id="cs-count"></span></button>
-    </div>
-    <div id="panel" class="tab" role="tabpanel"></div>
-    <div id="layers-pane" class="tab" role="tabpanel" aria-label="Layers" hidden>
-      <input type="search" id="layer-search" class="layer-search" placeholder="Search layers" aria-label="Search layers">
-      <div id="layers"></div>
-    </div>
-  </aside>
 </div>
 <div id="drop-line"></div>
 <div id="marquee"></div>
+<div id="pick-card" role="tooltip" hidden><div class="pc-title"></div><div class="pc-kind"></div><div class="pc-preview"></div><div class="pc-desc"></div><div class="pc-props"></div></div>
 <div id="guide-tip" role="status"></div>
 <div id="guide-x" class="guide"></div>
 <div id="guide-y" class="guide"></div>
@@ -414,6 +530,7 @@ const LIMITS = Object.freeze({
   maxChangesetItems: 50, // documents in one changeset
   maxSummary: 2000,      // characters in a changeset summary
   maxGuides: 50,         // guide lines of a page, for each axis
+  maxTemplates: 200,     // own templates in ui/templates
   maxProblems: 200,      // shown problems
 });
 
@@ -428,6 +545,7 @@ const RE = Object.freeze({
   pageId: /^p_[a-z0-9]{1,20}$/,
   nodeId: /^[a-z0-9_-]{1,40}$/,
   compId: /^k_[a-z0-9]{1,20}$/,
+  tplId: /^t_[a-z0-9]{1,20}$/,
   commentId: /^c_[a-z0-9]{1,30}$/,
   className: /^[a-z][a-z0-9-]{0,39}$/,
   classKey: /^([a-z][a-z0-9-]{0,39})(:hover|:focus|:active)?$/,
@@ -593,7 +711,7 @@ const COMMENT_KINDS = ['note', 'change', 'question'];
 // Editor marks use !important: design values cannot contain "!", so the design cannot hide them.
 const CANVAS_BASE_CSS = `
   :host { display: block; }
-  .mui-root { position: relative; color-scheme: light; font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 400px; }
+  .mui-root { position: relative; color-scheme: light; font-family: system-ui, sans-serif; color: #111; background: #fff; min-height: 400px; overflow-x: clip; }   /* the viewport clips, as a screen; checkOverflow shows a label */
   .mui-root.mui-dark { color-scheme: dark; color: #e8e8e8; background: #121418; }
   .mui-root * { box-sizing: border-box; }
   .t-stack { display: flex; flex-direction: column; }
@@ -609,6 +727,8 @@ const CANVAS_BASE_CSS = `
   .mui-error { outline: 2px dashed #c62828; color: #c62828; background: #fdf0f0;
     font: 12px system-ui, sans-serif; padding: 4px 6px; }
   .mui-edit { user-select: none; -webkit-user-select: none; }
+  .mui-root.mui-edit > [data-node]:empty { min-height: 320px; display: flex; align-items: center; justify-content: center; }
+  .mui-root.mui-edit > [data-node]:empty::after { content: 'Empty page. Drag an element from Add, or click one to add it here.'; color: #6b7280; font: 14px system-ui, sans-serif; }
   .mui-edit :is(.t-stack, .t-row, .t-grid, .t-card, .t-nav, .t-list, .t-frame):empty {
     min-height: 48px; outline: 1px dashed #94a3b8; outline-offset: -1px; }
   .mui-edit .t-frame { outline: 1px dashed #cbd5e1; outline-offset: -1px; }
@@ -629,7 +749,7 @@ const CANVAS_BASE_CSS = `
 `;
 
 const DOC = Object.freeze({
-  schema: 'meta/schema', style: 'ui/style', components: 'ui/components', pages: 'ui/pages',
+  schema: 'meta/schema', style: 'ui/style', components: 'ui/components', pages: 'ui/pages', templates: 'ui/templates',
   page: id => 'pages/' + id, comments: 'comments', comment: id => 'comments/' + id,
   changesets: 'changesets', changeset: id => 'changesets/' + id,
 });
@@ -817,6 +937,35 @@ function cleanComponents(raw, errors) {
   return map;
 }
 
+// A raw node built back from a clean node (from cleanTree): only checked fields. Used to insert data
+// from the database (own templates) as a copy.
+function rawFromClean(n) {
+  const out = { id: n.id, type: n.type };
+  if (n.classes && n.classes.length) out.class = n.classes.join(' ');
+  if (isObj(n.props) && Object.keys(n.props).length) out.props = Object.assign({}, n.props);
+  if (n.name !== undefined) out.name = n.name;
+  if (n.hidden) out.hidden = true;
+  if (n.locked) out.locked = true;
+  if (n.size) out.size = Object.assign({}, n.size);
+  if (Array.isArray(n.children) && typeSpec(n.type) && typeSpec(n.type).container) out.children = n.children.map(rawFromClean);
+  return out;
+}
+
+// Own templates of the user (M15): { items: { t_<id>: { name, root } } }. A template inserts a copy.
+function cleanTemplates(raw, errors) {
+  const map = new Map();
+  if (raw === null || raw === undefined) return map;
+  if (!isObj(raw) || !isObj(raw.items)) { errors.push(DOC.templates + ': no items object'); return map; }
+  for (const [id, c] of Object.entries(raw.items)) {
+    if (!RE.tplId.test(id)) { errors.push(DOC.templates + ': bad template id'); continue; }
+    if (!isObj(c)) { errors.push(DOC.templates + ' › ' + id + ': not an object'); continue; }
+    const root = cleanTree(c.root, DOC.templates + ' › ' + id, errors);
+    if (root) map.set(id, { name: cleanName(c.name, id), root, raw: rawFromClean(root) });
+    if (map.size >= LIMITS.maxTemplates) break;
+  }
+  return map;
+}
+
 function cleanPageIndex(raw, errors) {
   const list = [];
   if (raw === null || raw === undefined) return list;
@@ -832,7 +981,23 @@ function cleanPageIndex(raw, errors) {
   return list;
 }
 
-// Guide lines of a page: { x: [CSS px from the left], y: [CSS px from the top] }, whole numbers, sorted, no doubles.
+// Guide lines of a page: { x: [guide], y: [guide] }. A guide: a whole number of CSS px (older form),
+// { px: int } or { pct: number 0..100 } (a fraction of the canvas width for x, of the page height for y),
+// with an optional color from GUIDE_COLORS. No doubles. The order is kept.
+const GUIDE_COLORS = Object.freeze({ magenta: '#d6198a', cyan: '#0891b2', green: '#16a34a', orange: '#ea580c', purple: '#7c3aed', red: '#dc2626' });
+const GUIDE_DEFAULT_COLOR = 'magenta';
+function cleanGuide(g) {
+  if (Number.isInteger(g)) return g >= 0 && g <= LIMITS.maxGeom_px ? { px: g, color: GUIDE_DEFAULT_COLOR } : null;
+  if (!isObj(g)) return null;
+  const keys = Object.keys(g);
+  if (keys.some(k => !['px', 'pct', 'color'].includes(k))) return null;
+  const color = g.color === undefined ? GUIDE_DEFAULT_COLOR : (typeof g.color === 'string' && own(GUIDE_COLORS, g.color) ? g.color : null);
+  if (!color) return null;
+  if (own(g, 'px') && !own(g, 'pct') && Number.isInteger(g.px) && g.px >= 0 && g.px <= LIMITS.maxGeom_px) return { px: g.px, color };
+  if (own(g, 'pct') && !own(g, 'px') && typeof g.pct === 'number' && Number.isFinite(g.pct) && g.pct >= 0 && g.pct <= 100) return { pct: Math.round(g.pct * 100) / 100, color };
+  return null;
+}
+const guideKey = g => (g.px !== undefined ? 'px' + g.px : 'pct' + g.pct);
 function cleanGuides(raw, where, errors) {
   const out = { x: [], y: [] };
   if (raw === undefined) return out;
@@ -841,18 +1006,21 @@ function cleanGuides(raw, where, errors) {
     const v = own(raw, axis) ? raw[axis] : undefined;
     if (v === undefined) continue;
     if (!Array.isArray(v)) { errors.push(where + ': guides.' + axis + ' must be a list'); continue; }
-    const ok = v.filter(n => Number.isInteger(n) && n >= 0 && n <= LIMITS.maxGeom_px);
-    if (ok.length !== v.length) errors.push(where + ': guides.' + axis + ': bad value (whole numbers 0 to ' + LIMITS.maxGeom_px + ')');
-    out[axis] = [...new Set(ok)].sort((a, b) => a - b).slice(0, LIMITS.maxGuides);
+    const ok = v.map(cleanGuide).filter(Boolean);
+    if (ok.length !== v.length) errors.push(where + ': guides.' + axis + ': bad value (px 0 to ' + LIMITS.maxGeom_px + ', pct 0 to 100, color one of ' + Object.keys(GUIDE_COLORS).join(', ') + ')');
+    const seen = new Set();
+    out[axis] = ok.filter(g => { const k = guideKey(g); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, LIMITS.maxGuides);
     if (ok.length > LIMITS.maxGuides) errors.push(where + ': guides.' + axis + ': more than ' + LIMITS.maxGuides);
   }
   return out;
 }
+// The stored form: { px } or { pct }, color only when it is not the default.
+const storeGuide = g => Object.assign(g.px !== undefined ? { px: g.px } : { pct: g.pct }, g.color && g.color !== GUIDE_DEFAULT_COLOR ? { color: g.color } : {});
 
 const cleanStr = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
 
 // Database paths that a changeset may name: the design documents only, never comments or changesets.
-const isDesignPath = p => typeof p === 'string' && (p === DOC.schema || p === DOC.style || p === DOC.components ||
+const isDesignPath = p => typeof p === 'string' && (p === DOC.schema || p === DOC.style || p === DOC.components || p === DOC.templates ||
   p === DOC.pages || (p.startsWith('pages/') && RE.pageId.test(p.slice(6))));
 
 // Returns a clean changeset, or null. See claude/integration.md, section 10.
@@ -1170,6 +1338,68 @@ function exportDesign(docs) {
 <script>
 'use strict';
 {
+// Picker groups and the text of the hover cards (M15).
+const PICK_GROUPS = [
+  ['Layout', ['stack', 'row', 'grid', 'frame', 'card', 'nav', 'list', 'modal']],
+  ['Content', ['heading', 'text', 'link', 'image', 'divider', 'badge', 'icon', 'table', 'tabs']],
+  ['Forms', ['button', 'input', 'select', 'textarea', 'checkbox', 'radio', 'toggle', 'themeswitch']],
+];
+const PICK_INFO = {
+  stack: 'Puts its children below each other (a vertical flex box). The base of most layouts.',
+  row: 'Puts its children next to each other (a horizontal flex box), for example buttons or a toolbar.',
+  grid: 'Puts its children in columns of the same width. Set the number of columns in Inspect.',
+  frame: 'Free placement: each child has its own x and y. For dashboards, mockups and overlaps.',
+  card: 'A box with padding, border and shadow for a group of content.',
+  nav: 'A row of links for navigation (an HTML nav element).',
+  list: 'A list of items (an HTML ul). Each child becomes one item.',
+  modal: 'A dialog box with a title. Put the content of the dialog into it.',
+  heading: 'A title of levels 1 to 6 (h1 to h6). Use one level 1 heading on each page.',
+  text: 'A paragraph of text.',
+  link: 'A text link. In Inspect, link it to a page; Preview follows it.',
+  image: 'A placeholder for a picture, with alt text. The export keeps the placeholder.',
+  divider: 'A horizontal line between parts.',
+  badge: 'A small label, for example "New" or a count.',
+  icon: 'A small line icon from the built-in set, with an accessible name.',
+  table: 'Rows and columns of data. One line for each row, cells with "|"; the first row is the header.',
+  tabs: 'A row of tabs, one of them active.',
+  button: 'A button. In Inspect, link it to a page; Preview follows it.',
+  input: 'A one-line text field with a label (text, email, password, number, search).',
+  select: 'A drop-down list with options, one for each line.',
+  textarea: 'A text field with several lines.',
+  checkbox: 'A box to tick, with a label.',
+  radio: 'One choice of a group. Radios with the same group name exclude each other.',
+  toggle: 'An on/off switch with a label.',
+  themeswitch: 'Switches the design between light and dark mode (in Preview and in the export).',
+};
+const BLOCK_INFO = {
+  Navbar: 'A top bar with a brand name, links and a theme switch.',
+  Hero: 'A large headline, one sentence and two buttons.',
+  Form: 'A sign-in card with email, password, a checkbox and a button.',
+  'Card list': 'Three cards in a grid, each with a picture, a title, a text and a button.',
+};
+// Small type icons of the picker: own simple drawings (MIT, this project), 24 x 24, stroke only.
+const PICK_ICONS = {
+  stack: ['M5 5h14v4H5z', 'M5 10.5h14v4H5z', 'M5 16h14v3H5z'], row: ['M4 5h4v14H4z', 'M10 5h4v14h-4z', 'M16 5h4v14h-4z'],
+  grid: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'], frame: ['M4 4h16v16H4z', 'M8 9h5v4H8z', 'M12 14h5v3h-5z'],
+  card: ['M4 5h16v14H4z', 'M7 9h10', 'M7 13h6'], nav: ['M3 12h3', 'M10 12h4', 'M18 12h3'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01'],
+  modal: ['M4 5h16v14H4z', 'M4 9h16', 'M15 7h2'], heading: ['M6 5v14', 'M18 5v14', 'M6 12h12'], text: ['M4 7h16', 'M4 12h16', 'M4 17h10'],
+  link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
+  image: ['M4 5h16v14H4z', 'M4 16l5-5 4 4 2-2 5 5', 'M15 9h.01'], divider: ['M3 12h18'], badge: ['M5 8h14a4 4 0 0 1 0 8H5a4 4 0 0 1 0-8z'],
+  icon: ['M12 4l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 16.3 7 19l1.2-5.6L4 9.6 9.6 9z'], table: ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14'],
+  tabs: ['M4 9h16v10H4z', 'M4 9V6h6v3', 'M10 6h6v3'], button: ['M4 8h16v8H4z', 'M9 12h6'], input: ['M4 8h16v8H4z', 'M8 10v4'],
+  select: ['M4 8h16v8H4z', 'M14 11l2 2 2-2'], textarea: ['M4 5h16v14H4z', 'M7 9h10', 'M7 13h10'], checkbox: ['M5 5h14v14H5z', 'M8 12l3 3 5-6'],
+  radio: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'], toggle: ['M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z', 'M16 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'],
+  themeswitch: ['M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z'], template: ['M4 4h16v6H4z', 'M4 13h7v7H4z', 'M14 13h6v7h-6z'],
+  component: ['M12 3l4 4-4 4-4-4z', 'M12 13l4 4-4 4-4-4z', 'M7 8l4 4-4 4-4-4z', 'M17 8l4 4-4 4-4-4z'],
+};
+function strokeIcon(paths) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths || []) { const pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); svg.appendChild(pth); }
+  return svg;
+}
+
 // ================================================================ DOM helpers
 
 const $ = sel => document.querySelector(sel);
@@ -1534,7 +1764,9 @@ const state = {
   tab: 'inspect',
   preview: false,
   canvasDark: false,        // the design is shown in dark mode (per viewer)
+  altDown: false,           // Alt held: distance readouts
   showGuides: true,         // guide lines shown and used for snapping (per viewer)
+  collapsed: new Set(),     // closed rows of the Layers tree (per viewer, not saved)
   viewport_px: 0,           // 0 = fill the work area
   zoom: 1,                  // scale of the canvas (1 = 100 %)
   spaceDown: false,         // Space is held: a drag on the canvas pans
@@ -1675,7 +1907,7 @@ function setLocal(path, data) {
 // Change one document. mutate(draft) changes the draft in place, or returns a new document,
 // or returns false to cancel. opts: { undo: false } for no undo entry, { merge: key } to merge nudges.
 // The shared documents must be loaded before any edit: "missing" and "not loaded yet" differ.
-const SHARED_DOCS = [DOC.schema, DOC.style, DOC.components, DOC.pages];
+const SHARED_DOCS = [DOC.schema, DOC.style, DOC.components, DOC.pages, DOC.templates];
 const loaded = () => !!state.store && state.commentsLoaded && SHARED_DOCS.every(p => state.docs[p] !== undefined);
 
 function editDoc(path, mutate, opts) {
@@ -1854,9 +2086,14 @@ function addByClick(node) {
   const root = targetTreeRaw();
   if (!isObj(root)) { setStatus('Select or add a page first.', true); return; }
   const f = state.sel ? findRaw(root, state.sel) : null;
+  state.scrollToSel = true;   // the next render scrolls the new element into view
   if (f && isContainerRaw(f.node)) insertNode(f.node.id, { before: null }, node);
   else if (f && f.parent) insertNode(f.parent.id, { after: f.node.id }, node);
-  else insertNode(root.id, { before: null }, node);
+  else {
+    // No selection: the last container of the page that is not a free frame (the main content), else the root.
+    const main = Array.isArray(root.children) ? root.children.filter(c => isContainerRaw(c) && c.type !== 'frame' && !c.locked).pop() : null;
+    insertNode(main ? main.id : root.id, { before: null }, node);
+  }
 }
 
 // ---------------------------------------------------------------- selection (M8)
@@ -1879,13 +2116,32 @@ function deleteSelected() {
   if (ids.includes(root.id)) { setStatus('The root element cannot be deleted.', true); return; }
   const f = findRaw(root, state.sel);
   const parentId = f && f.parent ? f.parent.id : null;
-  editTree(r => {
+  const ok = editTree(r => {
     let n = 0;
     for (const id of ids) { const g = findRaw(r, id); if (g && g.parent) { g.parent.children.splice(g.index, 1); n++; } }
     if (!n) return false;
   });
+  if (!ok) return;
   state.sel = parentId;
   state.multi = parentId ? [parentId] : [];
+  if (document.activeElement === document.body || !document.activeElement) $('#canvas-host').focus({ preventScroll: true });   // keyboard users keep their place
+  // Undo in the message undoes this delete only while it is the last step.
+  const entry = undoStack[undoStack.length - 1];
+  toast(ids.length === 1 ? 'Deleted 1 element.' : 'Deleted ' + ids.length + ' elements.', 'Undo', () => {
+    if (undoStack[undoStack.length - 1] === entry) undo();
+    else setStatus('Other changes came after the delete: use Undo in the toolbar.', true);
+  });
+}
+
+// A short message with one action, for example "Deleted · Undo". It goes away after a few seconds.
+const TOAST_ms = 6000;
+let toastTimer = null;
+function toast(text, actionLabel, action) {
+  const t = $('#toast');
+  t.replaceChildren(h('span', null, text), actionLabel ? h('button', { type: 'button', class: 'btn sm', onclick: () => { t.hidden = true; action(); } }, actionLabel) : null);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, TOAST_ms);
 }
 
 const DUP_OFFSET_px = 16;   // a duplicate or a paste in a frame is placed this far right and down
@@ -1918,13 +2174,16 @@ function duplicateSelected() {
 
 // Common viewport widths (CSS px). 0 = fill the work area; -1 = custom width.
 const VIEWPORTS = Object.freeze([
-  [0, 'Fill'], [320, '320 px · small phone'], [360, '360 px · phone'], [375, '375 px · phone'], [390, '390 px · phone'],
-  [414, '414 px · large phone'], [768, '768 px · tablet'], [1024, '1024 px · tablet landscape'],
+  [0, 'Fill'], [320, '320 px · phone S'], [360, '360 px · phone'], [375, '375 px · phone'], [390, '390 px · phone'],
+  [414, '414 px · phone L'], [768, '768 px · tablet'], [1024, '1024 px · tablet L'],
   [1280, '1280 px · laptop'], [1440, '1440 px · desktop'], [1920, '1920 px · full HD'], [-1, 'Custom…']]);
 const VIEWPORT_MIN_px = 200;    // smaller is not useful for a page design
 const VIEWPORT_MAX_px = 4000;   // above 4K width
-const LAYOUT_KEY = 'mini-ui:layout';   // per viewer: bar widths, closed sections, viewport
-const BAR_DEFAULT_px = Object.freeze({ left: 240, right: 340 });
+const LAYOUT_KEY = 'mini-ui:layout-2';   // -2: the bars changed sides in M15; older widths do not apply   // per viewer: bar widths, closed sections, viewport
+const BAR_DEFAULT_px = Object.freeze({ left: 380, right: 240 });   // left: panels with the 44 px icon bar; right: picker
+const BAR_DEFAULT_NARROW_px = Object.freeze({ left: 320, right: 210 });   // windows below NARROW_WINDOW_px
+const NARROW_WINDOW_px = 1280;
+const barDefault = side => (window.innerWidth < NARROW_WINDOW_px ? BAR_DEFAULT_NARROW_px : BAR_DEFAULT_px)[side];
 const BAR_MIN_px = 200;
 const BAR_MAX_FRACTION = 0.5;   // of the window width
 const BAR_KEY_STEP_px = 16;     // arrow keys on a splitter
@@ -2218,7 +2477,7 @@ function duplicatePage(id) {
   const nid = 'p_' + rand(6);
   transact(() => {
     const g = cleanGuides(src.guides, '', []);
-    editDoc(DOC.page(nid), () => Object.assign({ root: clone(src.root), rev: 1, by: 'user', at: nowUtc() }, g.x.length || g.y.length ? { guides: g } : {}));
+    editDoc(DOC.page(nid), () => Object.assign({ root: clone(src.root), rev: 1, by: 'user', at: nowUtc() }, g.x.length || g.y.length ? { guides: { x: g.x.map(storeGuide), y: g.y.map(storeGuide) } } : {}));
     editDoc(DOC.pages, idx => {
       if (!isObj(idx) || !Array.isArray(idx.order)) return false;
       idx.items = isObj(idx.items) ? idx.items : {};
@@ -2284,6 +2543,80 @@ async function makeComponent() {
       state.sel = inst.id;
     });
   });
+}
+
+// ---------------------------------------------------------------- templates and detach (M15)
+
+async function saveAsTemplate() {
+  if (!loaded() || state.readOnly) { setStatus(state.readOnly ? 'Read-only.' : 'Still loading.', true); return; }
+  const root = targetTreeRaw();
+  const f = root && state.sel ? findRaw(root, state.sel) : null;
+  if (!f || !f.parent) return;
+  if (state.view.templates.size >= LIMITS.maxTemplates) { setStatus('At most ' + LIMITS.maxTemplates + ' templates.', true); return; }
+  const name = await ask({ title: 'Save as template', text: 'Name of the template (in Library › Templates):', input: (typeof f.node.name === 'string' && f.node.name) || f.node.type, ok: 'Save' });
+  if (name === null) return;
+  const tid = 't_' + rand(6);
+  const troot = clone(f.node);
+  setPlacement(troot, null, null, f.parent);   // no frame position in a template
+  editDoc(DOC.templates, doc => {
+    doc = isObj(doc) ? doc : {};
+    doc.items = isObj(doc.items) ? doc.items : {};
+    doc.items[tid] = { name: cleanName(name, tid), root: troot };
+    return doc;
+  });
+  toast('Template "' + cleanName(name, tid) + '" saved in the Library.', 'Show', () => {
+    const t = document.querySelector('.sec[data-sec=library] .sec-t');
+    if (t && t.getAttribute('aria-expanded') === 'false') t.click();
+    const el = [...document.querySelectorAll('#tpl-list .pick')].find(b => b.textContent === cleanName(name, tid));
+    if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+  });
+}
+
+async function deleteTemplate(tid) {
+  const t = state.view.templates.get(tid);
+  if (!t) return;
+  if (!await ask({ title: 'Delete template', text: 'Delete the template "' + t.name + '"? The elements made from it stay. Undo can restore it.', ok: 'Delete' })) return;
+  editDoc(DOC.templates, doc => {
+    if (!isObj(doc) || !isObj(doc.items) || !own(doc.items, tid)) return false;
+    delete doc.items[tid];
+  });
+}
+
+async function renameTemplate(tid) {
+  const t = state.view.templates.get(tid);
+  if (!t) return;
+  const name = await ask({ title: 'Rename template', text: 'New name:', input: t.name, ok: 'Rename' });
+  if (name === null) return;
+  editDoc(DOC.templates, doc => {
+    if (!isObj(doc) || !isObj(doc.items) || !own(doc.items, tid) || !isObj(doc.items[tid])) return false;
+    doc.items[tid].name = cleanName(name, tid);
+  });
+}
+
+// Replace an instance by a plain copy of its component (new ids). Its frame place and size stay.
+function detachInstance(id) {
+  const root = targetTreeRaw();
+  const f = root ? findRaw(root, id) : null;
+  const cdoc = state.docs[DOC.components];
+  const ref = f && isObj(f.node.props) ? f.node.props.ref : null;
+  const craw = isObj(cdoc) && isObj(cdoc.items) && typeof ref === 'string' && own(cdoc.items, ref) && isObj(cdoc.items[ref]) ? cdoc.items[ref].root : null;
+  if (!f || !f.parent || f.node.type !== 'instance' || !isObj(craw)) { setStatus('The component of this instance is missing.', true); return; }
+  editTree(r => {
+    const g = findRaw(r, id);
+    if (!g || !g.parent) return false;
+    const copy = withNewIds(clone(craw), idsOf(r));
+    const p = isObj(g.node.props) ? g.node.props : {};
+    if (g.parent.type === 'frame') {
+      copy.props = isObj(copy.props) ? copy.props : {};
+      for (const k of Object.keys(FRAME_CHILD_PROPS)) if (p[k] !== undefined && !own(typeSpec(copy.type) ? typeSpec(copy.type).props : {}, k)) copy.props[k] = p[k];
+    }
+    if (isObj(g.node.size)) copy.size = clone(g.node.size);
+    if (typeof g.node.name === 'string') copy.name = g.node.name;
+    g.parent.children.splice(g.index, 1, copy);
+    state.sel = copy.id;
+    state.multi = [copy.id];
+  });
+  setStatus('Detached: the copy no longer follows the component.');
 }
 
 function editComponent(kid) {
@@ -2408,6 +2741,7 @@ function renderAll() {
   const style = compileStyle(state.docs[DOC.style]);
   errors.push(...style.errors);
   const components = cleanComponents(state.docs[DOC.components], errors);
+  const templates = cleanTemplates(state.docs[DOC.templates], errors);
   const pages = cleanPageIndex(state.docs[DOC.pages], errors);
   const comments = [];
   for (const [id, d] of state.comments) {
@@ -2464,7 +2798,7 @@ function renderAll() {
   if (!state.sel) state.multi = [];
   else if (!state.multi.includes(state.sel)) state.multi = [state.sel];
 
-  state.view = { style, components, pages, comments, tree, errors, applied, guides };
+  state.view = { style, components, pages, comments, tree, errors, applied, guides, templates };
 
   const cb = $('#comp-banner');
   cb.style.display = t && t.kind === 'comp' ? 'flex' : 'none';
@@ -2479,10 +2813,13 @@ function renderAll() {
   $('#undo').disabled = state.readOnly || !undoStack.length;
   $('#redo').disabled = state.readOnly || !redoStack.length;
   $('#preview').setAttribute('aria-pressed', String(state.preview));
+  if (state.preview) { const pg = state.view.pages.find(p => p.id === state.pageId); $('#pv-page').textContent = pg ? pg.name : ''; }
   $('#canvas-dark').setAttribute('aria-pressed', String(state.canvasDark));
   const open = comments.filter(c => c.page === targetId() && c.status === 'open').length;
-  $('#cm-count').textContent = open ? '(' + open + ')' : '';
-  $('#cs-count').textContent = state.view.applied ? '(' + state.view.applied + ')' : '';
+  $('#cm-count').textContent = open ? String(Math.min(open, 99)) : '';
+  $('#cs-count').textContent = state.view.applied ? String(Math.min(state.view.applied, 99)) : '';
+  $('[data-tab=comments]').setAttribute('aria-label', 'Comments' + (open ? ', ' + open + ' open' : ''));
+  $('[data-tab=activity]').setAttribute('aria-label', 'Activity' + (state.view.applied ? ', ' + state.view.applied + ' changes' : ''));
 }
 
 function renderPageList() {
@@ -2513,20 +2850,34 @@ function renderPageList() {
   $('#page-del').disabled = off;
 }
 
+// Library (M15): built-in templates (BLOCKS, built once), own templates and components (from the design).
 function renderCompList() {
+  const q = pickQuery();
+  const tl = $('#tpl-list');
+  tl.replaceChildren();
+  for (const [tid, t] of state.view.templates) {
+    if (q && !t.name.toLowerCase().includes(q)) continue;
+    const pick = pickButton('template', t.name, 'Your template "' + t.name + '"', () => ({ kind: 'new', label: t.name, node: clone(t.raw) }),
+      { kind: 'Own template · inserts a copy', desc: 'Saved with "Save as template". It inserts a copy that does not follow later changes.', node: () => clone(t.raw) });
+    tl.append(h('li', { class: 'comp-row' }, pick,
+      h('button', { type: 'button', class: 'lnk', disabled: state.readOnly, onclick: () => renameTemplate(tid) }, 'Rename'),
+      h('button', { type: 'button', class: 'lnk danger', disabled: state.readOnly, onclick: () => deleteTemplate(tid) }, 'Delete')));
+  }
+  for (const b of $('#blocks').children) b.hidden = !!q && !b.dataset.search.includes(q);
   const ul = $('#comp-list');
   ul.replaceChildren();
   const { components } = state.view;
-  if (!components.size) ul.append(h('li', { class: 'hint' }, 'None. Select an element, then "Make component".'));
+  if (!components.size) ul.append(h('li', { class: 'hint' }, 'None. Select an element, then "Make component" in Inspect.'));
   for (const [kid, c] of components) {
-    const pick = h('button', { type: 'button', class: 'pick', title: 'Click or drag to place "' + c.name + '"' }, c.name);
+    if (q && !c.name.toLowerCase().includes(q)) continue;
     const node = () => ({ id: 'x', type: 'instance', props: { ref: kid } });
-    pick.addEventListener('pointerdown', e => startPress(e, { kind: 'new', label: c.name, node: node() }));
-    pick.addEventListener('click', e => { if (e.detail === 0 && !state.readOnly && !state.preview) addByClick(node()); });
+    const pick = pickButton('component', c.name, 'Component "' + c.name + '"', () => ({ kind: 'new', label: c.name, node: node() }),
+      { kind: 'Component · linked instance', desc: 'An instance stays linked: edit the component, and all instances change. "Detach" makes a plain copy.', node });
     ul.append(h('li', { class: 'comp-row' }, pick,
       h('button', { type: 'button', class: 'lnk', onclick: () => editComponent(kid) }, 'Edit'),
       h('button', { type: 'button', class: 'lnk danger', onclick: () => deleteComponent(kid) }, 'Delete')));
   }
+  updatePickNone();
 }
 
 function nodeLabel(n) {
@@ -2537,14 +2888,25 @@ function nodeLabel(n) {
   return s.length > 28 ? s.slice(0, 27) + '…' : s;
 }
 
+// Layers tree (M15): collapse, type icons, Hide and Lock, drag to reorder, arrow keys (ARIA tree).
+const LAYER_ICONS = { eye: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
+  eyeOff: ['M3 3l18 18', 'M10.6 6.1A10 10 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.7', 'M6.5 7.6C3.9 9.3 2 12 2 12s4 6 10 6a9.7 9.7 0 0 0 4.3-1'],
+  lock: ['M6 11h12v9H6z', 'M8 11V8a4 4 0 0 1 8 0v3'], unlock: ['M6 11h12v9H6z', 'M8 11V8a4 4 0 0 1 7.5-2'] };
+let layerFocus = null;   // the id of the row with the Tab stop
+let layerDrag = null;    // { id, y0, active, target }
+
 function renderLayers() {
   const box = $('#layers');
   if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // a rename is open
+  const hadFocus = box.contains(document.activeElement);
   box.replaceChildren();
+  box.setAttribute('role', 'tree');
+  box.setAttribute('aria-label', 'Layers');
+  box.setAttribute('aria-multiselectable', 'true');
   const { tree } = state.view;
   if (!tree) return;
   const q = state.layerQuery.trim().toLowerCase();
-  // With a search: the matching layers and their parents.
+  // With a search: the matching layers and their parents (collapsed parents open).
   const show = new Set();
   const match = n => !q || (n.type + ' ' + (n.name || '') + ' ' + nodeLabel(n) + ' ' + n.id).toLowerCase().includes(q);
   const mark = (n, path) => {
@@ -2554,26 +2916,130 @@ function renderLayers() {
     return any;
   };
   mark(tree, []);
+  // The parents of the selection open, so the selected row is visible.
+  const selPath = new Set();
+  if (state.sel) { const walkP = (n, path) => { if (n.id === state.sel) { for (const p of path) selPath.add(p); return true; } return n.children.some(c => walkP(c, path.concat(n.id))); }; walkP(tree, []); }
   const isRoot = n => n === tree;
+  if (!layerFocus || !show.has(layerFocus)) layerFocus = state.sel && show.has(state.sel) ? state.sel : tree.id;
   const walk = (n, depth, hiddenAbove) => {
     if (!show.has(n.id)) return;
     const hidden = hiddenAbove || !!n.hidden;
-    const label = h('button', { type: 'button', class: 'row-btn', 'aria-current': state.multi.includes(n.id) ? 'true' : 'false',
-      title: 'Double-click to rename', style: 'padding-left:' + (6 + depth * 12) + 'px',
-      onclick: e => select(n.id, e.shiftKey || e.ctrlKey || e.metaKey),
+    const kids = n.children.filter(c => show.has(c.id));
+    const open = !!q || selPath.has(n.id) || !state.collapsed.has(n.id);
+    const selected = state.multi.includes(n.id);
+    const twisty = kids.length
+      ? h('button', { type: 'button', class: 'twisty', tabindex: '-1', 'aria-hidden': 'true', title: open ? 'Collapse' : 'Expand',
+        onclick: () => { if (open) state.collapsed.add(n.id); else state.collapsed.delete(n.id); layerFocus = n.id; renderLayers(); } }, open ? '▾' : '▸')
+      : h('span', { class: 'twisty' });
+    const icon = n.type === 'instance' ? 'component' : n.type;
+    const label = h('button', { type: 'button', class: 'row-btn', 'aria-current': selected ? 'true' : 'false', tabindex: '-1',
+      title: 'Click: select. Double-click or F2: rename. Drag: move.',
+      onclick: e => { layerFocus = n.id; select(n.id, e.shiftKey || e.ctrlKey || e.metaKey); },
       ondblclick: () => renameLayer(n, row) },
-      n.name ? h('b', null, n.name) : n.type, ' ', h('span', { class: 'lt' }, n.name ? n.type : nodeLabel(n)));
-    const row = h('div', { class: 'layer' + (hidden ? ' is-hidden' : ''), dataset: { layer: n.id } }, label,
-      isRoot(n) ? null : h('button', { type: 'button', class: 'lnk lyr', 'aria-pressed': String(!!n.hidden), title: n.hidden ? 'Show' : 'Hide',
-        onclick: () => setLayerField(n.id, 'hidden', !n.hidden) }, n.hidden ? 'Show' : 'Hide'),
-      isRoot(n) ? null : h('button', { type: 'button', class: 'lnk lyr', 'aria-pressed': String(!!n.locked), title: n.locked ? 'Unlock' : 'Lock',
-        onclick: () => setLayerField(n.id, 'locked', !n.locked) }, n.locked ? 'Unlock' : 'Lock'));
+      strokeIcon(PICK_ICONS[icon] || PICK_ICONS.stack), n.name ? h('b', null, n.name) : n.type, ' ', h('span', { class: 'lt' }, n.name ? n.type : nodeLabel(n)));
+    const lyr = (key, on, icons, words) => h('button', { type: 'button', class: 'lnk lyr', tabindex: '-1', 'aria-pressed': String(on), title: on ? words[1] : words[0],
+      onclick: () => setLayerField(n.id, key, !on) }, strokeIcon(LAYER_ICONS[on ? icons[1] : icons[0]]), on ? words[1] : words[0]);
+    const row = h('div', { class: 'layer' + (hidden ? ' is-hidden' : '') + (selected ? ' is-sel' : ''), dataset: { layer: n.id },
+      role: 'treeitem', 'aria-level': String(depth + 1), 'aria-selected': String(selected), tabindex: n.id === layerFocus ? '0' : '-1',
+      'aria-label': (n.name || n.type) + (n.name ? ', ' + n.type : nodeLabel(n) ? ', ' + nodeLabel(n) : '') + (n.hidden ? ', hidden' : '') + (n.locked ? ', locked' : '') },
+      h('span', { class: 'indent', style: 'width:' + depth * 14 + 'px' }), twisty, label,
+      isRoot(n) ? null : lyr('hidden', !!n.hidden, ['eye', 'eyeOff'], ['Hide', 'Show']),
+      isRoot(n) ? null : lyr('locked', !!n.locked, ['unlock', 'lock'], ['Lock', 'Unlock']));
+    if (kids.length) row.setAttribute('aria-expanded', String(open));
+    row.addEventListener('pointerdown', e => startLayerDrag(e, n.id));
     box.append(row);
-    for (const c of n.children) walk(c, depth + 1, hidden);
+    if (open) for (const c of n.children) walk(c, depth + 1, hidden);
   };
   walk(tree, 0, false);
   if (!box.children.length) box.append(h('p', { class: 'hint' }, 'No layer matches.'));
+  if (hadFocus) { const f = box.querySelector('[tabindex="0"]'); if (f) f.focus(); }
 }
+
+// Arrow keys in the tree (WAI-ARIA tree pattern). Enter or Space: select. F2: rename.
+function onLayersKey(e) {
+  const row = e.target.closest && e.target.closest('.layer');
+  if (!row || e.target.tagName === 'INPUT') return;
+  const rows = [...$('#layers').querySelectorAll('.layer')];
+  const i = rows.indexOf(row), id = row.dataset.layer;
+  const go = r => { if (!r) return; layerFocus = r.dataset.layer; for (const x of rows) x.tabIndex = x === r ? 0 : -1; r.focus(); };
+  const level = r => Number(r.getAttribute('aria-level'));
+  let done = true;
+  if (e.key === 'ArrowDown') go(rows[i + 1]);
+  else if (e.key === 'ArrowUp') go(rows[i - 1]);
+  else if (e.key === 'Home') go(rows[0]);
+  else if (e.key === 'End') go(rows[rows.length - 1]);
+  else if (e.key === 'ArrowRight') {
+    if (row.getAttribute('aria-expanded') === 'false') { state.collapsed.delete(id); layerFocus = id; renderLayers(); }
+    else if (row.getAttribute('aria-expanded') === 'true') go(rows[i + 1]);
+  } else if (e.key === 'ArrowLeft') {
+    if (row.getAttribute('aria-expanded') === 'true') { state.collapsed.add(id); layerFocus = id; renderLayers(); }
+    else { for (let j = i - 1; j >= 0; j--) if (level(rows[j]) < level(row)) { go(rows[j]); break; } }
+  } else if (e.key === 'Enter' || e.key === ' ') { layerFocus = id; select(id, e.shiftKey || e.ctrlKey || e.metaKey); }
+  else if (e.key === 'F2') { const root = targetTreeRaw(); const f = root ? findRaw(root, id) : null; if (f) renameLayer(state.view.tree && findClean(state.view.tree, id) || f.node, row); }
+  else done = false;
+  if (done) { e.preventDefault(); e.stopPropagation(); }
+}
+function findClean(n, id) { if (n.id === id) return n; for (const c of n.children || []) { const r = findClean(c, id); if (r) return r; } return null; }
+
+// Drag a row: a line shows the place (before or after a row, or into a container row in its middle part).
+function startLayerDrag(e, id) {
+  if (e.button !== 0 || state.readOnly || e.target.closest('.lyr, .twisty')) return;
+  const root = targetTreeRaw();
+  const f = root ? findRaw(root, id) : null;
+  if (!f || !f.parent) return;
+  layerDrag = { id, x0: e.clientX, y0: e.clientY, active: false, target: null };
+  const move = ev => {
+    const d = layerDrag;
+    if (!d) return;
+    if (!d.active) { if (Math.abs(ev.clientY - d.y0) < TIMING.dragStart_px) return; d.active = true; document.body.classList.add('dragging'); }
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    const over = el && el.closest && el.closest('#layers .layer');
+    const line = $('#drop-line');
+    d.target = null;
+    if (!over || over.dataset.layer === id) { line.style.display = 'none'; return; }
+    const r = over.getBoundingClientRect();
+    const oid = over.dataset.layer;
+    const rr = targetTreeRaw();
+    const of = findRaw(rr, oid);
+    if (!of || findRaw(f.node, oid)) { line.style.display = 'none'; return; }   // not into itself
+    const part = (ev.clientY - r.top) / r.height;
+    const lockedUp = node => { for (let g = node ? findRaw(rr, node.id) : null; g; g = g.parent ? findRaw(rr, g.parent.id) : null) if (g.node.locked) return true; return false; };
+    const into = isContainerRaw(of.node) && !lockedUp(of.node) && part > 0.3 && part < 0.7;
+    if (!into && of.parent && lockedUp(of.parent)) { line.style.display = 'none'; return; }   // nothing goes into a locked part
+    if (!of.parent && !into) { line.style.display = 'none'; return; }   // nothing before or after the root
+    d.target = into ? { parent: oid, pos: { before: null } } : { parent: of.parent.id, pos: { before: part < 0.5 ? oid : nextSiblingId(of) } };
+    const lab = over.querySelector('.row-btn').getBoundingClientRect();
+    Object.assign(line.style, into
+      ? { display: 'block', left: lab.left + 'px', top: r.top + 'px', width: lab.width + 'px', height: r.height + 'px', background: 'transparent', outline: '2px solid var(--ed-pin)' }
+      : { display: 'block', left: lab.left + 'px', top: (part < 0.5 ? r.top : r.bottom) - 1 + 'px', width: lab.width + 'px', height: '3px', background: '', outline: '' });
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', cancel);
+    const d = layerDrag; layerDrag = null;
+    document.body.classList.remove('dragging');
+    Object.assign($('#drop-line').style, { display: 'none', outline: '', background: '' });
+    if (!d || !d.active || !d.target) return;
+    const rr = targetTreeRaw();
+    const dst = findRaw(rr, d.target.parent);
+    const cur = findRaw(rr, d.id);
+    // Into a frame: the same place if it stays in its frame, else 16 px from the frame corner.
+    const xy = dst && dst.node.type === 'frame' ? (cur && cur.parent === dst.node ? frameXYOf(cur.node, dst.node, 0) : [DUP_OFFSET_px, DUP_OFFSET_px]) : null;
+    moveNode(d.id, d.target.parent, d.target.pos, xy);
+  };
+  const cancel = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', cancel);
+    layerDrag = null; document.body.classList.remove('dragging'); Object.assign($('#drop-line').style, { display: 'none', outline: '', background: '' });
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', cancel);
+}
+function nextSiblingId(f) { const sib = f.parent.children[f.index + 1]; return sib && isObj(sib) ? sib.id : null; }
+
 
 function renameLayer(n, row) {
   const inp = h('input', { type: 'text', class: 'layer-rename', value: n.name || '', maxlength: String(LIMITS.maxName), 'aria-label': 'Layer name' });
@@ -2623,6 +3089,7 @@ function renderCanvas() {
   if (!state.preview) renderPins(root);
   if (press && press.active && press.kind !== 'resize' && press.kind !== 'marquee') makeDragGhost();   // a render during a drag replaced the canvas
   updateStage();   // it draws the marks
+  if (state.scrollToSel && state.sel) { state.scrollToSel = false; const el = nodeEl(state.sel); if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
 
 // ---------------------------------------------------------------- zoom, rulers, pan (M11)
@@ -2668,6 +3135,7 @@ function updateStage() {
   left.style.background = tick('to bottom');
   renderGuides();
   drawMarks();
+  checkOverflow();
   const key = [w, hgt, z].join(',');
   if (top.dataset.key === key) return;   // the labels only change with the size or the zoom
   top.dataset.key = key;
@@ -2686,8 +3154,19 @@ function startPan(e) {
 // ---------------------------------------------------------------- guide lines (page document, field guides)
 
 const guidesOn = () => state.showGuides && !state.preview && !!state.target && state.target.kind === 'page' && !!state.view && !!state.view.tree;
-
+const GUIDE_FRACTIONS = Object.freeze([[0, '0'], [1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾'], [1, '1']]);
 let guideDragActive = false;   // a guide drag holds the pointer capture on its element: do not rebuild then
+let guideHighlight = null;     // { axis, key }: the row under the pointer in the Guides panel
+
+// Size of the canvas in CSS px: x guides use the width, y guides the page height.
+function canvasSpan(axis) {
+  const host = $('#canvas-host');
+  const root = shadow && shadow.querySelector('.mui-root');
+  return axis === 'x' ? host.offsetWidth : Math.max(1, root ? root.offsetHeight : host.offsetHeight);
+}
+const guidePx = (g, axis) => (g.px !== undefined ? g.px : Math.round(g.pct / 100 * canvasSpan(axis) * 100) / 100);
+const fractionLabel = pct => { const f = GUIDE_FRACTIONS.find(([v]) => Math.abs(v * 100 - pct) < 0.01); return f ? f[1] : null; };
+const guideText = g => (g.px !== undefined ? g.px + ' px' : (fractionLabel(g.pct) || g.pct + ' %'));
 
 function renderGuides() {
   const stage = $('#stage');
@@ -2698,11 +3177,14 @@ function renderGuides() {
   if (!guidesOn()) return;
   const z = state.zoom;
   for (const axis of ['x', 'y']) {
-    state.view.guides[axis].forEach((v, i) => {
-      const g = h('div', { class: 'ug ' + axis + (state.readOnly ? ' ro' : ''), title: axis + ' ' + v + ' px. Drag to move, onto the ruler to delete. Double-click: exact value.',
+    state.view.guides[axis].forEach((g, i) => {
+      const hl = guideHighlight && guideHighlight.axis === axis && guideHighlight.key === guideKey(g);
+      const el = h('div', { class: 'ug ' + axis + (state.readOnly ? ' ro' : '') + (hl ? ' hl' : ''),
+        title: (axis === 'x' ? 'Vertical' : 'Horizontal') + ' guide ' + guideText(g) + '. Drag to move, onto the ruler to delete. Double-click: exact value.',
         dataset: { axis, index: String(i) } });
-      g.style[axis === 'x' ? 'left' : 'top'] = v * z + 'px';
-      box.append(g);
+      el.style.setProperty('--gc', GUIDE_COLORS[g.color] || GUIDE_COLORS[GUIDE_DEFAULT_COLOR]);   // a fixed palette value
+      el.style[axis === 'x' ? 'left' : 'top'] = guidePx(g, axis) * z + 'px';
+      box.append(el);
     });
   }
 }
@@ -2712,8 +3194,8 @@ function userGuideLines(fr, frameEl) {
   if (!guidesOn()) return { x: [], y: [] };
   const sr = $('#sizer').getBoundingClientRect(), z = state.zoom;
   return {
-    x: state.view.guides.x.map(v => (sr.left + v * z - fr.left) / z - frameEl.clientLeft),
-    y: state.view.guides.y.map(v => (sr.top + v * z - fr.top) / z - frameEl.clientTop),
+    x: state.view.guides.x.map(g => (sr.left + guidePx(g, 'x') * z - fr.left) / z - frameEl.clientLeft),
+    y: state.view.guides.y.map(g => (sr.top + guidePx(g, 'y') * z - fr.top) / z - frameEl.clientTop),
   };
 }
 
@@ -2732,32 +3214,54 @@ function canvasLines(axis) {
   return out;
 }
 
-function snapGuide(v, lines, noSnap) {
-  if (noSnap) return Math.round(v);
-  let best = null;
+// Snap a raw position (CSS px): to a fraction of the canvas (gives a % guide), to an element edge or center,
+// else to the 8 px grid. noSnap: whole px.
+function snapGuide(v, lines, noSnap, axis) {
+  if (noSnap) return { px: Math.round(v) };
+  const span = canvasSpan(axis);
+  let best = null;   // the nearest of the fractions (not 0 and 1: the edges) and the element lines
+  for (const [f] of GUIDE_FRACTIONS) { if (f <= 0 || f >= 1) continue; const l = f * span, d = Math.abs(v - l); if (d <= SNAP.edge_px && (!best || d < best.d)) best = { d, pct: Math.round(f * 10000) / 100 }; }
   for (const l of lines) { const d = Math.abs(v - l); if (d <= SNAP.edge_px && (!best || d < best.d)) best = { d, l }; }
-  return best ? Math.round(best.l) : Math.round(v / SNAP.grid_px) * SNAP.grid_px;
+  if (best && best.pct !== undefined) return { pct: best.pct };
+  return { px: best ? Math.round(best.l) : Math.round(v / SNAP.grid_px) * SNAP.grid_px };
 }
 
-// Remove the guide at oldV (if not null) and add one at newV (if not null), on the current data of the page:
-// a change of another viewer in the meantime is kept.
-function saveGuides(axis, oldV, newV) {
+// Change the guides of one axis on the current data of the page (a change of another viewer is kept):
+// remove oldG (a guide, or null) and add newG (or null). Matching is by position.
+function saveGuides(axis, oldG, newG) {
   const t = state.target;
   if (!t || t.kind !== 'page') return;
   editDoc(DOC.page(t.id), doc => {
     if (!isObj(doc) || !isObj(doc.root)) return false;
     const g = cleanGuides(doc.guides, '', []);
     let list = g[axis].slice();
-    if (oldV !== null) { const i = list.indexOf(oldV); if (i >= 0) list.splice(i, 1); }
-    if (newV !== null) list.push(newV);
-    list = [...new Set(list)].sort((a, b) => a - b);
+    if (oldG) { const i = list.findIndex(x => guideKey(x) === guideKey(oldG)); if (i >= 0) list.splice(i, 1); }
+    if (newG) {
+      const c = cleanGuide(newG);
+      if (!c) return false;
+      const i = list.findIndex(x => guideKey(x) === guideKey(c));
+      if (i >= 0) list[i] = c; else list.push(c);
+    }
     if (list.length > LIMITS.maxGuides) { setStatus('At most ' + LIMITS.maxGuides + ' guides for each direction.', true); return false; }
-    if (JSON.stringify(g[axis]) === JSON.stringify(list)) return false;
+    const before = JSON.stringify(g[axis].map(storeGuide));
+    const after = list.map(storeGuide);
+    if (JSON.stringify(after) === before) return false;
     g[axis] = list;
-    doc.guides = g;
+    const stored = { x: g.x.map(storeGuide), y: g.y.map(storeGuide) };
+    if (!stored.x.length && !stored.y.length) delete doc.guides; else doc.guides = stored;
     doc.rev = (Number.isInteger(doc.rev) ? doc.rev : 0) + 1;
     doc.by = 'user';
     doc.at = nowUtc();
+  });
+}
+
+function clearGuides() {
+  const t = state.target;
+  if (!t || t.kind !== 'page') return;
+  editDoc(DOC.page(t.id), doc => {
+    if (!isObj(doc) || doc.guides === undefined) return false;
+    delete doc.guides;
+    doc.rev = (Number.isInteger(doc.rev) ? doc.rev : 0) + 1; doc.by = 'user'; doc.at = nowUtc();
   });
 }
 
@@ -2773,7 +3277,7 @@ function startGuideDrag(e, axis, index, target) {
   const old = index === null ? null : state.view.guides[axis][index];
   const x0 = e.clientX, y0 = e.clientY;
   const tip = $('#guide-tip');
-  let ghost = null, value = old, del = false, moved = false;
+  let ghost = null, value = null, del = false, moved = false;
   const posOf = ev => {
     const sr = $('#sizer').getBoundingClientRect(), z = state.zoom;
     const c = axis === 'x' ? ev.clientX - sr.left : ev.clientY - sr.top;
@@ -2784,15 +3288,17 @@ function startGuideDrag(e, axis, index, target) {
     moved = true;
     const p = posOf(ev);
     del = p.off;
-    value = Math.min(LIMITS.maxGeom_px, Math.max(0, snapGuide(p.raw, lines, ev.altKey)));
+    const sn = snapGuide(Math.min(LIMITS.maxGeom_px, Math.max(0, p.raw)), lines, ev.altKey, axis);
+    value = Object.assign(sn, { color: old ? old.color : GUIDE_DEFAULT_COLOR });
     if (!ghost) {
       if (index !== null) ghost = $('#guides').querySelector('.ug.' + axis + '[data-index="' + index + '"]');
-      if (!ghost) { ghost = h('div', { class: 'ug ' + axis }); $('#guides').append(ghost); }
+      if (!ghost) { ghost = h('div', { class: 'ug ' + axis }); ghost.style.setProperty('--gc', GUIDE_COLORS[value.color]); $('#guides').append(ghost); }
       ghost.classList.add('drag');
     }
-    ghost.style[axis === 'x' ? 'left' : 'top'] = value * state.zoom + 'px';
+    const px = guidePx(value, axis);
+    ghost.style[axis === 'x' ? 'left' : 'top'] = px * state.zoom + 'px';
     ghost.classList.toggle('del', del);
-    tip.textContent = del ? 'Delete' : axis + ' ' + value + ' px';
+    tip.textContent = del ? 'Delete' : axis + ' ' + (value.pct !== undefined ? guideText(value) + ' (' + Math.round(px) + ' px)' : value.px + ' px');
     Object.assign(tip.style, { display: 'block', left: ev.clientX + 12 + 'px', top: ev.clientY + 12 + 'px' });
   };
   const up = () => {
@@ -2811,22 +3317,119 @@ function startGuideDrag(e, axis, index, target) {
   target.addEventListener('pointercancel', cancel);
 }
 
+// "240", "240px", "33.33%", "1/3" -> { px } or { pct }; null if not valid.
+function parseGuideValue(txt) {
+  const t = String(txt).trim().replace(/\s+/g, '');
+  let m;
+  if ((m = /^(\d{1,5})(px)?$/.exec(t))) { const v = Number(m[1]); return v <= LIMITS.maxGeom_px ? { px: v } : null; }
+  if ((m = /^(\d{1,3}(?:\.\d{1,2})?)%$/.exec(t))) { const v = Number(m[1]); return v <= 100 ? { pct: v } : null; }
+  if ((m = /^(\d{1,2})\/(\d{1,2})$/.exec(t))) { const a = Number(m[1]), b = Number(m[2]); return b > 0 && a <= b ? { pct: Math.round(a / b * 10000) / 100 } : null; }
+  const f = GUIDE_FRACTIONS.find(([, l]) => l === t);
+  return f ? { pct: Math.round(f[0] * 10000) / 100 } : null;
+}
+const GUIDE_VALUE_HELP = 'px (240), % of the canvas (33.33%) or a fraction (1/3)';
+
 // Exact value: double-click on a guide (change or delete) or on a ruler (new guide).
-async function editGuideValue(axis, index, start) {
+async function editGuideValue(axis, index, startText) {
   if (state.readOnly || !guidesOn()) return;
   const old = index === null ? null : state.view.guides[axis][index];
   const dirText = axis === 'x' ? 'from the left edge' : 'from the top edge';
-  const r = await ask({ title: index === null ? 'New guide' : 'Guide', ok: 'Save', input: String(start),
-    text: (axis === 'x' ? 'Vertical' : 'Horizontal') + ' guide: position ' + dirText + ' of the canvas, in px (0 to ' + LIMITS.maxGeom_px + ').' + (index === null ? '' : ' Leave empty to delete.') });
+  const r = await ask({ title: index === null ? 'New guide' : 'Guide', ok: 'Save', input: String(startText),
+    text: (axis === 'x' ? 'Vertical' : 'Horizontal') + ' guide: position ' + dirText + ' of the canvas, in ' + GUIDE_VALUE_HELP + '.' + (index === null ? '' : ' Leave empty to delete.') });
   if (r === null) return;
   const txt = r.trim();
   if (index !== null && txt === '') { saveGuides(axis, old, null); return; }
-  const v = Number(txt);
-  if (!/^\d+$/.test(txt) || v > LIMITS.maxGeom_px) { setStatus('Guide: a whole number from 0 to ' + LIMITS.maxGeom_px + ' px.', true); return; }
-  saveGuides(axis, old, v);
+  const v = parseGuideValue(txt);
+  if (!v) { setStatus('Guide: a whole number of px up to ' + LIMITS.maxGeom_px + ', a % up to 100, or a fraction.', true); return; }
+  saveGuides(axis, old, Object.assign(v, { color: old ? old.color : GUIDE_DEFAULT_COLOR }));
+}
+
+// ---------------------------------------------------------------- Guides panel
+
+function renderGuidesPane() {
+  const pane = $('#guides-pane');
+  // Keep the focus and a value that is being typed over the refresh (fields are found by their name).
+  const ae = document.activeElement;
+  const keep = ae && pane.contains(ae) && ae.getAttribute('aria-label') ? { label: ae.getAttribute('aria-label'), value: ae.tagName === 'INPUT' ? ae.value : null, typed: ae.dataset.typed === '1' } : null;
+  pane.replaceChildren();
+  queueMicrotask(() => {
+    if (!keep) return;
+    const el = [...pane.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === keep.label);
+    if (!el) return;
+    if (keep.typed && keep.value !== null) { el.value = keep.value; el.dataset.typed = '1'; }
+    el.focus();
+  });
+  const onPage = !!state.target && state.target.kind === 'page' && !!state.view && !!state.view.tree;
+  if (!onPage) { pane.append(h('p', { class: 'hint' }, 'Guides belong to a page. Open a page to see its guides.')); return; }
+  const ro = state.readOnly;
+  pane.append(h('div', { class: 'gp-top' },
+    h('label', { class: 'chk' }, (() => { const c = h('input', { type: 'checkbox', onchange: () => $('#show-guides').click() }); c.checked = state.showGuides; return c; })(), ' Show guides'),
+    h('button', { type: 'button', class: 'btn sm danger', disabled: ro || (!state.view.guides.x.length && !state.view.guides.y.length),
+      onclick: async () => { if (await ask({ title: 'Delete all guides', text: 'Delete all guides of this page? Undo can restore them.', ok: 'Delete' })) clearGuides(); } }, 'Delete all')));
+  for (const axis of ['x', 'y']) {
+    const list = state.view.guides[axis];
+    pane.append(h('h3', null, (axis === 'x' ? 'Vertical guides (x)' : 'Horizontal guides (y)') + ' · ' + list.length));
+    // Add: a value, or a fraction preset.
+    const inp = h('input', { type: 'text', placeholder: axis === 'x' ? '240, 50% or 1/3' : '120, 50% or 1/3', 'aria-label': 'New ' + (axis === 'x' ? 'vertical' : 'horizontal') + ' guide position', disabled: ro });
+    const gerr = h('div', { class: 'ferr', role: 'status' });
+    const nextColor = Object.keys(GUIDE_COLORS)[(state.view.guides.x.length + state.view.guides.y.length) % Object.keys(GUIDE_COLORS).length];   // new guides change color in turn
+    const add = () => {
+      const v = parseGuideValue(inp.value);
+      if (!v) { gerr.textContent = 'Not a position. Use ' + GUIDE_VALUE_HELP + '.'; inp.setCustomValidity('Not valid'); return; }
+      gerr.textContent = '';
+      inp.value = ''; inp.dataset.typed = '';
+      saveGuides(axis, null, Object.assign(v, { color: nextColor }));
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    inp.addEventListener('input', () => inp.setCustomValidity(''));
+    pane.append(h('div', { class: 'gp-add' }, inp, h('button', { type: 'button', class: 'btn sm', disabled: ro, onclick: add }, 'Add')), gerr);
+    pane.append(h('div', { class: 'gp-presets', role: 'group', 'aria-label': 'Add at a fraction' },
+      GUIDE_FRACTIONS.filter(([f]) => f > 0 && f < 1).map(([f, l]) => h('button', { type: 'button', class: 'btn sm', disabled: ro,
+        title: 'Add a guide at ' + l + ' of the canvas ' + (axis === 'x' ? 'width' : 'height'),
+        onclick: () => saveGuides(axis, null, { pct: Math.round(f * 10000) / 100, color: nextColor }) }, l))));
+    if (!list.length) { pane.append(h('p', { class: 'hint' }, axis === 'x' ? 'None. Or drag from the left ruler.' : 'None. Or drag from the top ruler.')); continue; }
+    const ul = h('ul', { class: 'gp-list' });
+    list.forEach((g, i) => {
+      const key = guideKey(g);
+      const val = h('input', { type: 'text', value: g.px !== undefined ? g.px + 'px' : g.pct + '%', disabled: ro,
+        'aria-label': (axis === 'x' ? 'Vertical' : 'Horizontal') + ' guide ' + (i + 1) + ' position',
+        onchange: e => {
+          const v = parseGuideValue(e.target.value);
+          if (!v) { e.target.setCustomValidity('Not valid'); setStatus('Guide: ' + GUIDE_VALUE_HELP + '.', true); return; }
+          saveGuides(axis, g, Object.assign(v, { color: g.color }));
+        } });
+      val.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); val.blur(); } });
+      // Fine adjustment: arrow keys 1 px (Shift: 10 px) for px guides, 0.1 % (Shift: 1 %) for % guides.
+      val.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        const dir = e.key === 'ArrowUp' ? 1 : -1;
+        const n = g.px !== undefined ? { px: Math.min(LIMITS.maxGeom_px, Math.max(0, g.px + dir * (e.shiftKey ? 10 : 1))) }
+          : { pct: Math.min(100, Math.max(0, Math.round((g.pct + dir * (e.shiftKey ? 1 : 0.1)) * 100) / 100)) };
+        saveGuides(axis, g, Object.assign(n, { color: g.color }));
+        setTimeout(() => { const f = $('#guides-pane input[aria-label="' + val.getAttribute('aria-label') + '"]'); if (f) f.focus(); }, 60);
+      });
+      const color = h('select', { class: 'gp-color', disabled: ro, 'aria-label': 'Color of guide ' + (i + 1),
+        onchange: e => saveGuides(axis, g, Object.assign({}, g, { color: e.target.value })) },
+        Object.keys(GUIDE_COLORS).map(c => h('option', { value: c, selected: c === g.color }, c)));
+      color.style.setProperty('--gc', GUIDE_COLORS[g.color]);
+      const li = h('li', { class: 'gp-row' },
+        h('span', { class: 'gp-sw', 'aria-hidden': 'true' }), color, val,
+        h('span', { class: 'meta' }, g.pct !== undefined ? '= ' + Math.round(guidePx(g, axis)) + ' px' : ''),
+        h('button', { type: 'button', class: 'lnk danger', disabled: ro, title: 'Delete this guide', 'aria-label': 'Delete guide ' + (i + 1),
+          onclick: () => saveGuides(axis, g, null) }, '×'));
+      li.style.setProperty('--gc', GUIDE_COLORS[g.color]);
+      li.addEventListener('pointerenter', () => { guideHighlight = { axis, key }; renderGuides(); });
+      li.addEventListener('pointerleave', () => { guideHighlight = null; renderGuides(); });
+      ul.append(li);
+    });
+    pane.append(ul);
+  }
+  pane.append(h('p', { class: 'hint' }, 'Guides snap to ½, ⅓, ⅔, ¼ and ¾ of the canvas (they keep the fraction), to element edges and centers, else to 8 px. Alt: no snap. In a field: ↑ and ↓ move by 1 px or 0.1 % (Shift: 10 px or 1 %).'));
 }
 
 function initGuides() {
+  $('#guides-pane').addEventListener('input', e => { if (e.target.tagName === 'INPUT') e.target.dataset.typed = '1'; });   // a value is being typed
   state.showGuides = readLayout().guides;
   const btn = $('#show-guides');
   btn.setAttribute('aria-pressed', String(state.showGuides));
@@ -2856,7 +3459,8 @@ function initGuides() {
     const g = e.target.closest('.ug');
     if (!g || g.dataset.index === undefined) return;
     const axis = g.dataset.axis, i = Number(g.dataset.index);
-    editGuideValue(axis, i, state.view.guides[axis][i]);
+    const gd = state.view.guides[axis][i];
+    editGuideValue(axis, i, gd.px !== undefined ? String(gd.px) : gd.pct + '%');
   });
 }
 
@@ -2945,8 +3549,9 @@ function positionPins() {
     if (!el) { pin.style.display = 'none'; continue; }
     const r = el.getBoundingClientRect();
     pin.style.display = '';
-    pin.style.left = Math.max(0, (r.right - rr.left) / z - 24 - Number(pin.dataset.slot) * 26) + 'px';
-    pin.style.top = Math.max(0, (r.top - rr.top) / z - 8) + 'px';
+    // Just outside the top right corner, so the pin does not cover the content.
+    pin.style.left = Math.max(0, Math.min(rr.width / z - 26, (r.right - rr.left) / z - 6 + Number(pin.dataset.slot) * 26)) + 'px';
+    pin.style.top = Math.max(0, (r.top - rr.top) / z - 18) + 'px';
   }
 }
 
@@ -2954,11 +3559,14 @@ function positionPins() {
 
 function renderPanel() {
   const panel = $('#panel');
-  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
-  const layersTab = state.tab === 'layers';
-  panel.hidden = layersTab;
+  for (const b of document.querySelectorAll('.tabs button')) { b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)); b.tabIndex = b.dataset.tab === state.tab ? 0 : -1; }
+  const layersTab = state.tab === 'layers', guidesTab = state.tab === 'guides';
+  panel.hidden = layersTab || guidesTab;
   $('#layers-pane').hidden = !layersTab;
+  $('#guides-pane').hidden = !guidesTab;
+  $('#panel-title').textContent = own(TAB_TITLES, state.tab) ? TAB_TITLES[state.tab] : '';
   if (layersTab) return;   // the layer tree is drawn by renderLayers
+  if (guidesTab) { renderGuidesPane(); return; }
   // Do not rebuild the fields while the user types in them.
   const ae = document.activeElement;
   if (ae && panel.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { panelDirty = true; return; }
@@ -3035,21 +3643,29 @@ function inspectTab() {
   const n = f.node;
   const spec = typeSpec(n.type);
   if (!spec) { out.push(h('p', { class: 'meta' }, 'Unknown type. See Problems.')); return out; }
-  out.push(h('h3', null, n.type + (typeof n.name === 'string' && n.name ? ': ' + n.name : '')), h('p', { class: 'meta' }, 'id ', h('code', null, n.id)));
+  // The name first (as in Layers), then type and id; the actions in groups by task, Delete apart.
+  const named = typeof n.name === 'string' && n.name;
+  const compName = n.type === 'instance' && isObj(n.props) && state.view.components.get(prim(n.props.ref)) ? state.view.components.get(prim(n.props.ref)).name : null;
+  out.push(h('div', { class: 'insp-head' }, h('div', { class: 'insp-name' }, named || compName || n.type),
+    h('div', { class: 'meta' }, (named || compName ? n.type + ' · ' : '') + 'id ', h('code', null, n.id))));
   const isRoot = !f.parent;
-  out.push(h('div', { class: 'actions' },
-    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || !f.parent.children.slice(0, f.index).some(validRaw), onclick: () => reorderSelected(-1) }, 'Up'),
-    h('button', { type: 'button', class: 'btn sm', disabled: isRoot || !f.parent.children.slice(f.index + 1).some(validRaw), onclick: () => reorderSelected(1) }, 'Down'),
-    h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: duplicateSelected }, 'Duplicate'),
-    h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: () => select(f.parent.id) }, 'Parent'),
-    n.type === 'instance'
-      ? h('button', { type: 'button', class: 'btn sm', onclick: () => editComponent(n.props && n.props.ref) }, 'Edit component')
-      : h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: makeComponent }, 'Make component'),
-    h('button', { type: 'button', class: 'btn sm', onclick: () => { state.tab = 'comments'; queueRender(); setTimeout(() => { const t = $('#new-cm'); if (t) t.focus(); }, 30); } }, 'Comment'),
-    h('button', { type: 'button', class: 'btn sm', onclick: () => copySelection(false) }, 'Copy'),
-    h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: () => wrapSelection() }, 'Wrap'),
-    isContainerRaw(n) ? h('button', { type: 'button', class: 'btn sm', disabled: isRoot, onclick: unwrapSelection }, 'Unwrap') : null,
-    h('button', { type: 'button', class: 'btn sm danger', disabled: isRoot, onclick: deleteSelected }, 'Delete')));
+  const B = (label, onclick, opts) => h('button', Object.assign({ type: 'button', class: 'btn sm', onclick }, opts || {}), label);
+  out.push(h('div', { class: 'act-groups' },
+    h('div', { class: 'act-group', role: 'group', 'aria-label': 'Arrange' }, h('span', { class: 'act-label' }, 'Arrange'),
+      B('Move up', () => reorderSelected(-1), { disabled: isRoot || !f.parent.children.slice(0, f.index).some(validRaw), title: 'Earlier in the parent (Alt+↑)' }),
+      B('Move down', () => reorderSelected(1), { disabled: isRoot || !f.parent.children.slice(f.index + 1).some(validRaw), title: 'Later in the parent (Alt+↓)' }),
+      B('Select parent', () => select(f.parent.id), { disabled: isRoot, title: 'Esc' })),
+    h('div', { class: 'act-group', role: 'group', 'aria-label': 'Edit' }, h('span', { class: 'act-label' }, 'Edit'),
+      B('Duplicate', duplicateSelected, { disabled: isRoot, title: 'Ctrl+D' }), B('Copy', () => copySelection(false), { title: 'Ctrl+C' }),
+      B('Wrap', () => wrapSelection(), { disabled: isRoot, title: 'Ctrl+G' }),
+      isContainerRaw(n) ? B('Unwrap', unwrapSelection, { disabled: isRoot, title: 'Ctrl+Shift+G' }) : null,
+      n.type === 'instance' ? B('Detach', () => detachInstance(n.id), { title: 'Replace the instance by a plain copy of its component' }) : null),
+    h('div', { class: 'act-group', role: 'group', 'aria-label': 'Reuse' }, h('span', { class: 'act-label' }, 'Reuse'),
+      n.type === 'instance' ? B('Edit component', () => editComponent(n.props && n.props.ref)) : B('Make component', makeComponent, { disabled: isRoot }),
+      B('Save as template', saveAsTemplate, { disabled: isRoot, title: 'Save a copy of this element in the Library' }),
+      B('Comment', () => { state.tab = 'comments'; queueRender(); setTimeout(() => { const t = $('#new-cm'); if (t) t.focus(); }, 30); })),
+    h('div', { class: 'act-group del', role: 'group', 'aria-label': 'Delete' },
+      h('button', { type: 'button', class: 'btn sm danger', disabled: isRoot, onclick: deleteSelected, title: 'Del' }, 'Delete'))));
 
   const props = isObj(n.props) ? n.props : {};
   for (const [key, check] of Object.entries(spec.props)) out.push(propControl(n.id, key, props[key], check));
@@ -3086,6 +3702,7 @@ function inspectTab() {
           } })));
     }
     out.push(geo);
+    out.push(...alignSection([n.id]));
   } else if (f.parent) out.push(...sizeSection(n));
   out.push(h('p', { class: 'hint' }, 'Style the type and the classes in the Style tab.'));
   return out;
@@ -3099,7 +3716,10 @@ function sizeSection(n) {
   const r = el ? el.getBoundingClientRect() : null;
   const geo = h('div', { class: 'geo size-geo' });
   const ownH = !!typeSpec(n.type) && own(typeSpec(n.type).props, 'h_px');   // a frame: its height is the prop h_px (above)
-  for (const axis of ownH ? ['w'] : ['w', 'h']) {
+  const fz = findRaw(targetTreeRaw(), n.id);
+  const inGrid = !!(fz && fz.parent && fz.parent.type === 'grid');
+  if (inGrid) out.push(h('p', { class: 'hint' }, 'In a grid, the columns set the width: change Columns of the grid, or its gap.'));
+  for (const axis of (ownH ? ['w'] : ['w', 'h']).filter(a => !(inGrid && a === 'w'))) {
     const v = sz[axis];
     const mode = v === 'fill' ? 'fill' : typeof v === 'number' ? 'fixed' : 'fit';
     const m = r ? Math.round((axis === 'w' ? r.width : r.height) / state.zoom) : 0;
@@ -3136,6 +3756,77 @@ function setNodeSize(id, axis, mode, value_px, field) {
 
 // ---------------------------------------------------------------- several selected (M8)
 
+// ---------------------------------------------------------------- align and distribute (M17)
+// For children of one free frame: align to the selection box (several) or to the frame (one);
+// distribute: equal gaps (3 or more). In flow layout the parent's Layout section aligns.
+
+const ALIGN_ICONS = {
+  left: ['M4 3v18', 'M8 7h10v4H8z', 'M8 14h6v4H8z'], hcenter: ['M12 3v18', 'M6 7h12v4H6z', 'M8 14h8v4H8z'], right: ['M20 3v18', 'M6 7h10v4H6z', 'M10 14h6v4h-6z'],
+  top: ['M3 4h18', 'M7 8h4v10H7z', 'M14 8h4v6h-4z'], vcenter: ['M3 12h18', 'M7 6h4v12H7z', 'M14 8h4v8h-4z'], bottom: ['M3 20h18', 'M7 6h4v10H7z', 'M14 10h4v6h-4z'],
+  hdist: ['M4 4v16', 'M20 4v16', 'M10 8h4v8h-4z'], vdist: ['M4 4h16', 'M4 20h16', 'M8 10h8v4H8z'],
+};
+const ALIGN_NAMES = { left: 'Align left edges', hcenter: 'Align horizontal centers', right: 'Align right edges', top: 'Align top edges',
+  vcenter: 'Align vertical centers', bottom: 'Align bottom edges', hdist: 'Distribute horizontally (equal gaps)', vdist: 'Distribute vertically (equal gaps)' };
+
+// The frame of the ids if they all are children of one free frame, else null.
+function commonFrame(ids) {
+  const root = targetTreeRaw();
+  if (!root || !ids.length) return null;
+  const fs = ids.map(id => findRaw(root, id));
+  if (fs.some(f => !f || !f.parent || f.parent.type !== 'frame')) return null;
+  return fs.every(f => f.parent === fs[0].parent) ? fs[0].parent : null;
+}
+
+function alignSection(ids) {
+  const fr = commonFrame(ids);
+  if (!fr) return [];
+  const one = ids.length === 1;
+  const btn = k => h('button', { type: 'button', class: 'btn sm icon-btn', title: ALIGN_NAMES[k] + (one ? ' (to the frame)' : ''), 'aria-label': ALIGN_NAMES[k] + (one ? ' (to the frame)' : ''),
+    disabled: state.readOnly || ((k === 'hdist' || k === 'vdist') && ids.length < 3), onclick: () => alignNodes(ids, k) }, strokeIcon(ALIGN_ICONS[k]));
+  return [h('h3', null, one ? 'Align in frame' : 'Align'), h('div', { class: 'actions align-row', role: 'group', 'aria-label': 'Align' },
+    ...['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'].map(btn), ...(one ? [] : ['hdist', 'vdist'].map(btn)))];
+}
+
+function alignNodes(ids, kind) {
+  const fr = commonFrame(ids);
+  if (!fr) return;
+  const z = state.zoom;
+  const frEl = nodeEl(fr.id);
+  if (!frEl) return;
+  const box = ids.map(id => {
+    const f = findRaw(targetTreeRaw(), id), el = nodeEl(id);
+    const [x, y] = frameXYOf(f.node, fr, 0);
+    const r = el ? el.getBoundingClientRect() : { width: 0, height: 0 };
+    return { id, x, y, w: r.width / z, h: r.height / z };
+  });
+  const L = ids.length === 1 ? 0 : Math.min(...box.map(b => b.x)), T = ids.length === 1 ? 0 : Math.min(...box.map(b => b.y));
+  const Rr = ids.length === 1 ? frEl.clientWidth : Math.max(...box.map(b => b.x + b.w)), B = ids.length === 1 ? frEl.clientHeight : Math.max(...box.map(b => b.y + b.h));
+  const pos = new Map();
+  if (kind === 'hdist' || kind === 'vdist') {
+    const hz = kind === 'hdist';
+    const sorted = box.slice().sort((a, b) => (hz ? a.x - b.x : a.y - b.y));
+    const total = sorted.reduce((t, b) => t + (hz ? b.w : b.h), 0);
+    const span = hz ? Rr - L : B - T;
+    const gap = (span - total) / (sorted.length - 1);
+    let at = hz ? L : T;
+    for (const b of sorted) { pos.set(b.id, hz ? [at, b.y] : [b.x, at]); at += (hz ? b.w : b.h) + gap; }
+  } else {
+    for (const b of box) {
+      const x = kind === 'left' ? L : kind === 'right' ? Rr - b.w : kind === 'hcenter' ? (L + Rr) / 2 - b.w / 2 : b.x;
+      const y = kind === 'top' ? T : kind === 'bottom' ? B - b.h : kind === 'vcenter' ? (T + B) / 2 - b.h / 2 : b.y;
+      pos.set(b.id, [x, y]);
+    }
+  }
+  editTree(r => {
+    const frR = findRaw(r, fr.id);
+    if (!frR) return false;
+    for (const [id, xy] of pos) {
+      const g = findRaw(r, id);
+      if (g && g.parent && g.parent.id === fr.id) setPlacement(g.node, g.parent, [Math.max(0, Math.round(xy[0])), Math.max(0, Math.round(xy[1]))], g.parent);
+    }
+  });
+}
+
 function multiInspect(ids) {
   const out = [h('h3', null, ids.length + ' elements selected'),
     h('p', { class: 'meta' }, 'Shift or Ctrl + click adds or removes an element.'),
@@ -3147,6 +3838,8 @@ function multiInspect(ids) {
       h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('row') }, 'Wrap in row'),
       h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('card') }, 'Wrap in card'),
       h('button', { type: 'button', class: 'btn sm danger', onclick: deleteSelected }, 'Delete'))];
+  out.push(...alignSection(ids));
+  if (!commonFrame(ids)) out.push(h('p', { class: 'hint' }, 'Align and Distribute work for children of one free frame. In flow layout, use Layout of the parent (Align, Distribute).'));
   const inp = h('input', { type: 'text', placeholder: 'class name', 'aria-label': 'Class name' });
   out.push(h('h3', null, 'Class on all'), h('div', { class: 'kv' }, inp,
     h('button', { type: 'button', class: 'lnk', onclick: () => classOnSelection(inp.value.trim(), true) }, 'Add'),
@@ -3266,7 +3959,7 @@ function startInlineEdit(id) {
   });
   ta.addEventListener('blur', () => endInlineEdit(true));
   ta.focus();
-  ta.select();
+  ta.setSelectionRange(ta.value.length, ta.value.length);   // the caret at the end: a first key does not replace the text
 }
 
 function endInlineEdit(save) {
@@ -3279,23 +3972,164 @@ function endInlineEdit(save) {
 }
 
 // One editable rule set (types.<type> or classes.<key>).
+// ---------------------------------------------------------------- typed style controls (M16)
+
+const COLOR_PROPS = ['color', 'background', 'background-color', 'border-color'];
+const LENGTH_PROPS = ['padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin', 'margin-top', 'margin-right',
+  'margin-bottom', 'margin-left', 'gap', 'row-gap', 'column-gap', 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height',
+  'font-size', 'letter-spacing', 'border-radius', 'border-width', 'flex-basis', 'line-height'];
+const ENUM_PROPS = {
+  'font-weight': ['100', '200', '300', '400', '500', '600', '700', '800', '900', 'normal', 'bold'],
+  'font-style': ['normal', 'italic'], 'text-align': ['left', 'center', 'right', 'justify', 'start', 'end'],
+  'text-transform': ['none', 'uppercase', 'lowercase', 'capitalize'], 'text-decoration': ['none', 'underline', 'line-through'],
+  'white-space': ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line'], overflow: ['visible', 'hidden', 'auto', 'scroll', 'clip'],
+  cursor: ['auto', 'default', 'pointer', 'text', 'move', 'not-allowed', 'grab'], 'border-style': ['none', 'solid', 'dashed', 'dotted', 'double'],
+  'align-items': ['stretch', 'flex-start', 'center', 'flex-end', 'baseline'], 'justify-content': ['flex-start', 'center', 'flex-end', 'space-between', 'space-around', 'space-evenly'],
+  'align-self': ['auto', 'stretch', 'flex-start', 'center', 'flex-end'], 'justify-self': ['auto', 'stretch', 'start', 'center', 'end'],
+  'place-items': ['stretch', 'start', 'center', 'end'], 'flex-wrap': ['nowrap', 'wrap', 'wrap-reverse'], 'list-style': ['none', 'disc', 'decimal', 'circle', 'square'],
+};
+// Font stacks of fonts that come with the systems: the page loads no fonts (project rule).
+const FONT_STACKS = ['system-ui, sans-serif', 'Georgia, "Times New Roman", serif', 'ui-monospace, Menlo, Consolas, monospace',
+  '"Helvetica Neue", Arial, sans-serif', 'Inter, system-ui, sans-serif', 'inherit'];
+const UNITS = ['px', 'rem', 'em', '%', 'vw', 'vh'];
+const NUM_UNIT = /^(-?\d*\.?\d+)(px|rem|em|%|vw|vh)?$/;
+const SCRUB = Object.freeze({ px_per_step: 2, shift: 10 });   // a drag on the label: 1 step for each 2 px, Shift: 10 steps
+
+// The value of a declaration: the core whitelist first, then the browser must accept it for the property.
+// Returns an error text, or '' if the value is good.
+function declError(prop, value) {
+  const v = String(value).trim();
+  if (!v) return '';
+  const tokens = state.view.style.tokens;
+  const r = cleanCssValue(v, tokens);
+  if (r.err) return r.err;
+  const raw = isObj(state.docs[DOC.style]) && isObj(state.docs[DOC.style].tokens) ? state.docs[DOC.style].tokens : {};
+  // For the browser check, a token is replaced by its light value (a var() would always pass).
+  const plain = v.replace(RE.tokenRef, (m, name) => (own(raw, name) ? String(raw[name]) : m));
+  try { if (typeof CSS !== 'undefined' && CSS.supports && !CSS.supports(prop, plain)) return 'not a valid value for ' + prop; } catch (e) { /* no check */ }
+  return '';
+}
+
+// A value control for one property. commit(value) saves; an invalid value shows a message and is not saved.
+function valueControl(prop, value, commit, label) {
+  const wrap = h('span', { class: 'vc' });
+  const err = h('div', { class: 'ferr vc-err', role: 'status' });
+  const text = h('input', { type: 'text', value: prim(value), placeholder: 'value or {token}', 'aria-label': label || prop, title: prim(value) });
+  const save = v => {
+    const e = declError(prop, v);
+    err.textContent = e ? prop + ': ' + e + '. Not saved.' : '';
+    text.setAttribute('aria-invalid', e ? 'true' : 'false');
+    if (!e) commit(String(v).trim());
+  };
+  text.addEventListener('change', () => save(text.value));
+  text.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (text.value !== text.defaultValue) save(text.value); } });
+  const tokens = isObj(state.docs[DOC.style]) && isObj(state.docs[DOC.style].tokens) ? Object.keys(state.docs[DOC.style].tokens) : [];
+  const tokenPick = list => h('select', { class: 'vc-tok', 'aria-label': (label || prop) + ': token', title: 'Use a token',
+    onchange: e => { if (e.target.value) { text.value = '{' + e.target.value + '}'; save(text.value); } } },
+    h('option', { value: '' }, '{ }'), list.map(t => h('option', { value: t }, t)));   // always shows "{ }": the text field shows the value
+  // Tokens of the matching kind (by name prefix); all tokens if none match.
+  const kind = /radius/.test(prop) ? ['radius'] : /^font-size$|^line-height$|^letter-spacing$/.test(prop) ? ['font', 'size', 'text']
+    : /^(padding|margin|gap|row-gap|column-gap)/.test(prop) ? ['space'] : /width|height|basis/.test(prop) ? ['size', 'space'] : null;
+  const ofKind = list => { if (!kind) return list; const k = list.filter(t => kind.some(p => t.startsWith(p + '.'))); return k.length ? k : list; };
+  if (COLOR_PROPS.includes(prop)) {
+    const cur = String(prim(value)).trim();
+    const tokRaw = cur.match(/^\{([a-z0-9.-]+)\}$/);
+    const rawTok = isObj(state.docs[DOC.style]) && isObj(state.docs[DOC.style].tokens) ? state.docs[DOC.style].tokens : {};
+    const shown = tokRaw && own(rawTok, tokRaw[1]) ? String(rawTok[tokRaw[1]]) : cur;
+    const sw = h('input', { type: 'color', 'aria-label': (label || prop) + ': color', value: RE.hexColor.test(shown) && shown.length === 7 ? shown.toLowerCase() : '#000000',
+      onchange: e => { text.value = e.target.value; save(text.value); } });
+    wrap.append(sw, text, tokenPick(tokens.filter(t => t.startsWith('color'))));
+  } else if (LENGTH_PROPS.includes(prop)) {
+    wrap.append(text, tokenPick(ofKind(tokens.filter(t => !t.startsWith('color')))));
+    wrap.classList.add('vc-len');
+  } else if (own(ENUM_PROPS, prop)) {
+    const opts = ENUM_PROPS[prop];
+    const sel = h('select', { 'aria-label': (label || prop) + ': choose', onchange: e => { if (e.target.value) { text.value = e.target.value; save(text.value); } } },
+      h('option', { value: '' }, opts.includes(prim(value)) ? '' : '—'), opts.map(o => h('option', { value: o, selected: o === prim(value) }, o)));
+    wrap.append(sel, text);
+  } else if (prop === 'font-family') {
+    const sel = h('select', { 'aria-label': (label || prop) + ': font', onchange: e => { if (e.target.value) { text.value = e.target.value; save(text.value); } } },
+      h('option', { value: '' }, '—'), FONT_STACKS.map(o => h('option', { value: o, selected: o === prim(value) }, o.split(',')[0].replace(/"/g, ''))));
+    wrap.append(sel, text, tokenPick(tokens.filter(t => t.startsWith('font'))));
+  } else wrap.append(text, tokenPick(tokens));
+  return { el: h('span', { class: 'vc-box' }, wrap, err), text, save };
+}
+
+// Drag on the label of a number value (as in Figma): changes the number. One undo step at the end.
+function scrubLabel(k, prop, ctl) {
+  if (!LENGTH_PROPS.includes(prop) && !['opacity', 'flex-grow', 'flex-shrink'].includes(prop)) return;
+  k.classList.add('scrub');
+  k.title = prop + ': drag left or right to change (Shift: faster)';
+  k.addEventListener('pointerdown', e => {
+    const m = NUM_UNIT.exec(ctl.text.value.trim());
+    if (e.button !== 0 || !m || state.readOnly) return;
+    e.preventDefault();
+    k.setPointerCapture(e.pointerId);
+    const n0 = Number(m[1]), unit = m[2] || '', x0 = e.clientX;
+    const dec = prop === 'opacity' ? 2 : (m[1].split('.')[1] || '').length;
+    const step = prop === 'opacity' ? 0.01 : unit === 'rem' || unit === 'em' ? 0.1 : 1;
+    let moved = false;
+    const mv = ev => {
+      const steps = Math.round((ev.clientX - x0) / SCRUB.px_per_step) * (ev.shiftKey ? SCRUB.shift : 1);
+      if (!steps && !moved) return;
+      moved = true;
+      let n = n0 + steps * step;
+      if (prop === 'opacity') n = Math.min(1, Math.max(0, n));
+      if (!['margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'letter-spacing'].includes(prop)) n = Math.max(0, n);
+      ctl.text.value = n.toFixed(Math.max(dec, step < 1 ? (step < 0.1 ? 2 : 1) : 0)) + unit;
+    };
+    const end = save => () => {
+      k.removeEventListener('pointermove', mv); k.removeEventListener('pointerup', up); k.removeEventListener('pointercancel', cancel); k.removeEventListener('lostpointercapture', up);
+      if (save && moved) { moved = false; ctl.save(ctl.text.value); }
+    };
+    const up = end(true), cancel = end(false);
+    k.addEventListener('pointermove', mv);
+    k.addEventListener('pointerup', up);
+    k.addEventListener('pointercancel', cancel);
+    k.addEventListener('lostpointercapture', up);
+  });
+}
+
 function ruleBox(part, key, title, decls) {
   const rows = [];
+  const setDecl = (prop, v) => editStyle(s => { s[part][key] = isObj(s[part][key]) ? s[part][key] : {}; if (v) s[part][key][prop] = v; else delete s[part][key][prop]; });
   for (const [prop, val] of Object.entries(isObj(decls) ? decls : {})) {
-    rows.push(h('div', { class: 'kv' }, h('span', { class: 'k', title: prop }, prop),
-      h('input', { type: 'text', value: prim(val), 'aria-label': prop,
-        onchange: e => editStyle(s => { s[part][key] = isObj(s[part][key]) ? s[part][key] : {}; if (e.target.value.trim()) s[part][key][prop] = e.target.value.trim(); else delete s[part][key][prop]; }) }),
-      h('button', { type: 'button', class: 'lnk danger', title: 'Remove', onclick: () => editStyle(s => { if (isObj(s[part][key])) delete s[part][key][prop]; else return false; }) }, '×')));
+    const ctl = valueControl(prop, val, v => setDecl(prop, v));
+    const k = h('span', { class: 'k', title: prop }, prop);
+    scrubLabel(k, prop, ctl);
+    rows.push(h('div', { class: 'kv decl' }, k, ctl.el,
+      h('button', { type: 'button', class: 'lnk danger', title: 'Remove ' + prop, 'aria-label': 'Remove ' + prop, onclick: () => editStyle(s => { if (isObj(s[part][key])) delete s[part][key][prop]; else return false; }) }, '×')));
   }
-  const sel = h('select', { 'aria-label': 'Property' }, CSS_PROPS.map(p => h('option', { value: p }, p)));
-  const val = h('input', { type: 'text', placeholder: 'value or {token}', 'aria-label': 'Value' });
-  const add = () => {
-    if (!val.value.trim()) return;
-    editStyle(s => { s[part][key] = isObj(s[part][key]) ? s[part][key] : {}; s[part][key][sel.value] = val.value.trim(); });
-  };
-  val.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
-  rows.push(h('div', { class: 'kv' }, sel, val, h('button', { type: 'button', class: 'lnk', onclick: add }, 'Add')));
+  // Add: a property, then its typed control.
+  const present = new Set(Object.keys(isObj(decls) ? decls : {}));
+  const sel = h('select', { 'aria-label': 'Property' }, h('option', { value: '' }, '+ property'),
+    CSS_PROPS.map(p => h('option', { value: p }, present.has(p) ? p + ' (replace)' : p)));
+  const slot = h('span', { class: 'add-slot' });
+  sel.addEventListener('change', () => {
+    slot.replaceChildren();
+    if (!sel.value) return;
+    const prop = sel.value;
+    // After a good value the field gives up the focus, so the panel shows the new row.
+    const ctl = valueControl(prop, '', v => { if (v) { setDecl(prop, v); setTimeout(() => ctl.text.blur(), 0); } }, 'New value of ' + prop);
+    slot.append(ctl.el);
+    setTimeout(() => ctl.text.focus(), 0);
+  });
+  rows.push(h('div', { class: 'kv decl add' }, sel, slot));
   return h('div', { class: 'rule' }, h('div', { class: 'rule-h' }, title), rows);
+}
+
+// Delete a token: if rules use it, say where and ask first; then a message with Undo.
+async function deleteToken(name) {
+  const st = isObj(state.docs[DOC.style]) ? state.docs[DOC.style] : {};
+  const ref = '{' + name + '}', users = [];
+  for (const part of ['types', 'classes']) for (const [k, decls] of Object.entries(isObj(st[part]) ? st[part] : {})) {
+    if (isObj(decls) && Object.values(decls).some(v => typeof v === 'string' && v.includes(ref))) users.push((part === 'types' ? 'type ' : '.') + k);
+  }
+  if (users.length && !await ask({ title: 'Delete token', ok: 'Delete', text: 'The token ' + name + ' is used by ' + users.length + ' rule' + (users.length > 1 ? 's' : '') + ' (' + users.slice(0, 6).join(', ') + (users.length > 6 ? ', …' : '') + '). These values stop working. Delete it?' })) return;
+  const ok = editStyle(s => { if (!own(s.tokens, name)) return false; delete s.tokens[name]; delete s.dark[name]; });
+  if (!ok) return;
+  const entry = undoStack[undoStack.length - 1];
+  toast('Deleted token ' + name + '.', 'Undo', () => { if (undoStack[undoStack.length - 1] === entry) undo(); else setStatus('Other changes came after the delete: use Undo in the toolbar.', true); });
 }
 
 function styleTab() {
@@ -3332,12 +4166,13 @@ function styleTab() {
       if (dark) { if (t) s.dark[name] = t; else delete s.dark[name]; }
       else if (t) s.tokens[name] = t; else return false;
     });
-    const txt = h('input', { type: 'text', value: sv, placeholder: dark ? light : '', 'aria-label': name, onchange: e => put(e.target.value) });
+    const txt = h('input', { type: 'text', value: sv, placeholder: dark ? light : '', 'aria-label': name, title: sv,
+      onchange: e => { const r = e.target.value.trim() ? cleanCssValue(e.target.value, null) : {}; if (r.err) { setStatus(name + ': ' + r.err + '. Not saved.', true); e.target.setAttribute('aria-invalid', 'true'); return; } put(e.target.value); } });
     const vv = h('span', { class: 'vv' }, txt);
     const swatch = sv || (dark ? light : '');
     if (RE.hexColor.test(swatch)) vv.prepend(h('input', { type: 'color', value: swatch.toLowerCase(), 'aria-label': name + ' color', onchange: e => put(e.target.value) }));
     out.push(h('div', { class: 'kv' }, h('span', { class: 'k', title: name }, name), vv,
-      dark ? h('span') : h('button', { type: 'button', class: 'lnk danger', title: 'Remove', onclick: () => editStyle(s => { delete s.tokens[name]; delete s.dark[name]; }) }, '×')));
+      dark ? h('span') : h('button', { type: 'button', class: 'lnk danger', title: 'Delete token ' + name, 'aria-label': 'Delete token ' + name, onclick: () => deleteToken(name) }, '×')));
   }
   const tn = h('input', { type: 'text', placeholder: 'color.accent', 'aria-label': 'Token name' });
   const tv = h('input', { type: 'text', placeholder: '#e8590c', 'aria-label': 'Token value' });
@@ -3394,11 +4229,11 @@ function commentsTab() {
   for (const c of list) {
     const anchor = c.node ? (tree && findRaw(tree, c.node) ? c.node : null) : '';
     const box = h('div', { class: 'cm' + (c.status === 'done' ? ' done' : ''), dataset: { cm: c.id } },
-      h('div', { class: 'cm-h' }, h('span', { class: 'cm-n' }, '#' + c.n), c.kind, '·', c.by,
+      h('div', { class: 'cm-h' }, h('span', { class: 'cm-n' }, '#' + c.n), c.kind, '·', c.by === 'user' ? 'you' : c.by,
         c.status === 'done' ? 'done' : (c.waiting ? h('span', { class: 'wait' + (c.waiting === 'user' ? ' user' : '') }, 'waiting for ' + (c.waiting === 'user' ? 'you' : 'Claude')) : 'open'),
         c.area ? h('button', { type: 'button', class: 'lnk link', onclick: () => { state.activeComment = state.activeComment === c.id ? null : c.id; queueRender(); } },
             state.activeComment === c.id ? 'hide area' : 'show area')
-          : c.node ? (anchor ? h('button', { type: 'button', class: 'lnk link', onclick: () => select(c.node) }, 'on ' + c.node) : h('span', null, 'element removed')) : 'on page'),
+          : c.node ? (anchor ? h('button', { type: 'button', class: 'lnk link', onclick: () => select(c.node) }, 'on ' + markLabel(c.node)) : h('span', null, 'element removed')) : 'on page'),
       h('div', { class: 'cm-t' }, c.text),
       c.replies.map(r => h('div', { class: 'cm-r' }, h('b', null, r.by), h('div', { class: 'cm-t' }, r.text))));
     if (state.replyOpen === c.id) {
@@ -3475,6 +4310,24 @@ function selectPage(id) {
 
 // ================================================================ layout of the editor (per viewer)
 
+// Icons of the icon bar: own simple drawings (MIT, this project), 24 x 24 viewBox, stroke only.
+const TAB_ICONS = {
+  inspect: ['M4 7h9', 'M17 7h3', 'M4 12h3', 'M11 12h9', 'M4 17h11', 'M19 17h1', 'M15 5v4', 'M9 10v4', 'M17 15v4'],
+  layers: ['M12 4l8 4-8 4-8-4z', 'M4 12l8 4 8-4', 'M4 16l8 4 8-4'],
+  style: ['M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.2-1-1.6-1-2.6 0-1 .8-1.6 2-1.6h2a4 4 0 0 0 4-4C21 6.5 17 3 12 3z', 'M7.5 11h.01', 'M10 7h.01', 'M15 7.5h.01'],
+  guides: ['M3 8h18', 'M3 16h18', 'M9 3v18', 'M15 3v18'],
+  comments: ['M4 5h16v11H10l-4 4v-4H4z'],
+  activity: ['M3 12a9 9 0 1 0 2.6-6.4', 'M3 4v4h4', 'M12 8v4l3 2'],
+};
+function tabIcon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  for (const d of TAB_ICONS[name] || []) { const pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); svg.appendChild(pth); }
+  return svg;
+}
+const TAB_TITLES = { inspect: 'Inspect', layers: 'Layers', style: 'Style', guides: 'Guides', comments: 'Comments', activity: 'Activity' };
+
 function readLayout() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch (e) { d = null; }
@@ -3499,7 +4352,7 @@ const barWanted = { left: null, right: null };   // the width the user set (null
 
 function barMax_px(side) {
   const other = side === 'left' ? 'right' : 'left';
-  const otherW = Number($('#split-' + other).getAttribute('aria-valuenow')) || BAR_DEFAULT_px[other];
+  const otherW = Number($('#split-' + other).getAttribute('aria-valuenow')) || barDefault(other);
   const byWindow = Math.floor(window.innerWidth * BAR_MAX_FRACTION);
   const byWork = window.innerWidth - otherW - WORK_MIN_px - 2 * SPLIT_px;
   return Math.max(BAR_MIN_px, Math.min(byWindow, byWork));
@@ -3508,7 +4361,7 @@ function barMax_px(side) {
 function setBar(side, w_px, save) {
   const main = $('.ed-main');
   barWanted[side] = w_px === null ? null : Math.round(w_px);
-  const want = w_px === null ? BAR_DEFAULT_px[side] : w_px;
+  const want = w_px === null ? barDefault(side) : w_px;
   const w = Math.min(barMax_px(side), Math.max(BAR_MIN_px, Math.round(want)));
   main.style.setProperty('--' + side + '-w', w + 'px');
   const sp = $('#split-' + side);
@@ -3537,7 +4390,7 @@ function initLayout() {
   }
   for (const sp of document.querySelectorAll('.ed-split')) {
     const side = sp.dataset.side;
-    const width = () => Number(sp.getAttribute('aria-valuenow')) || BAR_DEFAULT_px[side];
+    const width = () => Number(sp.getAttribute('aria-valuenow')) || barDefault(side);
     sp.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -3629,6 +4482,23 @@ function resizable(id) {
   return !!(f && f.parent && !isLockedEl(nodeEl(id)));
 }
 
+// Content wider than the viewport: the canvas clips it (as a phone screen) and a red label says so.
+function checkOverflow() {
+  const flag = $('#overflow-flag');
+  const root = shadow && shadow.querySelector('.mui-root');
+  if (!flag || !root) return;
+  // The design only (not the comment pins): the right edge of its elements against the viewport.
+  let right = 0;
+  const rr = root.getBoundingClientRect();
+  if (!state.preview && state.viewport_px > 0) for (const el of root.querySelectorAll('[data-node]')) { const r = el.getBoundingClientRect(); if (r.width) right = Math.max(right, r.right); }
+  const over = right ? (right - rr.right) / state.zoom : 0;
+  if (over > 1) {
+    flag.textContent = 'Content is ' + Math.round(over) + ' px wider than the ' + state.viewport_px + ' px viewport';
+    flag.style.display = 'block';
+    flag.style.left = '0'; flag.style.top = '-40px';   // above the canvas (over the ruler), not over the design
+  } else flag.style.display = 'none';
+}
+
 function drawMarks() {
   const box = $('#marks');
   if (!box) return;
@@ -3647,14 +4517,16 @@ function drawMarks() {
     const el = nodeEl(id);
     if (!el) continue;
     const r = el.getBoundingClientRect();
-    const d = h('div', { class: 'mk sel' + (ids.length > 1 ? ' multi' : '') }); place(d, r); box.append(d);
+    const d = h('div', { class: 'mk sel' + (ids.length > 1 ? ' multi' : '') + (el.dataset.instance ? ' inst' : '') }); place(d, r); box.append(d);
     one = ids.length === 1 ? { id, r } : null;
   }
   if (!one) return;
   const { id, r } = one;
+  if (state.altDown && hoverEl && hoverEl.isConnected && hoverEl !== nodeEl(id)) drawDistances(box, sr, r, hoverEl.getBoundingClientRect());
   const w = press && press.kind === 'resize' && press.active ? press.w : Math.round(r.width / z);
   const hh = press && press.kind === 'resize' && press.active ? press.h : Math.round(r.height / z);
-  const lab = h('div', { class: 'mk-lab' }, markLabel(id) + ' · ' + w + ' × ' + hh);
+  const isInst = !!(nodeEl(id) && nodeEl(id).dataset.instance);
+  const lab = h('div', { class: 'mk-lab' + (isInst ? ' inst' : '') }, (isInst ? '◆ ' : '') + markLabel(id) + ' · ' + w + ' × ' + hh);
   // Below the element; above it if there is no room below the canvas.
   const below = r.bottom - sr.top + 6;
   Object.assign(lab.style, { left: r.left - sr.left + r.width / 2 + 'px', top: (below + 18 > sr.height ? r.top - sr.top - 22 : below) + 'px' });
@@ -3662,13 +4534,47 @@ function drawMarks() {
   if (!resizable(id)) return;
   const L = r.left - sr.left, T = r.top - sr.top, W = r.width, H = r.height;
   const at = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
+  const fr0 = findRaw(targetTreeRaw(), id);
+  const gridChild = !!(fr0 && fr0.parent && fr0.parent.type === 'grid');   // the grid columns set the width
   for (const dir of RESIZE_DIRS) {
+    if (gridChild && dir !== 'n' && dir !== 's') continue;
     if ((dir === 'n' || dir === 's') && H < 24) continue;   // small elements: only the corners and the sides that fit
     if ((dir === 'e' || dir === 'w') && W < 24) continue;
     const hd = h('div', { class: 'rh', dataset: { dir }, title: 'Drag to resize. Shift: keep the ratio. Double-click: fit the content.' });
     hd.style.left = L + at[dir][0] * W + 'px'; hd.style.top = T + at[dir][1] * H + 'px';
     box.append(hd);
   }
+}
+
+// Alt + hover (as in Figma): red lines with the distances in CSS px from the selection to the hovered element.
+// If the hovered element holds the selection, the distances go to its inner edges.
+const DIST_COLOR = '#e5484d';
+function drawDistances(box, sr, a, b) {
+  const z = state.zoom;
+  const seg = (x1, y1, x2, y2, val) => {
+    const v = Math.round(val / z);
+    if (v <= 0) return;
+    const hz = y1 === y2;
+    const d = h('div', { class: 'dist' });
+    Object.assign(d.style, hz ? { left: Math.min(x1, x2) - sr.left + 'px', top: y1 - sr.top + 'px', width: Math.abs(x2 - x1) + 'px', height: '1px' }
+      : { left: x1 - sr.left + 'px', top: Math.min(y1, y2) - sr.top + 'px', width: '1px', height: Math.abs(y2 - y1) + 'px' });
+    const lab = h('div', { class: 'dist-lab' }, String(v));
+    Object.assign(lab.style, { left: (x1 + x2) / 2 - sr.left + 'px', top: (y1 + y2) / 2 - sr.top + 'px' });
+    box.append(d, lab);
+  };
+  const cx = a.left + a.width / 2, cy = a.top + a.height / 2;
+  const inside = b.left <= a.left && b.right >= a.right && b.top <= a.top && b.bottom >= a.bottom;
+  if (inside) {
+    seg(b.left, cy, a.left, cy, a.left - b.left); seg(a.right, cy, b.right, cy, b.right - a.right);
+    seg(cx, b.top, cx, a.top, a.top - b.top); seg(cx, a.bottom, cx, b.bottom, b.bottom - a.bottom);
+    return;
+  }
+  const oy = Math.max(a.top, b.top) < Math.min(a.bottom, b.bottom) ? (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2 : cy;
+  const ox = Math.max(a.left, b.left) < Math.min(a.right, b.right) ? (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2 : cx;
+  if (a.right <= b.left) seg(a.right, oy, b.left, oy, b.left - a.right);
+  else if (b.right <= a.left) seg(b.right, oy, a.left, oy, a.left - b.right);
+  if (a.bottom <= b.top) seg(ox, a.bottom, ox, b.top, b.top - a.bottom);
+  else if (b.bottom <= a.top) seg(ox, b.bottom, ox, a.top, a.top - b.bottom);
 }
 
 function startResize(e, dir) {
@@ -4148,6 +5054,11 @@ function setCommentMode(on) {
   else state.pendingArea = null;
   $('#comment-mode').setAttribute('aria-pressed', String(state.commentMode));
   setStatus(on ? 'Comment mode: click an element, or drag over an area.' : 'Edit mode.');
+  // A banner over the canvas, where the work happens.
+  const mb = $('#mode-banner');
+  mb.textContent = on ? 'Comment mode · click an element or drag an area · Esc ends' : '';
+  mb.hidden = !on;
+
   queueRender();
 }
 
@@ -4229,7 +5140,82 @@ function onCanvasClick(e) {
   if (t && state.view.pages.some(p => p.id === t.dataset.target)) { e.preventDefault(); selectPage(t.dataset.target); }
 }
 
+// Full-screen preview (M18): only the design, a small bar with the page and Exit. Esc ends it, and the
+// editor goes back to the page where the preview started.
+function setPreview(on) {
+  on = !!on;
+  if (on === state.preview) return;
+  if (on) {
+    if (state.commentMode) { state.commentMode = false; state.pendingArea = null; $('#comment-mode').setAttribute('aria-pressed', 'false'); }
+    if (state.target && state.target.kind === 'comp') setTarget({ kind: 'page', id: state.pageId });
+    state.previewStart = { page: state.pageId, sel: state.sel, zoom: state.zoom };
+    state.preview = true;
+    state.sel = null; state.multi = [];
+    setZoom(1);
+  } else {
+    state.preview = false;
+    const st = state.previewStart; state.previewStart = null;
+    if (st && st.page && st.page !== state.pageId && state.view.pages.some(p => p.id === st.page)) selectPage(st.page);
+    if (st) { if (st.sel) state.pendingSel = { page: st.page, ids: [st.sel] }; setZoom(st.zoom); }
+  }
+  document.body.classList.toggle('previewing', state.preview);
+  setStatus(state.preview ? 'Preview: click links and buttons to go to other pages. Esc ends it.' : 'Edit mode.');
+  queueRender();
+  if (!on) setTimeout(() => $('#preview').focus(), 0); else setTimeout(() => $('#pv-exit').focus(), 0);
+}
+
+// The modifier as the system names it: Cmd on a Mac, else Ctrl. Both work everywhere.
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+const MOD = IS_MAC ? '⌘' : 'Ctrl';
+const KEY_LIST = () => [
+  ['Select', [['Click', 'select the deepest element'], ['Shift / ' + MOD + ' + click', 'add or remove from the selection'], ['Drag on the page background', 'marquee'],
+    ['Esc', 'select the parent'], ['Tab / Shift+Tab (canvas focused)', 'next or previous element'], ['Enter (canvas focused)', 'into a container, or edit the text']]],
+  ['Edit', [['Double-click or Enter', 'edit the text on the canvas'], ['Del', 'delete'], [MOD + '+D', 'duplicate'], [MOD + '+C / X / V', 'copy, cut, paste'],
+    [MOD + '+G / ' + MOD + '+Shift+G', 'wrap, unwrap'], ['Alt+↑ / ↓', 'move earlier or later'], ['Arrows (Shift)', 'nudge in a free frame by 1 px (10 px)'],
+    [MOD + '+Z / ' + MOD + '+Shift+Z', 'undo, redo']]],
+  ['Move and size', [['Drag', 'move; in a frame with snapping'], ['Alt while dragging', 'no snapping'], ['Drag a handle', 'resize; Shift keeps the ratio'],
+    ['Double-click a handle', 'fit the content'], ['Alt + hover', 'distances to the hovered element']]],
+  ['View', [['Space + drag, middle mouse', 'pan'], [MOD + '+wheel, ' + MOD + '+ + / −', 'zoom'], [MOD + '+0', 'zoom 100 %'], ['Drag from a ruler', 'new guide'],
+    ['Esc', 'end Preview or Comment mode'], ['?', 'this list']]],
+];
+function openKeys() {
+  const list = $('#keys-list');
+  list.replaceChildren(h('div', { class: 'keys-grid' }, KEY_LIST().flatMap(([title, rows]) => [h('h4', null, title), ...rows.flatMap(([k, t]) => [h('kbd', null, k), h('span', null, t)])])));
+  const d = $('#keys-dlg');
+  d.hidden = false;
+  state.keysReturn = document.activeElement;
+  $('#keys-dlg .keys-box').focus();
+  $('#keys-dlg .keys-box').scrollTop = 0;
+}
+function closeKeys() { $('#keys-dlg').hidden = true; const r = state.keysReturn; state.keysReturn = null; if (r && r.focus) r.focus(); }
+
+// Keyboard selection on the canvas (M18): Tab and Shift+Tab go through the elements in document order.
+// At the first or last element, Tab leaves the canvas as usual.
+function canvasTab(e) {
+  const els = shadow ? [...shadow.querySelectorAll('.mui-root [data-node]')].filter(el => !isLockedEl(el) && el.getClientRects().length) : [];
+  if (!els.length) return false;
+  const i = state.sel ? els.findIndex(el => el.dataset.node === state.sel) : -1;
+  const j = i < 0 ? (e.shiftKey ? els.length - 1 : 0) : i + (e.shiftKey ? -1 : 1);
+  if (j < 0 || j >= els.length) return false;
+  select(els[j].dataset.node);
+  state.scrollToSel = true;
+  return true;
+}
+
+function onAltKey(e) {
+  const down = e.type === 'keydown';
+  if (e.key !== 'Alt' || state.altDown === down) return;
+  state.altDown = down;
+  if (down && state.overCanvas) e.preventDefault();   // no menu bar focus while measuring
+  drawMarks();
+}
+
 function onKey(e) {
+  if (!$('#keys-dlg').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closeKeys(); }
+    else if (e.key === 'Tab') { e.preventDefault(); $('#keys-close').focus(); }   // the focus stays in the dialog
+    return;
+  }
   if (!$('#export').hidden) { if (e.key === 'Escape') closeExport(); return; }
   if (!$('#dlg').hidden) {
     if (e.key === 'Escape') dlgResolve(null);
@@ -4242,10 +5228,11 @@ function onKey(e) {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   const mod = e.ctrlKey || e.metaKey;
   const onControl = tag === 'BUTTON' || tag === 'A';   // Enter and Space activate a focused button or link
-  if (t0 && t0.getAttribute && t0.getAttribute('role') === 'tab' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  if (t0 && t0.getAttribute && t0.getAttribute('role') === 'tab' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
     e.preventDefault();
     const tabs = [...document.querySelectorAll('.tabs button')];
-    const n = tabs[(tabs.indexOf(t0) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    const next = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+    const n = tabs[(tabs.indexOf(t0) + (next ? 1 : tabs.length - 1)) % tabs.length];
     n.focus(); n.click();
     return;
   }
@@ -4256,8 +5243,12 @@ function onKey(e) {
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
   if (e.key === 'Escape' && state.commentMode) { setCommentMode(false); return; }
+  if (e.key === 'Escape' && state.preview) { e.preventDefault(); setPreview(false); return; }
   if (state.preview) return;
   if (mod && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteClipboard(); return; }
+  // Before the selection guard: they work without a selection too.
+  if (e.key === 'Tab' && document.activeElement === $('#canvas-host') && !mod && !e.altKey) { if (canvasTab(e)) e.preventDefault(); return; }
+  if (e.key === '?' && !mod) { e.preventDefault(); openKeys(); return; }
   if (!state.sel) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
   if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
@@ -4265,7 +5256,14 @@ function onKey(e) {
   if (mod && e.key.toLowerCase() === 'c' && !textSelected) { e.preventDefault(); copySelection(false); return; }
   if (mod && e.key.toLowerCase() === 'x' && !textSelected) { e.preventDefault(); copySelection(true); return; }
   if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) unwrapSelection(); else wrapSelection(); return; }
-  if (e.key === 'Enter' && !mod && !onControl) { const n = findRaw(targetTreeRaw() || {}, state.sel); if (n && textKey(n.node)) { e.preventDefault(); startInlineEdit(state.sel); } return; }
+  const onCanvas = document.activeElement === $('#canvas-host');
+  if (e.key === 'Enter' && !mod && !onControl) {
+    const n = findRaw(targetTreeRaw() || {}, state.sel);
+    if (n && textKey(n.node)) { e.preventDefault(); startInlineEdit(state.sel); return; }
+    // Into a container: its first child.
+    if (n && onCanvas && Array.isArray(n.node.children)) { const c = n.node.children.find(validRaw); if (c) { e.preventDefault(); select(c.id); state.scrollToSel = true; } }
+    return;
+  }
   if (e.key === 'Escape') {
     const root = targetTreeRaw();
     const f = root ? findRaw(root, state.sel) : null;
@@ -4519,10 +5517,10 @@ function placeNew(p, d) {
 function buildBlocks() {
   const box = $('#blocks');
   for (const b of BLOCKS) {
-    const btn = h('button', { type: 'button', class: 'pick', title: 'Click or drag to add a ' + b.label.toLowerCase() + ' block' }, b.label);
     const press = () => ({ kind: 'new', label: b.label, node: clone(b.node), classes: b.classes });
-    btn.addEventListener('pointerdown', e => startPress(e, press()));
-    btn.addEventListener('click', e => { if (e.detail === 0 && !state.readOnly && !state.preview) placeNew(press(), null); });
+    const btn = pickButton('template', b.label, 'Template "' + b.label + '"', press,
+      { kind: 'Built-in template · inserts a copy', desc: BLOCK_INFO[b.label] || '', node: () => clone(b.node), classes: b.classes });
+    btn.dataset.search = (b.label + ' ' + (BLOCK_INFO[b.label] || '')).toLowerCase();
     box.append(btn);
   }
 }
@@ -4530,6 +5528,11 @@ function buildBlocks() {
 // ---------------------------------------------------------------- changesets of Claude (M12)
 
 // A short list of what changed in one document: for a page, the nodes added, removed and changed.
+const DIFF_MAX_ROWS = 40;   // detail rows for each document in Activity
+const shortVal = v => { if (v === undefined || v === null) return ''; const t = typeof v === 'string' ? v : JSON.stringify(v); return t.length > 60 ? t.slice(0, 59) + '…' : t; };
+// An ISO time in UTC as local time of the viewer, with the UTC time in the title.
+const localTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
+
 function diffDoc(path, before, after) {
   if (path.startsWith('pages/') || path === DOC.components) {
     const nodes = doc => {
@@ -4541,22 +5544,45 @@ function diffDoc(path, before, after) {
     const a = nodes(before), b = nodes(after);
     const added = [...b.keys()].filter(k => !a.has(k)), removed = [...a.keys()].filter(k => !b.has(k));
     const changed = [...b.keys()].filter(k => a.has(k) && a.get(k) !== b.get(k));
-    return { added, removed, changed, text: added.length + ' added, ' + removed.length + ' removed, ' + changed.length + ' changed' };
+    // The details: for each changed element the fields with old and new value (text only, short).
+    const details = [];
+    for (const k of changed.slice(0, DIFF_MAX_ROWS)) {
+      const x = JSON.parse(a.get(k)), y = JSON.parse(b.get(k));
+      const ownCopy = o => { const r = Object.create(null); if (isObj(o)) for (const k2 of Object.keys(o)) r[k2] = o[k2]; return r; };   // no __proto__ setter
+      const flat = n => Object.assign(Object.create(null), ownCopy(n.props), n.class !== undefined ? { class: n.class } : {}, n.name !== undefined ? { name: n.name } : {},
+        n.size !== undefined ? { size: JSON.stringify(n.size) } : {}, n.hidden ? { hidden: 'yes' } : {}, n.locked ? { locked: 'yes' } : {}, { type: n.type });
+      const fx = flat(x), fy = flat(y);
+      for (const f of new Set(Object.keys(fx).concat(Object.keys(fy)))) {
+        if (same(fx[f], fy[f])) continue;
+        details.push({ id: k, field: f, before: shortVal(fx[f]), after: shortVal(fy[f]) });
+      }
+    }
+    for (const k of added.slice(0, DIFF_MAX_ROWS)) { const y = JSON.parse(b.get(k)); details.push({ id: k, field: 'added', before: '', after: y.type + (isObj(y.props) && y.props.text ? ' "' + shortVal(y.props.text) + '"' : '') }); }
+    for (const k of removed.slice(0, DIFF_MAX_ROWS)) { const x = JSON.parse(a.get(k)); details.push({ id: k, field: 'removed', before: x.type, after: '' }); }
+    return { added, removed, changed, details, text: added.length + ' added, ' + removed.length + ' removed, ' + changed.length + ' changed' };
   }
   if (path === DOC.style) {
-    const keys = [];
+    const keys = [], details = [];
     for (const part of ['tokens', 'dark', 'types', 'classes']) {
       const x = isObj(before) && isObj(before[part]) ? before[part] : {}, y = isObj(after) && isObj(after[part]) ? after[part] : {};
-      for (const k of new Set(Object.keys(x).concat(Object.keys(y)))) if (!same(x[k], y[k])) keys.push(part + '.' + k);
+      for (const k of new Set(Object.keys(x).concat(Object.keys(y)))) {
+        if (same(x[k], y[k])) continue;
+        keys.push(part + '.' + k);
+        if (details.length >= DIFF_MAX_ROWS) continue;
+        if (isObj(x[k]) || isObj(y[k])) {
+          const xa = isObj(x[k]) ? x[k] : {}, ya = isObj(y[k]) ? y[k] : {};
+          for (const pr of new Set(Object.keys(xa).concat(Object.keys(ya)))) if (!same(xa[pr], ya[pr])) details.push({ id: part + '.' + k, field: pr, before: shortVal(xa[pr]), after: shortVal(ya[pr]) });
+        } else details.push({ id: part, field: k, before: shortVal(x[k]), after: shortVal(y[k]) });
+      }
     }
-    return { keys, text: keys.length ? keys.slice(0, 6).join(', ') + (keys.length > 6 ? ' … (' + keys.length + ')' : '') : 'no change' };
+    return { keys, details, text: keys.length ? keys.slice(0, 6).join(', ') + (keys.length > 6 ? ' … (' + keys.length + ')' : '') : 'no change' };
   }
   return { text: before === null ? 'created' : after === null ? 'deleted' : 'changed' };
 }
 
 function docLabel(path) {
   if (path.startsWith('pages/')) { const pg = state.view.pages.find(p => 'pages/' + p.id === path); return 'Page ' + (pg ? pg.name : path.slice(6)); }
-  return { 'ui/style': 'Design (style)', 'ui/components': 'Components', 'ui/pages': 'Page list', 'meta/schema': 'Data model version' }[path] || path;
+  return { 'ui/style': 'Design (style)', 'ui/components': 'Components', 'ui/templates': 'Templates', 'ui/pages': 'Page list', 'meta/schema': 'Data model version' }[path] || path;
 }
 
 // A "before" that undo may write: a design document of the right form (or null: the document did not exist).
@@ -4624,11 +5650,14 @@ function activityTab() {
         selectPage(it.path.slice(6));
         queueRender();
       } : null;
+      const det = df.details && df.details.length ? h('details', { class: 'cs-det' }, h('summary', null, 'Before and after (' + df.details.length + ')'),
+        h('table', { class: 'cs-diff' }, h('tbody', null, df.details.map(d => h('tr', null, h('td', { class: 'meta' }, d.id + ' · ' + d.field),
+          h('td', null, h('del', null, d.before)), h('td', null, h('ins', null, d.after))))))) : null;
       return h('li', null, h('b', null, docLabel(it.path)), ': ', df.text,
-        go && (df.added.length || df.changed.length) ? h('button', { type: 'button', class: 'lnk', onclick: go }, 'Show') : null);
+        go && (df.added.length || df.changed.length) ? h('button', { type: 'button', class: 'lnk', onclick: go }, 'Show') : null, det);
     });
     out.push(h('div', { class: 'cs' + (cs.state === 'undone' ? ' undone' : ''), dataset: { cs: cs.id } },
-      h('div', { class: 'cm-h' }, h('b', null, cs.by), '·', cs.at.replace('T', ' ').slice(0, 16), cs.at ? 'UTC' : '', '·', cs.state === 'undone' ? 'undone' : 'applied',
+      h('div', { class: 'cm-h' }, h('b', null, cs.by), '·', h('time', { datetime: cs.at, title: cs.at.replace('T', ' ').slice(0, 16) + ' UTC' }, localTime(cs.at)), '·', cs.state === 'undone' ? 'undone' : 'applied',
         cs.comments.length ? h('span', null, '· comments ' + cs.comments.map(c => { const x = state.view.comments.find(k => k.id === c); return x ? '#' + x.n : c; }).join(', ')) : null),
       h('div', { class: 'cm-t' }, cs.summary || '(no summary)'),
       h('ul', { class: 'cs-items' }, items),
@@ -4637,15 +5666,156 @@ function activityTab() {
   return out;
 }
 
+// ---------------------------------------------------------------- picker (M15): groups, icons, search, hover cards
+
+const pickQuery = () => { const el = $('#pick-search'); return el ? el.value.trim().toLowerCase() : ''; };
+
+// One picker button. press(): the press data for a drag or a click. info: the hover card.
+function pickButton(icon, label, title, press, info) {
+  const b = h('button', { type: 'button', class: 'pick', title: label }, strokeIcon(PICK_ICONS[icon]), label);
+  b.setAttribute('aria-label', title + '. Click or Enter to add, drag to place.');
+  b.addEventListener('pointerdown', e => { hidePickCard(); startPress(e, press()); });
+  b.addEventListener('click', e => {
+    if (e.detail !== 0 || state.readOnly || state.preview) return;   // the keyboard: a mouse click is handled by the press
+    const p = press();
+    if (p.classes) placeNew(p, null); else addByClick(p.node);
+  });
+  b.addEventListener('pointerenter', () => schedulePickCard(b, label, info));
+  b.addEventListener('pointerleave', hidePickCard);
+  b.addEventListener('focus', () => { if (b.matches(':focus-visible')) showPickCard(b, label, info); });   // a mouse press has its hover delay
+  b.addEventListener('blur', hidePickCard);
+  return b;
+}
+
 function buildPicker() {
   const box = $('#picker');
-  for (const [type, label, extra] of PICKER) {
-    const b = h('button', { type: 'button', class: 'pick', title: 'Click or drag to add a ' + label.toLowerCase() }, label);
-    const node = () => Object.assign({ id: 'x', type }, clone(extra));
-    b.addEventListener('pointerdown', e => startPress(e, { kind: 'new', label, node: node() }));
-    b.addEventListener('click', e => { if (e.detail === 0 && !state.readOnly && !state.preview) addByClick(node()); });   // keyboard
-    box.append(b);
+  const byType = new Map(PICKER.map(([type, label, extra]) => [type, { label, extra }]));
+  for (const [group, types] of PICK_GROUPS) {
+    const grid = h('div', { class: 'pick-grid' });
+    for (const type of types) {
+      const it = byType.get(type);
+      if (!it) continue;
+      const node = () => Object.assign({ id: 'x', type }, clone(it.extra));
+      const props = typeSpec(type) ? Object.keys(typeSpec(type).props).filter(k => own(FIELD, k)).map(k => FIELD[k].label) : [];
+      const b = pickButton(type, it.label, it.label, () => ({ kind: 'new', label: it.label, node: node() }),
+        { kind: group + ' · ' + type, desc: PICK_INFO[type] || '', props, node });
+      b.dataset.search = (it.label + ' ' + type + ' ' + group + ' ' + (PICK_INFO[type] || '')).toLowerCase();
+      grid.append(b);
+    }
+    box.append(h('h3', { class: 'pick-group' }, group), grid);
   }
+  // One Tab stop: the arrow keys move inside the picker (roving tab index).
+  const items = () => [...box.querySelectorAll('.pick')].filter(x => !x.hidden);
+  const setStop = el => { for (const x of box.querySelectorAll('.pick')) x.tabIndex = x === el ? 0 : -1; };
+  setStop(items()[0]);
+  box.addEventListener('keydown', e => {
+    const list = items(), i = list.indexOf(document.activeElement);
+    if (i < 0) return;
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];
+    let j = null;
+    if (step) j = Math.max(0, Math.min(list.length - 1, i + step));
+    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = list.length - 1;
+    if (j === null) return;
+    e.preventDefault(); e.stopPropagation();
+    setStop(list[j]); list[j].focus();
+  });
+  box.addEventListener('focusin', e => { if (e.target.classList.contains('pick')) setStop(e.target); });
+  const search = $('#pick-search');
+  search.addEventListener('input', () => { filterPicker(); renderCompList(); });
+  search.addEventListener('keydown', e => { if (e.key === 'Escape' && search.value) { e.preventDefault(); e.stopPropagation(); search.value = ''; filterPicker(); renderCompList(); } });
+}
+
+function filterPicker() {
+  const q = pickQuery();
+  const box = $('#picker');
+  for (const b of box.querySelectorAll('.pick')) b.hidden = !!q && !b.dataset.search.includes(q);
+  for (const g of box.querySelectorAll('.pick-grid')) {
+    const any = [...g.children].some(b => !b.hidden);
+    g.hidden = !any; g.previousElementSibling.hidden = !any;
+  }
+  const first = [...box.querySelectorAll('.pick')].find(b => !b.hidden);
+  for (const b of box.querySelectorAll('.pick')) b.tabIndex = b === first ? 0 : -1;
+  updatePickNone();
+}
+
+function updatePickNone() {
+  const q = pickQuery();
+  const any = [...document.querySelectorAll('#picker .pick, #blocks .pick, #tpl-list .pick, #comp-list .pick')].some(b => !b.hidden);
+  $('#pick-none').hidden = !q || any;
+}
+
+// Hover card: title, kind, a live preview in the current design, description, settings.
+let pickCardTimer = null;
+let pickCardShadow = null;
+const PICK_CARD_DELAY_ms = 350;   // a short pass over the picker shows no card
+const PICK_PREVIEW = Object.freeze({ w_px: 238, h_px: 128, layout_px: 420 });   // preview box and the width the node is laid out in
+
+// Sample content for the preview of an empty container (only in the hover card, never in the design).
+function previewChildren(type) {
+  const t = text => ({ id: 'x', type: 'text', props: { text } });
+  if (type === 'frame') return [{ id: 'x', type: 'card', props: { x_px: 16, y_px: 16, w_px: 150 }, children: [t('x 16, y 16')] }, { id: 'x', type: 'badge', props: { text: 'Free', x_px: 200, y_px: 70 } }];
+  if (type === 'nav') return ['Home', 'Products', 'About'].map(x => ({ id: 'x', type: 'link', props: { text: x } }));
+  if (type === 'row') return ['One', 'Two', 'Three'].map(x => ({ id: 'x', type: 'button', props: { text: x } }));
+  if (type === 'grid') return ['A', 'B', 'C', 'D'].map(x => ({ id: 'x', type: 'card', children: [t('Cell ' + x)] }));
+  if (type === 'modal') return [t('The content of the dialog.'), { id: 'x', type: 'button', props: { text: 'OK' } }];
+  if (type === 'card') return [{ id: 'x', type: 'heading', props: { level: 3, text: 'Card title' } }, t('Content of the card.')];
+  return [t('First child'), t('Second child'), t('Third child')];
+}
+
+function schedulePickCard(b, label, info) {
+  clearTimeout(pickCardTimer);
+  if (press && press.active) return;
+  pickCardTimer = setTimeout(() => showPickCard(b, label, info), PICK_CARD_DELAY_ms);
+}
+
+function hidePickCard() {
+  clearTimeout(pickCardTimer);
+  const c = $('#pick-card');
+  if (c) c.hidden = true;
+}
+
+function showPickCard(b, label, info) {
+  clearTimeout(pickCardTimer);
+  if (!info || (press && press.active) || !b.isConnected) return;
+  const card = $('#pick-card');
+  card.querySelector('.pc-title').textContent = label;
+  card.querySelector('.pc-kind').textContent = info.kind || '';
+  card.querySelector('.pc-desc').textContent = info.desc || '';
+  card.querySelector('.pc-props').textContent = info.props && info.props.length ? 'Settings: ' + info.props.join(', ') : '';
+  // Live preview: the element in the design CSS, in its own shadow root, scaled to fit.
+  const pv = card.querySelector('.pc-preview');
+  if (!pickCardShadow) pickCardShadow = pv.attachShadow({ mode: 'open' });
+  pickCardShadow.replaceChildren();
+  try {
+    const raw = info.node ? info.node() : null;
+    if (isObj(raw) && Array.isArray(raw.children) && !raw.children.length) raw.children = previewChildren(raw.type);
+    const n = raw ? cleanTree(withNewIds(raw, new Set()), 'preview', []) : null;
+    if (n && state.view) {
+      // A built-in template brings its class rules; the rules of the design win (as when it is added).
+      let css = state.view.style.css;
+      if (info.classes) {
+        const st = isObj(state.docs[DOC.style]) ? clone(state.docs[DOC.style]) : {};
+        st.classes = Object.assign(clone(info.classes), isObj(st.classes) ? st.classes : {});
+        css = compileStyle(st).css;
+      }
+      const el = renderNode(n, { components: state.view.components, refStack: [], dark: state.canvasDark, budget: { left: 400, reported: true } }, { type: 'stack' });
+      for (const x of [el, ...el.querySelectorAll('[data-node]')]) x.removeAttribute('data-node');
+      const inner = h('div', { class: 'mui-root' + (state.canvasDark ? ' mui-dark' : ''), style: 'width:' + PICK_PREVIEW.layout_px + 'px;padding:12px;min-height:0;transform-origin:0 0' }, el);
+      pickCardShadow.append(h('style', { text: CANVAS_BASE_CSS + TYPES2_CSS + ':host{display:block}' }), h('style', { text: css }), inner);
+      pv.style.background = state.canvasDark ? '#121418' : '#fff';
+      const r = inner.getBoundingClientRect();
+      const k = Math.min(1, PICK_PREVIEW.w_px / Math.max(1, r.width), PICK_PREVIEW.h_px / Math.max(1, r.height));
+      inner.style.transform = 'scale(' + k + ')';
+    }
+  } catch (e) { /* no preview: the text is enough */ }
+  card.hidden = false;
+  // Beside the picker bar (on the canvas side), at the height of the button; inside the window.
+  const br = b.getBoundingClientRect(), bar = $('#picker-bar').getBoundingClientRect(), cr = card.getBoundingClientRect();
+  let left = bar.left - cr.width - 8;
+  if (left < 8) left = Math.min(window.innerWidth - cr.width - 8, br.left);
+  let top = Math.min(window.innerHeight - cr.height - 8, Math.max(8, br.top - 20));
+  if (left === br.left) top = Math.min(window.innerHeight - cr.height - 8, br.bottom + 6);
+  card.style.left = left + 'px'; card.style.top = top + 'px';
 }
 
 async function start() {
@@ -4658,10 +5828,19 @@ async function start() {
   window.addEventListener('pointercancel', e => endPress(e, true));
   window.addEventListener('blur', () => endPress(null, true));
   document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onAltKey);
+  document.addEventListener('keyup', onAltKey);
+  window.addEventListener('blur', () => { if (state.altDown) { state.altDown = false; drawMarks(); } });
   new ResizeObserver(() => { positionPins(); updateStage(); }).observe($('#canvas-host'));
   new ResizeObserver(() => { if (!state.viewport_px) queueRender(); }).observe($('.ed-scroll'));
   ghostShadow = $('#ghost-host').attachShadow({ mode: 'open' });
-  shadow.addEventListener('dblclick', e => { if (state.preview || state.commentMode) return; const el = pickEl(e.target); if (el) startInlineEdit(el.dataset.node); });
+  shadow.addEventListener('dblclick', e => {
+    if (state.preview || state.commentMode) return;
+    const el = pickEl(e.target);
+    if (!el) return;
+    if (el.dataset.instance && !state.readOnly) { editComponent(el.dataset.instance); return; }   // as in Figma: double-click enters the component
+    startInlineEdit(el.dataset.node);
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('button');
     if (b && e.detail > 0) b.blur();   // mouse click: no focus left on the button, so Space pans and Enter edits
@@ -4680,6 +5859,7 @@ async function start() {
   buildPicker();
   buildBlocks();
 
+  $('#layers').addEventListener('keydown', onLayersKey);
   initViewport();
   initLayout();
   initGuides();
@@ -4690,24 +5870,21 @@ async function start() {
   $('#page-up').addEventListener('click', () => state.pageId && movePage(state.pageId, -1));
   $('#page-down').addEventListener('click', () => state.pageId && movePage(state.pageId, 1));
   $('#page-del').addEventListener('click', () => state.pageId && deletePage(state.pageId));
-  for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { state.tab = b.dataset.tab; queueRender(); });
+  for (const b of document.querySelectorAll('.tabs button')) {
+    b.prepend(tabIcon(b.dataset.tab));
+    b.addEventListener('click', () => { state.tab = b.dataset.tab; queueRender(); });
+  }
   $('#panel').addEventListener('focusout', () => setTimeout(() => { if (panelDirty && !$('#panel').contains(document.activeElement)) renderPanel(); }, 0));
   $('#undo').addEventListener('click', undo);
   $('#canvas-dark').addEventListener('click', () => setCanvasDark(!state.canvasDark));
   $('#comment-mode').addEventListener('click', () => setCommentMode(!state.commentMode));
   try { state.canvasDark = localStorage.getItem('mini-ui:canvas-dark') === '1'; } catch (e) { /* not important */ }
   $('#redo').addEventListener('click', redo);
-  $('#preview').addEventListener('click', () => {
-    state.preview = !state.preview;
-    if (state.preview && state.commentMode) {
-      state.commentMode = false; state.pendingArea = null;
-      $('#comment-mode').setAttribute('aria-pressed', 'false');
-    }
-    if (state.preview && state.target && state.target.kind === 'comp') setTarget({ kind: 'page', id: state.pageId });
-    state.sel = null;
-    setStatus(state.preview ? 'Preview: click links and buttons to go to other pages.' : 'Edit mode.');
-    queueRender();
-  });
+  $('#preview').addEventListener('click', () => setPreview(!state.preview));
+  $('#keys-open').addEventListener('click', openKeys);
+  $('#keys-close').addEventListener('click', closeKeys);
+  $('#keys-dlg').addEventListener('click', e => { if (e.target === $('#keys-dlg')) closeKeys(); });
+  $('#pv-exit').addEventListener('click', () => setPreview(false));
   $('#load-sample').addEventListener('click', loadSample);
   $('#export-open').addEventListener('click', openExport);
   $('#exp-close').addEventListener('click', closeExport);
@@ -4724,7 +5901,7 @@ async function start() {
   try { const last = localStorage.getItem('mini-ui:last-page'); if (last && RE.pageId.test(last)) state.lastPage = last; }
   catch (e) { /* not important */ }
 
-  for (const key of ['schema', 'style', 'components', 'pages']) {
+  for (const key of ['schema', 'style', 'components', 'pages', 'templates']) {
     const path = DOC[key];
     state.store.watch(path, d => {
       if (key === 'pages') { clearTimeout(timer); if (/Loading/.test($('#status').textContent)) setStatus('Ready.'); }

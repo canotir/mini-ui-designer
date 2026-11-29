@@ -56,7 +56,7 @@ with sync_playwright() as p:
     check('theme switch in preview', sh(pg,"return s.querySelector('.mui-root').classList.contains('mui-dark')") and pg.get_attribute('#canvas-dark','aria-pressed')=='true')
     sh(pg,"s.querySelector('[data-theme-switch]').click(); return 1"); pg.wait_for_timeout(300)
     check('theme switch back', not sh(pg,"return s.querySelector('.mui-root').classList.contains('mui-dark')"))
-    pg.click('#preview'); pg.wait_for_timeout(200)
+    pg.click('#pv-exit'); pg.wait_for_timeout(200)
     # bad dark token
     st=pg.evaluate("__get('ui/style')"); st['dark']['nope']='#000'; pg.evaluate("d=>__set('ui/style',d)", st); pg.wait_for_timeout(300)
     check('dark token not in tokens: problem', 'dark token "nope" is not in tokens' in problems(pg))

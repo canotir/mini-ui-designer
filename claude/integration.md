@@ -30,7 +30,8 @@ The database stores documents at paths with two segments (`collection/document`)
 | `ui/style` | Tokens and style rules. See section 5. |
 | `ui/components` | Shared components. See section 6. |
 | `ui/pages` | Page index: `{ "order": ["p_home", ...], "items": { "p_home": { "name": "Home" } } }` |
-| `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>", "guides": { "x": [120], "y": [64, 480] } }`. `guides` is optional: guide lines of the user in CSS px of the canvas (`x`: vertical lines from the left edge, `y`: horizontal lines from the top). Keep them when you change a page. |
+| `pages/<page id>` | One page: `{ "root": <node>, "rev": 1, "by": "claude", "at": "<ISO 8601 UTC>", "guides": { "x": [{ "px": 120 }, { "pct": 50, "color": "cyan" }], "y": [{ "px": 64 }] } }`. `guides` is optional: guide lines of the user (`x`: vertical lines from the left edge, `y`: horizontal lines from the top). A guide is `{ "px": int }` (CSS px) or `{ "pct": number }` (0 to 100: % of the canvas width for x, of the page height for y), with an optional `color` (`magenta` default, `cyan`, `green`, `orange`, `purple`, `red`). A plain number is the older form of `{ "px": n }`. Keep the guides when you change a page. |
+| `ui/templates` | Optional. Own templates of the user: `{ "items": { "t_<id>": { "name": "Feature", "root": <node> } } }`. A template inserts a plain copy (not linked). See section 6. |
 | `comments/<comment id>` | One comment. See section 7. |
 | `changesets/<changeset id>` | One change of Claude, with the documents before and after. See section 10. |
 
@@ -122,7 +123,8 @@ y and height stay in px in both modes, because the frame height is in px. With `
 | Nested instances | 8 |
 | Lines in a lines prop (`options`, `cells`, `items`) | 50, each max. 200 characters; table rows max. 12 cells. The whole prop is a text prop: max. 2000 characters in total. |
 | Elements of one page after the components are expanded (canvas and export) | 20000. The rest is left out, with a Problem. |
-| Guides of a page (`guides.x`, `guides.y`) | 50 for each axis; whole numbers 0 to 10000. Doubles are removed. |
+| Guides of a page (`guides.x`, `guides.y`) | 50 for each axis; px whole numbers 0 to 10000, pct 0 to 100 (2 decimals). Doubles are removed. |
+| Own templates (`ui/templates`) | 200; ids `t_` + 1 to 20 of a-z, 0-9. |
 
 ## 5 Style (`ui/style`)
 
@@ -166,6 +168,10 @@ Light and dark mode: rules refer to tokens, and only token values change between
 ```
 
 A page uses a component with an `instance` node (`props.ref`). A change to the component changes all pages. An instance has no overrides. An instance of a component inside the same component is an error.
+
+### 6.1 Templates (`ui/templates`)
+
+The Library of the page shows two groups: **Templates** (the built-in ones and those in `ui/templates`) insert a plain copy; **Components** insert a linked instance. The user saves an element as a template with "Save as template", and turns an instance into a plain copy with "Detach". Claude: write a template only when the user asks for one; use a component for parts that must stay the same on several pages.
 
 ## 7 Comments (`comments/<comment id>`)
 
@@ -237,7 +243,7 @@ Claude writes one changeset for each turn that changes design documents. The use
 | id | `^cs_[a-z0-9]{1,30}$`, for example `cs_` + the time in base 36 |
 | `at` | Time in UTC (ISO 8601). The Activity tab sorts by it. |
 | `summary` | Max. 2000 characters. What changed and why, in one or two sentences. |
-| `items` | 1 to 50 documents. `path`: `meta/schema`, `ui/style`, `ui/components`, `ui/pages` or `pages/<page id>` (never comments or changesets). `before`: the whole document before the change, or `null` if it did not exist. `after`: the whole document after the change, or `null` if it was deleted. One item for each path. |
+| `items` | 1 to 50 documents. `path`: `meta/schema`, `ui/style`, `ui/components`, `ui/templates`, `ui/pages` or `pages/<page id>` (never comments or changesets). `before`: the whole document before the change, or `null` if it did not exist. `after`: the whole document after the change, or `null` if it was deleted. One item for each path. |
 | `comments` | Optional. The comment ids that this change answers. |
 | `state` | `applied`. The page sets `undone` (with `undoneAt`, `undoneBy`, and `undoNotes` for documents it skipped). |
 

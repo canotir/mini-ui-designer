@@ -80,7 +80,7 @@ Use a question with selectable options if the chat has one. These questions have
 
 ### 2.5 Read the project
 
-1. Read `meta/schema`, `ui/style`, `ui/components` and `ui/pages`, with their versions.
+1. Read `meta/schema`, `ui/style`, `ui/components`, `ui/templates` (if it exists) and `ui/pages`, with their versions.
 2. Read all `pages/*`, all `comments/*` and all `changesets/*`. Use all pages of each list.
 3. If `meta/schema` has a version that `claude/integration.md` does not describe, tell the user and stop. Do not write.
 
@@ -96,6 +96,7 @@ Follow section 8 of `claude/integration.md` (first draft) or section 9 (comments
 - New pages: `rev` 1. Changed pages: `rev` + 1. Set `by` to `"claude"` and `at` to the time in UTC. Keep the `guides` field of a page (the guide lines of the user).
 - Write one changeset for each turn that changes the design (section 10 of `claude/integration.md`), last, with the documents before and after. The user can review and undo it in the Activity tab.
 - Do not set or change the layer fields `hidden` and `locked` unless the user asks.
+- Keep `ui/templates` (the templates of the user) unless the user asks for a change. A guide may be `{px}` or `{pct}` with a `color`: keep the form.
 - Use the field `size` (`{w, h}`, px or `"fill"`) only for a size of one element; put sizes that several elements share in class rules.
 
 ## 3 `/mini-ui new`
@@ -149,7 +150,7 @@ Follow section 8 of `claude/integration.md` (first draft) or section 9 (comments
 ## 7 `/mini-ui export`
 
 1. Do section 4, steps 1 to 4.
-2. Write the documents that you read into a file `state.json` in a new folder of the working directory: `{"docs": {"<database path>": <data>, ...}}` with `meta/schema`, `ui/style`, `ui/components`, `ui/pages` and every `pages/<id>`. Copy the data without changes.
+2. Write the documents that you read into a file `state.json` in a new folder of the working directory: `{"docs": {"<database path>": <data>, ...}}` with `meta/schema`, `ui/style`, `ui/components`, `ui/templates`, `ui/pages` and every `pages/<id>`. Copy the data without changes.
 3. In the clone of 2.4, run:
    `node claude/mui-export.js artifact/index.html <folder>/state.json <folder>/out`
    The tool runs the export code of the page (`<script id="mui-core">`), so the files equal the Export dialog of the page. Do not write the HTML or CSS by hand.

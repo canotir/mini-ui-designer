@@ -32,6 +32,11 @@ Owner decisions of 2026-11-28:
 | 18 | Guides | Guide lines of the user, stored in the page document (`guides`), the same for all viewers and for Claude; undo works. A guide change is a change of the page document: Activity undo then skips that page for an earlier change of Claude (as for any later edit). |
 | 19 | Size in flow layout | Per element, field `size` `{w, h}`: px, `"fill"` or missing (fit the content), as in Figma. Only this element changes; the export writes an inline style. Free-frame children keep their props `w_px`, `h_px`. |
 | 20 | Picking (web-builder model) | A click selects the deepest element. A press inside the selected element (not a frame) drags the selected element; a click there selects the inner one. The background of the page root or of an unselected free frame, and the area beside the page, start a marquee. |
+| 21 | Bars and icon bar | Left: the panel bar with a vertical icon bar (as in VS Code): Inspect, Layers, Style, Guides, Comments, Activity. Right: the picker bar (Page, Add, Library, Problems). |
+| 22 | Library | Blocks and Components merged: Templates (built-in and own, `ui/templates`) insert a copy; Components insert a linked instance; "Save as template" and "Detach". |
+| 23 | Guides with % and colors | A guide is px or % (it keeps its fraction at any viewport), with a color from a palette of 6; presets ½ ⅓ ⅔ ¼ ¾; a Guides panel to edit, adjust and delete. |
+| 24 | Typed style values | Each value is checked by the core whitelist and by the browser (`CSS.supports`) before it is saved; a bad value shows a message and is not saved. |
+| 25 | Full-screen preview | Preview hides all bars; Esc or "Exit preview" ends it and returns to the start page. |
 
 ## 1 Goal and scope
 
@@ -69,6 +74,7 @@ Data model version 2. The full rules are in `claude/integration.md`, sections 2 
 | `meta/schema` | `{version: 1}` |
 | `ui/style` | `tokens`, `dark`, `types`, `classes` |
 | `ui/components` | `{items: {k_<id>: {name, root}}}` |
+| `ui/templates` | `{items: {t_<id>: {name, root}}}`, optional: own templates (insert a copy) |
 | `ui/pages` | `{order, items}` |
 | `pages/<p_id>` | `{root, rev, by, at, guides?}`; `guides` `{x: [int], y: [int]}` is optional |
 | `comments/<c_id>` | One comment with replies |
@@ -88,13 +94,18 @@ Safety rules of the page:
 ### 4.1 Layout of the editor
 
 - Top bar: name, version, mode (artifact, browser, memory), status, Preview, Export.
-- Left bar: sections Page (a drop-down, and the buttons Add, Rename, Duplicate, ↑, ↓, Delete), Add, Blocks, Components, Problems. A click on a section header closes or opens it.
-- Center: toolbar (viewport drop-down, zoom, Undo, Redo, Comment, Guides, Dark), rulers and the canvas.
-- Right bar: tabs Inspect, Layers (tree with search, rename, hide and lock), Style, Comments, Activity.
-- Splitters between the bars and the canvas: drag (200 px to half the window; the canvas area keeps at least 320 px), arrow keys (16 px), `End` (widest), double-click or `Home` (default width: left 240 px, right 340 px). After a smaller window, the set width comes back when the window grows.
-- Tabs: arrow keys left and right move between the tabs.
+- Left bar (panels, M15): a vertical icon bar (Inspect, Layers, Style, Guides, Comments, Activity; badges with the counts of open comments and changes; arrow keys move between the icons) and the selected panel with its title.
+- Right bar (picker): sections Page (a drop-down, and the buttons Add, Rename, Duplicate, ↑, ↓, Delete), Add (search, groups Layout, Content, Forms, type icons, one Tab stop with arrow keys), Library (Templates, Components), Problems. A click on a section header closes or opens it.
+- Hover cards: on hover (350 ms) or keyboard focus, a card beside the picker shows the name, the group, a live preview in the current design (empty containers get sample content in the card only), a description and the settings.
+- Center: toolbar (viewport drop-down, zoom, Undo, Redo, Comment, Guides, ?, Dark), rulers and the canvas. Comment mode shows a banner over the canvas.
+- Inspect: the layer name first, then type and id; the actions in groups Arrange (Move up, Move down, Select parent), Edit (Duplicate, Copy, Wrap, Unwrap, Detach), Reuse (Make or Edit component, Save as template, Comment), and Delete apart.
+- Layers: an ARIA tree with collapse (▸ ▾), type icons, Hide and Lock icons, rename (double-click or F2), drag to reorder (before, after, or into a container), and the arrow keys (↑ ↓ move, → opens, ← closes or goes to the parent, Enter selects).
+- Guides panel: Show guides, Delete all; for each direction a field (px, %, or a fraction such as 1/3) with Add, presets ½ ⅓ ⅔ ¼ ¾, and a list with color, position (↑ ↓: 1 px or 0.1 %, Shift: 10 px or 1 %) and Delete. A row under the pointer marks its guide.
+- Style: typed controls. Color: swatch, text and a token chooser. Lengths: text and a token chooser; a drag on the label changes the number (Shift: 10 steps). Fixed values and fonts: a drop-down and the text. A bad value shows a message and is not saved.
+- Splitters between the bars and the canvas: drag (200 px to half the window; the canvas area keeps at least 320 px), arrow keys (16 px), `End` (widest), double-click or `Home` (default width: left 380 px, right 240 px). After a smaller window, the set width comes back when the window grows.
 - Per viewer, in the browser storage: bar widths, closed sections, viewport, Guides on or off.
-- Below 1100 px the right bar goes below the canvas (no splitters); below 640 px all bars stack.
+- Below 900 px the panel bar goes below the canvas (no splitters); below 640 px all bars stack.
+- Accessibility: muted text at 4.5:1 or more, controls at least 24 px, a focusable canvas (Tab and Shift+Tab: next or previous element; Enter: into a container or edit the text; Esc: the parent), `?` opens the list of keys (⌘ on a Mac, else Ctrl).
 
 ### 4.2 Editing
 
@@ -102,6 +113,11 @@ Safety rules of the page:
 - Picker: a click adds into the selected container or after the selected element; a drag drops at the line that the canvas shows. A copy of the element follows the cursor; the original stays dimmed.
 - Drop rules: into a container (index from the pointer position), before or after an element (edge zones of 8 px), at x and y in a free frame. A child moved inside its own frame stays in it. Nothing is dropped inside a locked element (also a nested one): the drop goes before or after the outermost locked element.
 - Keys: `Del`, `Ctrl+D`, `Alt+↑/↓`, arrows in a free frame (1 px, `Shift` 10 px), `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+C/X/V`, `Ctrl+G`, `Ctrl+Shift+G`, `Enter` (edit text), `Space` + drag (pan), `Ctrl` + `+` `-` `0` (zoom).
+- Align (M17): for children of one free frame, align left, center, right, top, middle, bottom (several: to their box; one: to the frame) and distribute with equal gaps (3 or more). Alt + hover shows the distances in CSS px from the selection to the hovered element (to its inner edges if it holds the selection). At a fixed viewport, the canvas clips content that is wider, and a red label gives the overflow in px.
+- Review fixes (M15–M18): a child of a grid has no width handles and no W field (the grid columns set the width); a double-click on an instance opens its component; instances have a purple mark and a ◆ in the label; deleting a token that rules use asks first, and a message offers Undo; "Save as template" offers "Show"; new guides take the next palette color; a click in Add with nothing selected adds into the main content container; the overflow label sits above the canvas; the Comment-mode banner is neutral and at the bottom of the work area; toggles have a light pressed style (not the look of the primary button); the DOM order follows the visual order, and the icon bar is one Tab stop; below 1280 px the default bar widths are 320 px and 210 px.
+- Preview (M18): full screen; only a bar with the page name and "Exit preview". Esc ends it and returns to the start page and selection.
+- Activity (M18): the time is local (UTC in the title); "Before and after" lists the changed fields of each element or style rule.
+- Delete shows a message "Deleted … · Undo" for 6 s. An empty page shows a hint. An element added by click scrolls into view. Text editing on the canvas puts the caret at the end.
 - Selection marks (M14): the editor draws them on its own layer above the canvas (blue #1a6dff with a white halo), never in the design. The label below the selection shows the layer name or type and the size in CSS px. Hover: a thin mark.
 - Resize (M14): 8 handles on a single selection (not the root, not locked, not in preview, comment mode or read-only; sides only if the element is at least 24 px). `Shift` keeps the ratio. Double-click a handle: its axes fit the content again. In flow, the handles write `size`; in a free frame, `w_px`/`w_pct`, `h_px` and, for the left and top handles, x and y (they stop at the frame edge). A frame's height is always its prop `h_px` (handle and Inspect); `size.h` is not used for a frame. Roots of pages and components get no size; the size of an instance applies. Moving an element out of a frame into flow keeps its width and height as `size`. Inspect, section Size: W and H, each Fit content, Fixed (px) or Fill. "Fill" CSS depends on the parent type (row and nav: flex; stack and modal: column), not on a class that changes the direction. Known gaps: resize does not snap to the grid or the guides; a multi-selection has no common box. Read-only: a click selects, nothing moves.
 - Drag of the selected element (M14): a press inside the selected element drags the selected element (so a card moves by its text); a click without a drag selects the inner element. Not for a free frame: there a drag places the child.
@@ -170,10 +186,10 @@ Commands `new`, `open`, `list`, `review`, `export`. Updates only through jelk (`
 | M12 | Changesets of Claude, Activity, undo | done |
 | M13 | Editor layout, viewport drop-down, guides | done |
 | M14 | Direct manipulation: marks layer, resize, size field, drag of the selection, marquee | done |
-| M15 | Picker hover cards, groups and search; Layers tree | planned |
-| M16 | Style controls (color, number with unit, fonts, validation) | planned |
-| M17 | Align, distribute, distance readouts, viewport clipping | planned |
-| M18 | Full-screen preview, Activity diff, accessibility, narrow layout, polish | planned |
+| M15 | Swapped bars and icon bar; picker groups, search and hover cards; Library (templates, Detach); Guides panel with % and colors; Layers tree | done |
+| M16 | Style controls (color, number with unit and scrubbing, fonts, drop-downs, validation) | done |
+| M17 | Align, distribute, distance readouts (Alt), viewport overflow label | done |
+| M18 | Full-screen preview, Activity diff with local time, contrast and 24 px targets, keyboard selection, 900 px breakpoint, shortcut sheet, delete toast, polish | done |
 
 Tests: `tests/run_all.py` runs the package check and the browser tests with a mock database (Playwright, Chrome). Three clean-context reviews were done during development; their findings are covered by `test_safety.py`, `test_theme.py`, `test_comments.py` and `test_export_limits.py`.
 

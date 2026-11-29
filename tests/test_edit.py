@@ -41,7 +41,7 @@ with sync_playwright() as p:
     H = 'pages/p_home'
     # select + inspector
     click_node(pg, 'hero-title')
-    check('select: inspector heading', pg.text_content('#panel h3') == 'heading')
+    check('select: inspector heading', pg.text_content('#panel .insp-name') == 'heading')
     check('select: outline class', sh(pg, "return s.querySelector('[data-node=hero-title]').classList.contains('mui-sel')"))
     check('select: layer current', pg.text_content('#layers [aria-current=true]').startswith('heading'))
     pg.fill('#f-text', 'New title'); pg.press('#f-text', 'Tab'); pg.wait_for_timeout(300)
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     pg.click('#picker .pick:text-is("Button")'); pg.wait_for_timeout(300)
     hk = kids(pg, H, 'hero')
     check('picker click: after selection', hk[0] == 'hero-title' and hk[1].startswith('button-'), hk)
-    check('picker click: new selected', pg.text_content('#panel h3') == 'button')
+    check('picker click: new selected', pg.text_content('#panel .insp-name') == 'button')
     # drag from picker into grid (end of grid area)
     fc = center(pg, 'f3')
     pk = pg.locator('#picker .pick:text-is("Text")').bounding_box()
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     pg.click('#panel button:has-text("Make component")'); pg.fill('#dlg-input', 'Feature card'); pg.click('#dlg-ok'); pg.wait_for_timeout(300)
     comps = ls(pg, 'ui/components')['items']
     check('make component: 2 comps', len(comps) == 2, list(comps))
-    check('make component: instance selected', pg.text_content('#panel h3') == 'instance')
+    check('make component: instance selected', pg.text_content('#panel .insp-head .meta').startswith('instance') and pg.text_content('#panel .insp-name') == 'Feature card')
     pg.click('#panel button:has-text("Edit component")'); pg.wait_for_timeout(200)
     check('edit comp: banner', pg.is_visible('#comp-banner'))
     tid = [c for c in pg.eval_on_selector_all('#canvas-host >> nothing', 'e=>[]')] if False else None
@@ -109,8 +109,8 @@ with sync_playwright() as p:
     # style
     click_node(pg, 'more')
     pg.click('.tabs button[data-tab=style]'); pg.wait_for_timeout(200)
-    sel = pg.locator('#panel .rule').first.locator('select'); sel.select_option('background')
-    pg.locator('#panel .rule').first.locator('input[placeholder^=value]').fill('#ff0000'); pg.locator('#panel .rule').first.locator('button:has-text("Add")').click(); pg.wait_for_timeout(300)
+    sel = pg.locator('#panel .rule').first.locator('select[aria-label="Property"]'); sel.select_option('background'); pg.wait_for_timeout(100)
+    pg.fill('#panel input[aria-label="New value of background"]', '#ff0000'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
     check('style: type rule applied', sh(pg, "return getComputedStyle(s.querySelector('[data-node=more]')).backgroundColor") == 'rgb(255, 0, 0)')
     tok = pg.locator('#panel .kv:has(.k[title="color.primary"]) input[type=text]'); tok.fill('#123456'); tok.press('Tab'); pg.wait_for_timeout(300)
     check('style: token change', sh(pg, "return getComputedStyle(s.querySelector('[data-node=cta]')).backgroundColor") == 'rgb(18, 52, 86)')
@@ -149,7 +149,7 @@ with sync_playwright() as p:
     check('preview: link to login', pg.eval_on_selector('#page-select', 'e => e.selectedOptions[0] ? e.selectedOptions[0].textContent : null') == 'Sign in')
     click_node(pg, 'back'); pg.wait_for_timeout(300)
     check('preview: back home', pg.eval_on_selector('#page-select', 'e => e.selectedOptions[0] ? e.selectedOptions[0].textContent : null') == 'Home')
-    pg.click('#preview'); pg.wait_for_timeout(200)
+    pg.click('#pv-exit'); pg.wait_for_timeout(200)
     check('browser: no js errors', not errs, errs)
 
     # artifact mode

@@ -163,7 +163,7 @@ try:
     check('comment mode: no handles', p3.locator('#marks .rh').count() == 0)
     p3.click('#comment-mode'); p3.click('#preview'); p3.wait_for_timeout(200)
     check('preview: no marks', p3.locator('#marks > *').count() == 0)
-    p3.click('#preview'); p3.wait_for_timeout(200)
+    p3.click('#pv-exit'); p3.wait_for_timeout(200)
     # marquee beside the page, and Shift adds
     p3.select_option('#vp', '768'); p3.wait_for_timeout(300)
     f1, f2 = box(p3, 'f1'), box(p3, 'f2')

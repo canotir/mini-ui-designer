@@ -99,7 +99,7 @@ try:
     pg.evaluate("""([b, a, sb, sa]) => __set('changesets/cs_1', {at: '2026-11-28T20:00:00Z', by: 'claude', summary: 'Retitle the hero <b>x</b>',
       comments: [], state: 'applied', items: [{path: 'pages/p_home', before: b, after: a}, {path: 'ui/style', before: sb, after: sa}]})""", [before, after, st_before, st_after])
     pg.wait_for_timeout(400)
-    check('activity count', pg.text_content('#cs-count') == '(1)', pg.text_content('#cs-count'))
+    check('activity count', pg.text_content('#cs-count') == '1', pg.text_content('#cs-count'))
     pg.click('.tabs button[data-tab=activity]'); pg.wait_for_timeout(200)
     t = pg.text_content('#panel')
     check('activity lists the change', 'Retitle the hero <b>x</b>' in t and '1 added, 0 removed, 1 changed' in t and 'tokens.color.primary' in t, t[:400])

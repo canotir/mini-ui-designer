@@ -59,7 +59,7 @@ try:
     # picker adds each new type
     pg.select_option('#page-select', pg.eval_on_selector('#page-select', 'e => [...e.options].find(o => !o.disabled).value')); pg.wait_for_timeout(200)
     for label in ['Select', 'Checkbox', 'Radio', 'Toggle', 'Text area', 'Table', 'Tabs', 'Badge', 'Icon', 'Modal']:
-        pg.evaluate("() => document.querySelector('#canvas-host').shadowRoot.querySelector('[data-node=root]').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, composed: true, button: 0}))")
+        pg.evaluate("() => { document.querySelector('#canvas-host').shadowRoot.querySelector('[data-node=root]').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, composed: true, button: 0})); window.dispatchEvent(new PointerEvent('pointerup', {button: 0})); }")
         pg.click('#picker .pick:text-is("' + label + '")'); pg.wait_for_timeout(150)
     added = [c['type'] for c in pg.evaluate("__get('pages/p_a')")['root']['children'][-10:]]
     check('picker adds the 10 new types', added == ['select', 'checkbox', 'radio', 'toggle', 'textarea', 'table', 'tabs', 'badge', 'icon', 'modal'], added)
