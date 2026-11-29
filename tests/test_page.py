@@ -26,7 +26,7 @@ with sync_playwright() as p:
     pg.click('#load-sample'); pg.wait_for_timeout(400)
     names = pg.eval_on_selector_all('#page-select option:not([disabled])', 'e => e.map(x=>x.textContent)')
     check('browser: 2 pages', names == ['Home','Sign in'], names)
-    check('browser: no problems', problems(pg) == ['None'], problems(pg))
+    check('browser: no problems', problems(pg) == [], problems(pg))
     check('home: h1 text', sh(pg, "return s.querySelector('h1').textContent") == 'Design the layout. Style it once.')
     check('home: header instance', sh(pg, "return !!s.querySelector('[data-instance=k_header] .t-nav')"))
     check('home: grid 3 cols', '3' in sh(pg, "return s.querySelector('[data-node=features]').style.gridTemplateColumns"))

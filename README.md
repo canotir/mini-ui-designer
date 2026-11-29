@@ -124,7 +124,7 @@ If the database is not available, the page starts in browser-only mode. The top 
 | Drag on the page background, an unselected free frame or beside the page | Marquee: select the elements that the rectangle touches |
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Copy, cut, paste. Also between pages and components. |
 | `Ctrl+G`, `Ctrl+Shift+G` | Wrap the selection in a container, unwrap a container |
-| Double-click, `Enter` | Edit the text on the canvas. `Enter` saves, `Esc` cancels. |
+| Double-click, `Enter` | Edit the text on the canvas. One-line texts save on `Enter`; texts with lines save on `Ctrl`+`Enter` (⌘+`Enter` on a Mac), where `Enter` makes a new line. A click outside saves, `Esc` cancels. In the panels: one-line fields save on `Enter`, text boxes on `Ctrl`+`Enter`. |
 | Zoom buttons, `Ctrl` + wheel, `Ctrl` + `+` `-` `0` | Zoom 25–200 %. **Fit** fits the width. |
 | `Space` + drag, middle button | Move the view |
 | `Alt` during a drag | No snapping in a free frame |
@@ -135,7 +135,7 @@ If the database is not available, the page starts in browser-only mode. The top 
 | Viewport drop-down | Width of the canvas: Fill, common widths from 320 to 1920 px, or **Custom…** (200 to 4000 px) |
 | Drag from a ruler | Add a guide line. It snaps to element edges and centers, else to 8 px (`Alt`: no snap). Drag it onto a ruler to delete it. |
 | Double-click a guide | Type its exact position (empty: delete) |
-| Double-click a ruler | New guide at an exact position: on the top ruler a vertical guide at that x, on the left ruler a horizontal guide at that y |
+| Double-click a ruler | Open the Guides panel at the field for a new guide of that direction |
 | **Guides** | Show or hide the guide lines |
 | Drag the border of a bar | Change the width of the left or right bar. Double-click: default width. |
 
@@ -143,20 +143,20 @@ If the database is not available, the page starts in browser-only mode. The top 
 - **Inspect** edits the text and the other properties of the selection, its classes, and its position in a free frame. **Style** edits the rules and the tokens, or all style data as JSON.
 - **Free frames** place their children with x and y. Select the frame and set **Child x and width in** to px, or to % of the frame width. % follows the width of the viewport.
 - **Layout panel** (Inspect, for containers): direction, gap, padding, alignment and wrap. It writes into the class rule of the container, so the layout stays in the shared design.
-- **Left bar:** an icon bar (as in VS Code) for the panels **Inspect**, **Pages and layers**, **Style**, **Guides**, **Comments** and **Activity**. **Right bar:** **Add** (search, groups, hover cards with a live preview), **Library** and **Problems**. Click a section header to close or open it. Press **?** for all keys.
+- **Left bar:** an icon bar (as in VS Code) for the panels **Inspect**, **Pages and layers**, **Style**, **Guides**, **Comments**, **Activity** and **Problems**. **Right bar:** **Add** (search, groups, hover cards with a live preview) and **Library**. Click a section header to close or open it. Press **?** for all keys.
 - **Layers:** a tree. Click ▸ to open or close a branch, drag a row to move the element, double-click or F2 to rename. Arrow keys move through the tree. The eye and lock icons hide and lock. The search box filters the layers.
 - **Library:** **Templates** insert a copy (built-in: navbar, hero, form, card list; your own: select an element, then **Save as template**). **Components** insert a linked instance; **Detach** in Inspect turns an instance into a plain copy.
-- **Guides panel:** add guides by value (240, 50% or 1/3) or with the presets ½ ⅓ ⅔ ¼ ¾. A % guide keeps its fraction at any viewport. Each guide has a color, a numeric field (↑ ↓ for fine steps) and Delete.
+- **Guides panel:** add guides by value (240, 50% or 1/3) or with the presets ¼ ⅓ ½ ⅔ ¾. A % guide keeps its fraction at any viewport. Each guide has a color, a numeric field (↑ ↓ for fine steps) and Delete.
 - **Style:** colors have a swatch and a token chooser; drag the label of a number (for example padding) to change it. A value that the browser does not accept is not saved.
 - **Align:** select children of one free frame, then align or distribute them in Inspect. Hold **Alt** over another element to see the distances.
 - **Preview** fills the window. **Esc** or **Exit preview** ends it.
 - **Activity** lists the changes of Claude: a summary, what changed on each page, **Show** and **Undo this change**. Undo skips a document that changed later and says so.
 - **Free frames** snap to your guides and to the edges of the other children (with a guide line), else to an 8 px grid. Guides are saved with the page.
 - **Components:** select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages.
-- **Pages:** in **Pages and layers**, select a page in the drop-down. **+ Add**, **Rename**, **Duplicate**, **↑**, **↓** and **Delete** are next to it. The page button in the toolbar opens this panel.
+- **Pages:** in **Pages and layers**, select a page in the drop-down. **+** adds a page; **⋯** has Rename, Duplicate, Move up, Move down and Delete. The page button in the toolbar opens this panel.
 - **Comments:** a pin on the canvas shows each open comment. Reply, **Resolve** or **Reopen**. The filters show open, resolved and all comments. A new comment waits for Claude.
 - **Problems** lists all data that the page did not accept.
-- The editor follows the light or dark setting of your system. Add a **Theme switch** to the menu bar of your design: in Preview and in the export, it switches the design between light and dark.
+- The editor follows the light or dark setting of your system. Add a **Theme** element (a light/dark switch) to the menu bar of your design: in Preview and in the export, it switches the design between light and dark.
 
 ## Export for Claude
 
@@ -190,7 +190,7 @@ python3 tests/test_ux.py              # icon bar, picker, Library, Guides panel,
 
 The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets the path of the browser.
 
-Last run (2026-11-29, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` and 73 of 73 in `test_ux.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
+Last run (2026-11-29, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
 ## Skill for Claude
 

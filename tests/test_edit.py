@@ -37,7 +37,7 @@ with sync_playwright() as p:
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type=='error' and errs.append(m.text))
     pg.goto(URL); pg.wait_for_timeout(300)
     pg.click('#load-sample'); pg.wait_for_timeout(400)
-    check('sample: no problems', problems(pg) == ['None'], problems(pg))
+    check('sample: no problems', problems(pg) == [], problems(pg))
     H = 'pages/p_home'
     # select + inspector
     click_node(pg, 'hero-title')
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Alt+ArrowUp'); pg.wait_for_timeout(300)
     fk2 = kids(pg, H, 'features')
     check('alt+up reorder', fk2[0].startswith('card-') and fk2[1] == 'f1', fk2)
-    check('dup: unique ids, no problems', problems(pg) == ['None'], problems(pg))
+    check('dup: unique ids, no problems', problems(pg) == [], problems(pg))
     # make component
     c = center(pg, 'f1'); pg.mouse.click(c[2]+6, c[3]+6); pg.wait_for_timeout(100)
     pg.click('#panel button:has-text("Make component")'); pg.fill('#dlg-input', 'Feature card'); pg.click('#dlg-ok'); pg.wait_for_timeout(300)
@@ -136,7 +136,7 @@ with sync_playwright() as p:
     check('page add', names == ['Home', 'Sign in', 'About'], names)
     pg.click('#picker .pick:text-is("Heading")'); pg.wait_for_timeout(300)
     check('page add: picker into root', sh(pg, "return s.querySelectorAll('h2').length") == 1)
-    page_click(pg, '#page-del'); pg.click('#dlg-ok'); pg.wait_for_timeout(300)
+    page_click(pg, '#page-del'); pg.wait_for_timeout(300)
     names = pg.eval_on_selector_all('#page-select option:not([disabled])', 'e=>e.map(x=>x.textContent)')
     check('page delete', names == ['Home', 'Sign in'], names)
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(400)

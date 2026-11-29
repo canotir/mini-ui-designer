@@ -29,7 +29,7 @@ with sync_playwright() as p:
     check('viewer data-theme=light wins', pg.evaluate("getComputedStyle(document.body).backgroundColor")=='rgb(244, 245, 247)')
     pg.evaluate("delete document.documentElement.dataset.theme")
     pg.click('#load-sample'); pg.wait_for_timeout(500)
-    check('sample: no problems', problems(pg)=='None', problems(pg))
+    check('sample: no problems', problems(pg)=='', problems(pg))
     pick_page(pg, label='Sign in'); pg.wait_for_timeout(300)
     check('R2-1: light canvas keeps light inputs (OS dark)', sh(pg,"return getComputedStyle(s.querySelector('[data-node=email]')).colorScheme")=='light')
     pick_page(pg, label='Home'); pg.wait_for_timeout(300)

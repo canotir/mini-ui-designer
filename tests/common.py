@@ -52,4 +52,6 @@ def pick_page(pg, value=None, label=None):
 
 def page_click(pg, selector):
     pg.click('.tabs button[data-tab=layers]'); pg.wait_for_timeout(80)
+    if selector in ('#page-rename', '#page-dup', '#page-up', '#page-down', '#page-del'):   # items of the page menu (M20)
+        pg.click('#page-more'); pg.wait_for_timeout(80)
     pg.click(selector)

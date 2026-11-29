@@ -55,7 +55,7 @@
   .lnk.link { border: 0; background: none; padding: 0 2px; color: var(--ed-accent); }
   .lnk.link:hover { text-decoration: underline; }
 
-  header.ed-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+  header.ed-bar { display: flex; align-items: center; gap: 12px; padding: 0 var(--pad, 12px); height: 40px; box-sizing: border-box;
     background: var(--ed-panel); border-bottom: 1px solid var(--ed-line); }
   .ed-title { font-weight: 700; }
   .ed-bar-actions { display: flex; gap: 6px; flex: none; }
@@ -63,7 +63,8 @@
   .ed-badge { border: 1px solid var(--ed-line); border-radius: 10px; padding: 1px 8px; }
   #status { margin-left: auto; color: var(--ed-muted); font-size: 12px; text-align: right; }
   #status.err { color: var(--ed-err); }
-  .banner { display: none; padding: 6px 14px; border-bottom: 1px solid var(--ed-line); align-items: center; gap: 10px; }
+  .banner { display: none; padding: 0 var(--pad); min-height: 40px; box-sizing: border-box; border-bottom: 1px solid var(--ed-line); align-items: center; gap: 10px; }
+  #comp-banner .btn:first-of-type { margin-left: auto; }
   #ro-banner { background: var(--ed-warn-bg); color: var(--ed-warn); }
   #comp-banner { background: var(--ed-comp-bg); color: var(--ed-comp); }
 
@@ -74,46 +75,61 @@
   .ed-left, .ed-right { background: var(--ed-panel); overflow: auto; }
   .ed-right { display: grid; grid-template-columns: 44px minmax(0, 1fr); overflow: hidden; }
   .panel-body { overflow: auto; min-width: 0; }
-  .panel-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted);
-    padding: 9px 12px; background: var(--ed-sec); border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; z-index: 1; }
+  /* One header line (M20): panel title, toolbar and the first picker section header are 40 px high. */
+  :root { --hdr-h: 40px; --ctl-h: 28px; --ctl-sm-h: 24px; --pad: 12px; }
+  .panel-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ed-text);
+    height: var(--hdr-h); box-sizing: border-box; display: flex; align-items: center; padding: 0 var(--pad);
+    background: var(--ed-sec); border-bottom: 1px solid var(--ed-line); position: sticky; top: 0; z-index: 1; }
   /* The splitters are the borders between the bars and the work area. */
   .ed-split { cursor: col-resize; background: linear-gradient(var(--ed-line), var(--ed-line)) center / 1px 100% no-repeat; touch-action: none; }
   .ed-split:hover, .ed-split:focus-visible, .ed-split.drag { background: var(--ed-accent); outline: none; }
   .sec { border-bottom: 1px solid var(--ed-line); }
   .sec-h { margin: 0; }
-  .sec-t { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: var(--ed-sec); padding: 6px 10px;
+  .sec-t { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: var(--ed-sec); padding: 0 var(--pad); min-height: 32px;
     font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ed-muted); text-align: left; }
   .sec-t::before { content: '▾'; font-size: 10px; width: 10px; }
   .sec-t[aria-expanded="false"]::before { content: '▸'; }
   .sec-t:hover { color: var(--ed-text); }
-  .sec-b { padding: 8px 10px 10px; }
+  .sec-b { padding: 10px var(--pad) 12px; }
+  .ed-left .sec-t { min-height: var(--hdr-h); }
   .sec-t[aria-expanded="false"] + .sec-b, .sec-h:has(.sec-t[aria-expanded="false"]) + .sec-b { display: none; }
   .ed-left ul { list-style: none; margin: 0; padding: 0; }
   .page-sel { display: flex; gap: 4px; }
   .page-sel select { flex: 1; min-width: 0; border: 1px solid var(--ed-line); border-radius: 6px; padding: 4px 6px;
     background: var(--ed-input); font-weight: 600; }
-  .page-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  #layers-pane { padding: 8px 10px; }
+  .page-actions.menu { display: grid; margin-top: 6px; border: 1px solid var(--ed-line); border-radius: 8px; padding: 4px; background: var(--ed-panel); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+  .menu-i { text-align: left; border: 0; background: none; padding: 0 10px; height: var(--ctl-h); border-radius: 5px; font-size: 13px; color: var(--ed-text); }
+  .menu-i:hover:not(:disabled), .menu-i:focus-visible { background: var(--ed-bg); } .menu-i.danger { color: var(--ed-err); } .menu-i:disabled { opacity: .45; }
+  .inline-rename { width: 100%; } .row-rename { display: block; min-width: 0; } #comp-name .inline-rename { width: 200px; height: 26px; } .page-rename-slot { flex: 1 1 auto; min-width: 0; display: flex; }
+  #layers-pane { padding: 12px var(--pad) 20px; }
   .pages-box { padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--ed-line); }
   .pages-box .pick-group:first-child, #layers-pane > .pick-group { margin-top: 2px; }
-  #page-chip { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #page-chip { flex: none; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ed-work { position: relative; }
-  #mode-banner { position: absolute; z-index: 55; left: 50%; transform: translateX(-50%); bottom: 16px; background: var(--ed-text); color: var(--ed-panel);
+  #mode-banner { position: absolute; z-index: 55; left: 50%; transform: translateX(-50%); top: calc(var(--hdr-h) + 26px); background: var(--ed-text); color: var(--ed-panel);
     font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.2); pointer-events: none; white-space: nowrap; }
   #mode-banner[hidden] { display: none; }
   #toast { position: fixed; z-index: 80; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center;
     background: var(--ed-text); color: var(--ed-panel); padding: 8px 12px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.25); font-size: 13px; }
   #toast[hidden] { display: none; }
+  .prob-btn { color: var(--ed-err); border-color: var(--ed-err); font-weight: 600; }
+
+  .tab-badge.err { background: var(--ed-err); }
+  .dlg-x { border: 0; background: none; font-size: 20px; line-height: 1; width: 28px; height: 28px; border-radius: 6px; color: var(--ed-muted); cursor: pointer; }
+  .dlg-x:hover { background: var(--ed-bg); color: var(--ed-text); }
   #keys-dlg { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.35); display: grid; place-items: center; }
   #keys-dlg[hidden] { display: none; }
-  .keys-box { width: min(620px, 94vw); max-height: 86vh; overflow: auto; }
-  .keys-grid { display: grid; grid-template-columns: minmax(120px, 42%) minmax(0, 1fr); gap: 4px 14px; font-size: 13px; margin: 6px 0 12px; }
-  .keys-grid kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--ed-line); border-radius: 4px; padding: 1px 5px; background: var(--ed-bg); justify-self: start; }
+  .dlg-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; } .dlg-h h3 { margin: 0; line-height: 28px; }
+  .keys-box { width: min(620px, 94vw); max-width: none; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; }
+  .keys-box #keys-list { overflow: auto; min-height: 0; flex: 1 1 auto; }   /* the footer with Close stays visible */
+  .keys-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 13px; margin: 6px 0 12px; }
+  .keys-grid kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--ed-line); border-radius: 4px; padding: 1px 5px; background: var(--ed-bg); justify-self: start; white-space: nowrap; }
   .keys-grid h4 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 12px; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
   #canvas-host:focus-visible { outline: 2px solid var(--ed-accent); outline-offset: 4px; }
   #toast .btn { background: transparent; color: inherit; border-color: currentColor; }
-  #pv-bar { display: none; align-items: center; gap: 12px; padding: 6px 12px; background: var(--ed-sec); border-bottom: 1px solid var(--ed-line); }
+  #pv-bar { display: none; align-items: center; gap: 12px; padding: 0 var(--pad); height: 40px; box-sizing: border-box; background: var(--ed-sec); border-bottom: 1px solid var(--ed-line); }
   body.previewing #pv-bar { display: flex; }
+  #pv-bar #pv-exit { margin-left: auto; }
   body.previewing .ed-bar, body.previewing .ed-left, body.previewing .ed-right, body.previewing .ed-split,
   body.previewing .ed-tools, body.previewing .ruler, body.previewing #comp-banner { display: none !important; }
   body.previewing .ed-main { grid-template-areas: "w"; grid-template-columns: minmax(0, 1fr); }
@@ -124,7 +140,8 @@
   .picker, .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .pick { border: 1px solid var(--ed-line); background: var(--ed-panel); border-radius: 6px; padding: 5px 6px; min-height: 28px;
     text-align: left; font-size: 12px; cursor: grab; touch-action: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block !important; line-height: 18px; }
+  .pick svg { vertical-align: -3px; margin-right: 6px; }
   .pick svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
   .pick-search { width: 100%; border: 1px solid var(--ed-line); border-radius: 6px; padding: 5px 8px; margin-bottom: 6px; background: var(--ed-input); }
   .pick-group { margin: 10px 2px 4px; font-size: 11px; font-weight: 700; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
@@ -138,35 +155,53 @@
   .pc-preview { height: 130px; border: 1px solid var(--ed-line); border-radius: 6px; overflow: hidden; background: #fff; position: relative; }
   .pc-desc { margin-top: 8px; line-height: 1.4; } .pc-props { margin-top: 6px; color: var(--ed-muted); font-size: 11px; }
   .pick:hover { border-color: var(--ed-accent); color: var(--ed-accent); }
-  .hint { color: var(--ed-muted); font-size: 11px; margin: 6px 4px 0; }
-  .comp-row { display: flex; align-items: center; gap: 2px; }
-  .comp-row .pick { flex: 1; }
-  .insp-head { margin: 10px 0 8px; } .insp-name { font-size: 15px; font-weight: 700; word-break: break-word; }
+  .hint { color: var(--ed-muted); font-size: 11px; margin: 6px 0 8px; padding: 0; line-height: 1.45; }
+  .row-ico { font-size: 0; line-height: 0; width: var(--ctl-sm-h); height: var(--ctl-sm-h); padding: 0; display: inline-grid; place-items: center; flex: none; }
+  .row-ico svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .comp-row { display: grid; grid-template-columns: minmax(0, 1fr) 80px; gap: 4px; align-items: center; margin-bottom: 4px; }
+  .comp-row .row-acts { display: flex; justify-content: flex-end; gap: 4px; }
+  .mode-switch { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .seg button[aria-pressed="true"] { background: var(--ed-accent-bg); color: var(--ed-accent); font-weight: 600; }
+  .empty-state { padding: 16px 0 4px; } .empty-state b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .insp-head { margin: 0 0 10px; } .insp-name { font-size: 15px; font-weight: 700; word-break: break-word; }
   .act-groups { display: grid; gap: 6px; margin-bottom: 8px; }
   .act-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .act-label { width: 58px; flex: none; font-size: 11px; color: var(--ed-muted); }
-  .act-group.del { padding-left: 62px; }
+  .act-group.del { padding-top: 6px; border-top: 1px solid var(--ed-line); }
+  .act-group > .btn + .btn { margin-left: 0; }
+  .act-group { padding-left: 62px; position: relative; } .act-group .act-label { position: absolute; left: 0; top: 5px; }
+  /* Control heights (M20): fields and drop-downs 28 px, small buttons 24 px. */
+  :is(.ed-right, .ed-left, .ed-tools, .dlg-box, .exp-box) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]), select) {
+    height: var(--ctl-h); box-sizing: border-box; border: 1px solid var(--ed-line); border-radius: 6px; padding: 0 8px; background: var(--ed-input); color: var(--ed-text); font-size: 13px; }
+  :is(.ed-right, .ed-left) input[type=color] { height: var(--ctl-h); box-sizing: border-box; }
+  .btn { min-height: var(--ctl-h); box-sizing: border-box; } .btn.sm, .lnk:not(.link) { min-height: var(--ctl-sm-h); box-sizing: border-box; }
+  .seg button { min-height: calc(var(--ctl-h) - 2px); font-size: 13px; }
   .icon-btn { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; }
-  .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ed-tools .icon-btn { width: var(--ctl-h); }
+  .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .align-row { gap: 4px; }
   .cs-det { margin: 4px 0 6px; } .cs-det summary { cursor: pointer; color: var(--ed-accent); font-size: 12px; }
   .cs-diff { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; table-layout: fixed; }
   .cs-diff td { border-top: 1px solid var(--ed-line); padding: 3px 4px; vertical-align: top; word-break: break-word; }
   .cs-diff del { color: var(--ed-err); } .cs-diff ins { color: #16803c; text-decoration: none; }
-  .kv.decl { display: grid; grid-template-columns: 92px minmax(0, 1fr) 24px; gap: 6px; align-items: start; margin: 3px 0; }
-  .kv.decl.add { grid-template-columns: minmax(0, 1fr); } .kv.decl.add select[aria-label="Property"] { width: 100%; }
+  /* A declaration on two lines (M20): the property and ×, then the value at full width. */
+  .kv.decl { display: grid; grid-template-columns: minmax(0, 1fr) var(--ctl-sm-h); grid-template-areas: "k x" "v v"; gap: 2px 6px; align-items: center; margin: 0 0 8px; }
+  .kv.decl > .k { grid-area: k; padding-top: 0 !important; } .kv.decl > .vc-box { grid-area: v; } .kv.decl > .lnk.danger { grid-area: x; justify-self: end; }
+  .kv.decl.add { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 6px; } .kv.decl.add select[aria-label="Property"] { width: 100%; }
   .kv.decl .k { padding-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .kv.decl .k.scrub { cursor: ew-resize; text-decoration: underline dotted; text-underline-offset: 3px; }
   .vc-box { display: block; min-width: 0; }
   .vc { display: flex; gap: 4px; min-width: 0; align-items: center; }
   .vc input[type=text] { flex: 1 1 auto; min-width: 0; }
   .vc input[type=color] { flex: none; width: 28px; height: 26px; padding: 0; border: 1px solid var(--ed-line); border-radius: 4px; }
-  .vc select { flex: 0 1 96px; min-width: 64px; }
-  .vc .vc-tok { flex: none; width: 46px; min-width: 46px; padding: 0 2px; }
+  .vc select { flex: 1 1 50%; min-width: 0; }
+  .vc .vc-tok { flex: none; width: 54px; min-width: 54px; padding: 0 4px; font-size: 12px; }
+  .vc input[type=color] { width: var(--ctl-h); padding: 1px; }
   .vc input[aria-invalid=true] { border-color: var(--ed-err); }
   .vc-err:empty { display: none; }
-  #layers .row-btn { font-size: 12px; padding: 3px 6px; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
-  #layers .row-btn svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+  #layers .row-btn { font-size: 12px; padding: 3px 6px; display: block; min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+  #layers .row-btn .lt { color: var(--ed-muted); }
+  #layers .row-btn svg { vertical-align: -3px; margin-right: 6px; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
   #layers .indent { flex: none; }
   #layers .row-btn { min-height: 24px; }
   #layers .twisty { flex: none; width: 24px; height: 24px; border: 0; background: none; color: var(--ed-muted); font-size: 11px; padding: 0; }
@@ -176,9 +211,10 @@
   #layers .lt { color: var(--ed-muted); }
   .layer { display: flex; align-items: center; gap: 2px; }
   .layer .row-btn { flex: 1; }
-  .layer .lyr { font-size: 0; color: var(--ed-muted); opacity: .35; flex: none; width: 26px; height: 24px; display: grid; place-items: center; border: 0; background: none; }
+  .layer .lyr { font-size: 0; line-height: 0; color: var(--ed-muted); opacity: 0; flex: none; width: 26px; height: 24px; display: grid; place-items: center; border: 0; background: none; }
   .layer .lyr svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .layer:hover .lyr, .layer:focus-within .lyr, .layer .lyr[aria-pressed="true"] { opacity: 1; }
+  .layer:hover .lyr, .layer:focus-within .lyr, .layer.is-sel .lyr, .layer .lyr[aria-pressed="true"] { opacity: 1; }
+  .layer:not(:hover):not(:focus-within):not(.is-sel) .lyr[aria-pressed="false"] { width: 0; overflow: hidden; }   /* more room for the name */
   .layer .lyr[aria-pressed="true"] { color: var(--ed-accent); }
   .layer.is-hidden .row-btn { opacity: .45; }
   .layer-search, .layer-rename { width: 100%; border: 1px solid var(--ed-line); border-radius: 6px; padding: 3px 6px; margin-bottom: 4px;
@@ -186,14 +222,17 @@
   #inline-edit { position: fixed; z-index: 60; margin: 0; border: 2px solid var(--ed-accent); border-radius: 4px; padding: 0 2px;
     resize: none; overflow: hidden; box-sizing: border-box; outline: none; }
   #problems { font-size: 12px; }
-  #problems li { padding: 4px 6px; color: var(--ed-err); border-left: 2px solid var(--ed-err); margin-bottom: 4px;
-    background: var(--ed-err-bg); word-break: break-word; }
-  #problems li.none { color: var(--ed-muted); border-color: var(--ed-line); background: none; }
+  #problems { list-style: none; margin: 0; padding: 0; }
+  #problems li { padding: 6px 8px; color: var(--ed-err); border-left: 2px solid var(--ed-err); margin: 0 0 6px;
+    background: var(--ed-err-bg); word-break: break-word; font-size: 12px; line-height: 1.45; }
 
   .ed-work { display: flex; flex-direction: column; min-height: 0; }
-  .ed-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 10px;
+  .ed-tools { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; padding: 0 var(--pad); min-height: var(--hdr-h); box-sizing: border-box; overflow: hidden;
     border-bottom: 1px solid var(--ed-line); background: var(--ed-panel); }
   .ed-tools .sep { flex: 1; }
+  .ed-tools .btn { white-space: nowrap; }
+  .ed-tools .tb-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; margin-right: 6px; }
+  @media (max-width: 1439px) { .ed-tools .tb-ico { font-size: 0; padding: 0 6px; min-width: var(--ctl-h); } .ed-tools .tb-ico svg { margin: 0; } }
   .vp-box { display: inline-flex; align-items: center; gap: 4px; }
   .vp-box select, .vp-box input { border: 1px solid var(--ed-line); border-radius: 6px; padding: 3px 6px; background: var(--ed-input); }
   .vp-box select { width: 9.5em; }
@@ -264,18 +303,18 @@
   #empty { display: none; max-width: 420px; margin: 60px auto; text-align: center; color: var(--ed-muted); }
 
   /* Icon bar as in VS Code: one icon for each panel, a bar on the left of the selected one. */
-  .tabs { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 0; overflow-y: auto;
+  .tabs { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0; overflow-y: auto;
     background: var(--ed-sec); border-right: 1px solid var(--ed-line); }
-  .tabs button { position: relative; height: 40px; border: 0; background: none; color: var(--ed-muted);
-    font-size: 0; display: grid; place-items: center; border-left: 2px solid transparent; }
+  .tabs button { position: relative; height: var(--hdr-h); width: 100%; border: 0; background: none; color: var(--ed-muted);
+    font-size: 0; line-height: 0; display: flex; align-items: center; justify-content: center; }
   .tabs button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .tabs button:hover { color: var(--ed-text); }
-  .tabs button[aria-selected="true"] { color: var(--ed-text); border-left-color: var(--ed-accent); background: var(--ed-panel); }
-  .tab-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
-    background: var(--ed-accent); color: #fff; font: 700 10px/16px system-ui, sans-serif; text-align: center; }
+  .tabs button[aria-selected="true"] { color: var(--ed-text); box-shadow: inset 2px 0 0 var(--ed-accent); background: var(--ed-panel); }
+  .tab-badge { position: absolute; top: 3px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; box-sizing: border-box;
+    background: var(--ed-accent); color: #fff; font: 700 9px/14px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--ed-sec); }
   .tab-badge:empty { display: none; }
-  .tab { padding: 10px 12px 20px; }
-  .tab h3 { font-size: 12px; margin: 14px 0 6px; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
+  .tab { padding: 12px var(--pad) 20px; }
+  .tab h3 { font-size: 11px; font-weight: 700; margin: 16px 0 6px; color: var(--ed-muted); text-transform: uppercase; letter-spacing: .05em; }
   .tab h3:first-child { margin-top: 2px; }
   .field { display: grid; gap: 3px; margin-bottom: 8px; }
   .field label { font-size: 12px; color: var(--ed-muted); }
@@ -300,7 +339,7 @@
   .cm { border: 1px solid var(--ed-line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
   .cm.flash { border-color: var(--ed-pin); }
   .cm.done { opacity: .65; }
-  .cm-h { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 12px; color: var(--ed-muted); }
+  .cm-h { display: flex; gap: 4px 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ed-muted); }
   .cm-n { font-weight: 700; color: var(--ed-pin); }
   .cm-t { white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
   .cm-r { border-left: 2px solid var(--ed-line); padding-left: 8px; margin: 4px 0; font-size: 13px; }
@@ -327,7 +366,7 @@
   #exp-files li { border: 1px solid var(--ed-line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
   #exp-files li[aria-current="true"] { border-color: var(--ed-accent); }
   #exp-files .fn { font-weight: 600; word-break: break-all; }
-  #exp-text { height: 100%; min-height: 0; white-space: pre; }
+  #exp-text { height: 100%; min-height: 0; white-space: pre-wrap; word-break: break-all; }
   #exp-problems { color: var(--ed-err); max-height: 6em; overflow: auto; }
   @media (max-width: 640px) { .exp-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(160px, 1fr); } }
   .dlg-box { background: var(--ed-panel); border-radius: 10px; padding: 16px; width: min(380px, 92vw); box-shadow: 0 10px 30px rgba(0,0,0,.2); }
@@ -362,11 +401,13 @@
 </header>
 <div id="ro-banner" class="banner" role="alert"></div>
 <div id="toast" role="status" hidden></div>
+
 <div id="keys-dlg" class="overlay" role="dialog" aria-modal="true" aria-labelledby="keys-title" hidden>
-  <div class="dlg-box keys-box" tabindex="-1"><h3 id="keys-title">Keyboard shortcuts</h3><div id="keys-list"></div>
+  <div class="dlg-box keys-box" tabindex="-1"><div class="dlg-h"><h3 id="keys-title">Keyboard shortcuts</h3><button type="button" class="dlg-x" id="keys-x" aria-label="Close">×</button></div>
+    <div id="keys-list"></div>
     <div class="dlg-btns"><button type="button" class="btn primary" id="keys-close">Close</button></div></div>
 </div>
-<div id="pv-bar" role="region" aria-label="Preview"><b>Preview</b><span id="pv-page"></span><span class="meta">Click links and buttons. Esc ends it.</span><button type="button" class="btn sm primary" id="pv-exit">Exit preview</button></div>
+<div id="pv-bar" role="region" aria-label="Preview"><b>Preview</b><span id="pv-page"></span><span class="meta">Click links and buttons. Esc ends it.</span><button type="button" class="btn primary" id="pv-exit">Exit preview</button></div>
 <div id="comp-banner" class="banner">
   <span>Editing component <b id="comp-name"></b>. Changes apply to all pages.</span>
   <button type="button" class="btn sm" id="comp-rename">Rename</button>
@@ -381,6 +422,7 @@
       <button type="button" role="tab" data-tab="guides" aria-controls="guides-pane" aria-selected="false" aria-label="Guides" title="Guides: guide lines of the page">Guides</button>
       <button type="button" role="tab" data-tab="comments" aria-controls="panel" aria-selected="false" aria-label="Comments" title="Comments">Comments <span id="cm-count" class="tab-badge"></span></button>
       <button type="button" role="tab" data-tab="activity" aria-controls="panel" aria-selected="false" aria-label="Activity" title="Activity: changes of Claude">Activity <span id="cs-count" class="tab-badge"></span></button>
+      <button type="button" role="tab" data-tab="problems" aria-controls="problems-pane" aria-selected="false" aria-label="Problems" title="Problems in the data">Problems <span id="pb-count" class="tab-badge err"></span></button>
     </div>
     <div class="panel-body">
       <div class="panel-title" id="panel-title">Inspect</div>
@@ -390,14 +432,15 @@
         <div class="pages-box" role="group" aria-label="Pages"><h3 class="pick-group">Page</h3>
         <div class="page-sel">
           <select id="page-select" aria-label="Page"></select>
-          <button type="button" class="btn sm" id="page-add" title="Add a page">+ Add</button>
+          <button type="button" class="btn sm icon-btn" id="page-add" title="Add a page" aria-label="Add a page">+</button>
+          <button type="button" class="btn sm icon-btn" id="page-more" title="Page actions" aria-label="Page actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
         </div>
-        <div class="page-actions" role="group" aria-label="Page actions">
-          <button type="button" class="btn sm" id="page-rename" title="Rename the page">Rename</button>
-          <button type="button" class="btn sm" id="page-dup" title="Duplicate the page">Duplicate</button>
-          <button type="button" class="btn sm" id="page-up" title="Move the page up in the list" aria-label="Move up">↑</button>
-          <button type="button" class="btn sm" id="page-down" title="Move the page down in the list" aria-label="Move down">↓</button>
-          <button type="button" class="btn sm danger" id="page-del" title="Delete the page">Delete</button>
+        <div class="page-actions menu" role="menu" aria-label="Page actions" hidden>
+          <button type="button" class="menu-i" role="menuitem" id="page-rename">Rename</button>
+          <button type="button" class="menu-i" role="menuitem" id="page-dup">Duplicate</button>
+          <button type="button" class="menu-i" role="menuitem" id="page-up">Move up</button>
+          <button type="button" class="menu-i" role="menuitem" id="page-down">Move down</button>
+          <button type="button" class="menu-i danger" role="menuitem" id="page-del">Delete</button>
         </div>
       </div>
         <h3 class="pick-group">Layers of the page</h3>
@@ -405,6 +448,7 @@
         <div id="layers"></div>
       </div>
       <div id="guides-pane" class="tab" role="tabpanel" aria-label="Guides" hidden></div>
+      <div id="problems-pane" class="tab" role="tabpanel" aria-label="Problems" hidden><p class="hint" id="problems-intro">Data that the page cannot use. It is left out; ask Claude to fix it.</p><div class="empty-state" id="problems-empty"><b>No problems.</b><p class="hint">The data of the design is valid.</p></div><ul id="problems"></ul></div>
     </div>
   </aside>
   <div class="ed-split" id="split-left" data-side="left" aria-controls="panel-bar" role="separator" aria-orientation="vertical" aria-label="Width of the left bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
@@ -424,11 +468,11 @@
         <button type="button" data-z="fit" title="Fit the width">Fit</button>
       </span>
       <span class="sep"></span>
-      <button type="button" class="btn icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
-      <button type="button" class="btn icon-btn" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
-      <button type="button" class="btn" id="comment-mode" aria-pressed="false" title="Comment mode: click an element, or drag over an area (Esc: end)">Comment</button>
-      <button type="button" class="btn" id="show-guides" aria-pressed="true" title="Show guide lines. Add one: drag from a ruler, or double-click a ruler.">Guides</button>
-      <button type="button" class="btn" id="canvas-dark" aria-pressed="false" title="Show and style the design in dark mode">Dark</button>
+      <button type="button" class="btn icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
+      <button type="button" class="btn icon-btn" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled></button>
+      <button type="button" class="btn tb-ico" id="comment-mode" aria-pressed="false" aria-label="Comment mode" title="Comment mode: click an element, or drag over an area (Esc: end)">Comment</button>
+      <button type="button" class="btn tb-ico" id="show-guides" aria-pressed="true" aria-label="Show guides" title="Show guides. Add one: drag from a ruler, or use the Guides panel.">Guides</button>
+      <button type="button" class="btn tb-ico" id="canvas-dark" aria-pressed="false" aria-label="Dark mode" title="Dark mode: show the design dark. The Style panel then edits the dark token values.">Dark</button>
     </div>
     <div class="ed-scroll">
       <div id="empty">
@@ -451,22 +495,18 @@
         <input type="search" id="pick-search" class="pick-search" placeholder="Search elements and library" aria-label="Search elements and library">
         <div id="picker" role="toolbar" aria-label="Elements" aria-orientation="horizontal"></div>
         <p class="hint" id="pick-none" hidden>No element matches.</p>
-        <p class="hint">Click or Enter: add after the selection. Drag: drop on the canvas. Hover or focus: details.</p>
+        <p class="hint">Click or Enter: add into the selected container, else after the selection. Drag: drop on the canvas. Hover: details.</p>
       </div>
     </section>
     <section class="sec" data-sec="library">
       <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-library" aria-expanded="true">Library</button></h2>
       <div class="sec-b" id="sec-library">
-        <h3 class="pick-group">Templates <span class="meta">insert a copy</span></h3>
+        <h3 class="pick-group">Templates <span class="meta">copy</span></h3>
         <div id="blocks" class="picker"></div>
         <ul id="tpl-list"></ul>
-        <h3 class="pick-group">Components <span class="meta">linked: edits change all</span></h3>
+        <h3 class="pick-group">Components <span class="meta">linked</span></h3>
         <ul id="comp-list"></ul>
       </div>
-    </section>
-    <section class="sec" data-sec="problems">
-      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-problems" aria-expanded="true">Problems</button></h2>
-      <div class="sec-b" id="sec-problems"><ul id="problems"></ul></div>
     </section>
   </aside>
 </div>
@@ -480,7 +520,7 @@
 <div id="ghost"></div>
 <div id="export" hidden>
   <div class="exp-box" role="dialog" aria-modal="true" aria-labelledby="exp-title">
-    <div class="exp-h"><h3 id="exp-title">Export</h3><button type="button" class="btn sm" id="exp-close">Close</button></div>
+    <div class="exp-h dlg-h"><h3 id="exp-title">Export</h3><button type="button" class="dlg-x" id="exp-close" aria-label="Close">×</button></div>
     <p class="meta" id="exp-meta"></p>
     <ul id="exp-problems" class="keys"></ul>
     <div class="exp-grid">
@@ -492,7 +532,7 @@
 </div>
 <div id="dlg" hidden>
   <div class="dlg-box" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
-    <h3 id="dlg-title"></h3>
+    <div class="dlg-h"><h3 id="dlg-title"></h3><button type="button" class="dlg-x" id="dlg-x" aria-label="Close">×</button></div>
     <p id="dlg-text"></p>
     <input id="dlg-input" type="text" maxlength="80">
     <div class="dlg-btns">
@@ -660,7 +700,7 @@ const PICKER = [
   ['text', 'Text', { props: { text: 'Text' } }], ['button', 'Button', { props: { text: 'Button' } }],
   ['link', 'Link', { props: { text: 'Link' } }], ['input', 'Input', { props: { placeholder: 'Input', label: 'Input', kind: 'text' } }],
   ['image', 'Image', { props: { alt: 'Image' } }], ['divider', 'Divider', {}],
-  ['themeswitch', 'Theme switch', { props: { text: 'Dark mode' } }],
+  ['themeswitch', 'Theme', { props: { text: 'Dark mode' } }],
   ['select', 'Select', { props: { label: 'Choose', options: 'Option 1\nOption 2\nOption 3' } }],
   ['checkbox', 'Checkbox', { props: { text: 'Remember me', checked: false } }],
   ['radio', 'Radio', { props: { text: 'Option', checked: false, group: 'group-1' } }],
@@ -2184,8 +2224,8 @@ const VIEWPORT_MIN_px = 200;    // smaller is not useful for a page design
 const VIEWPORT_MAX_px = 4000;   // above 4K width
 const LAYOUT_KEY = 'mini-ui:layout-2';   // -2: the bars changed sides in M15; older widths do not apply   // per viewer: bar widths, closed sections, viewport
 const BAR_DEFAULT_px = Object.freeze({ left: 380, right: 240 });   // left: panels with the 44 px icon bar; right: picker
-const BAR_DEFAULT_NARROW_px = Object.freeze({ left: 320, right: 210 });   // windows below NARROW_WINDOW_px
-const NARROW_WINDOW_px = 1280;
+const BAR_DEFAULT_NARROW_px = Object.freeze({ left: 320, right: 230 });   // windows below NARROW_WINDOW_px
+const NARROW_WINDOW_px = 1440;
 const barDefault = side => (window.innerWidth < NARROW_WINDOW_px ? BAR_DEFAULT_NARROW_px : BAR_DEFAULT_px)[side];
 const BAR_MIN_px = 200;
 const BAR_MAX_FRACTION = 0.5;   // of the window width
@@ -2443,7 +2483,7 @@ function setNodeField(id, key, value) {
 
 async function addPage() {
   if (!loaded() || state.readOnly) { setStatus(state.readOnly ? 'Read-only.' : 'Still loading.', true); return; }
-  const name = await ask({ title: 'New page', text: 'Name of the page:', input: '', ok: 'Add' });
+  const name = await ask({ title: 'New page', text: 'Name', input: '', ok: 'Add' });
   if (name === null) return;
   const id = 'p_' + rand(6);
   transact(() => {
@@ -2461,10 +2501,43 @@ async function addPage() {
   selectPage(id);
 }
 
+// One rename pattern (M20): a prefilled field in place. Enter or blur saves, Esc cancels.
+function inlineRename(anchor, value, label, save, onDone) {
+  const inp = h('input', { type: 'text', class: 'inline-rename', value, maxlength: String(LIMITS.maxName), 'aria-label': label });
+  let done = false;
+  const old = [...anchor.childNodes];
+  state.renaming = true;   // renders keep the field (see renderCompList, renderAll)
+  for (const ev of ['pointerdown', 'click', 'keyup']) inp.addEventListener(ev, e => e.stopPropagation());   // nothing reaches a parent button
+  const finish = ok => {
+    if (done) return;
+    done = true;
+    state.renaming = false;
+    const v = inp.value.trim();
+    anchor.replaceChildren(...old);
+    if (onDone) onDone();
+    if (ok && v && v !== value) save(v.slice(0, LIMITS.maxName));
+    queueRender();
+  };
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  inp.addEventListener('blur', () => finish(true));
+  anchor.replaceChildren(inp);
+  inp.focus(); inp.select();
+}
+
 async function renamePage(id) {
   const pg = state.view.pages.find(p => p.id === id);
-  const name = await ask({ title: 'Rename page', text: 'New name:', input: pg ? pg.name : '', ok: 'Rename' });
-  if (name === null) return;
+  const sel = $('#page-select');
+  const box = sel.parentElement;
+  // In place of the drop-down: a field with the name.
+  const wrap = h('span', { class: 'page-rename-slot' });
+  box.insertBefore(wrap, sel);
+  sel.hidden = true;
+  inlineRename(wrap, pg ? pg.name : '', 'Page name', name => savePageName(id, name), () => { sel.hidden = false; wrap.remove(); });
+}
+function savePageName(id, name) {
   editDoc(DOC.pages, idx => {
     if (!isObj(idx)) return false;
     idx.items = isObj(idx.items) ? idx.items : {};
@@ -2491,10 +2564,10 @@ function duplicatePage(id) {
   selectPage(nid);
 }
 
-async function deletePage(id) {
+// One delete pattern (M20): no question where Undo restores it; a message with Undo.
+function deletePage(id) {
   const pg = state.view.pages.find(p => p.id === id);
-  const ok = await ask({ title: 'Delete page', text: 'Delete "' + (pg ? pg.name : id) + '"? Undo can restore it.', ok: 'Delete', danger: true });
-  if (!ok) return;
+  const before = undoStack[undoStack.length - 1];
   transact(() => {
     editDoc(DOC.pages, idx => {
       if (!isObj(idx) || !Array.isArray(idx.order)) return false;
@@ -2502,6 +2575,17 @@ async function deletePage(id) {
       if (isObj(idx.items)) delete idx.items[id];
     });
     editDoc(DOC.page(id), () => null);
+  });
+  undoToast('Deleted page "' + (pg ? pg.name : id) + '".', before);
+}
+
+// A message with Undo for the last step (it undoes only while that step is still the last one).
+function undoToast(text, before) {
+  const entry = undoStack[undoStack.length - 1];
+  if (!entry || entry === before) return;   // nothing was recorded: no message (Undo would undo something else)
+  toast(text, 'Undo', () => {
+    if (undoStack[undoStack.length - 1] === entry) undo();
+    else setStatus('Other changes came after it: use Undo in the toolbar.', true);
   });
 }
 
@@ -2521,7 +2605,7 @@ async function makeComponent() {
   const root = targetTreeRaw();
   const f = root && state.sel ? findRaw(root, state.sel) : null;
   if (!f || !f.parent || f.node.type === 'instance') return;
-  const name = await ask({ title: 'Make component', text: 'Name of the component:', input: f.node.type, ok: 'Make' });
+  const name = await ask({ title: 'Make component', text: 'Name', input: '', ok: 'Make' });
   if (name === null) return;
   const kid = 'k_' + rand(6);
   const croot = clone(f.node);
@@ -2556,7 +2640,7 @@ async function saveAsTemplate() {
   const f = root && state.sel ? findRaw(root, state.sel) : null;
   if (!f || !f.parent) return;
   if (state.view.templates.size >= LIMITS.maxTemplates) { setStatus('At most ' + LIMITS.maxTemplates + ' templates.', true); return; }
-  const name = await ask({ title: 'Save as template', text: 'Name of the template (in Library › Templates):', input: (typeof f.node.name === 'string' && f.node.name) || f.node.type, ok: 'Save' });
+  const name = await ask({ title: 'Save as template', text: 'Name', input: (typeof f.node.name === 'string' && f.node.name) || f.node.type, ok: 'Save' });
   if (name === null) return;
   const tid = 't_' + rand(6);
   const troot = clone(f.node);
@@ -2578,22 +2662,29 @@ async function saveAsTemplate() {
 async function deleteTemplate(tid) {
   const t = state.view.templates.get(tid);
   if (!t) return;
-  if (!await ask({ title: 'Delete template', text: 'Delete the template "' + t.name + '"? The elements made from it stay. Undo can restore it.', ok: 'Delete' })) return;
+  const before = undoStack[undoStack.length - 1];
   editDoc(DOC.templates, doc => {
     if (!isObj(doc) || !isObj(doc.items) || !own(doc.items, tid)) return false;
     delete doc.items[tid];
   });
+  undoToast('Deleted template "' + t.name + '". The elements made from it stay.', before);
 }
 
-async function renameTemplate(tid) {
+// A rename field in place of a picker button of a Library row (not inside the button).
+function rowRename(pick, value, label, save) {
+  const slot = h('span', { class: 'row-rename' });
+  pick.hidden = true;
+  pick.parentElement.insertBefore(slot, pick);
+  inlineRename(slot, value, label, save, () => { pick.hidden = false; slot.remove(); });
+}
+
+function renameTemplate(tid, pick) {
   const t = state.view.templates.get(tid);
-  if (!t) return;
-  const name = await ask({ title: 'Rename template', text: 'New name:', input: t.name, ok: 'Rename' });
-  if (name === null) return;
-  editDoc(DOC.templates, doc => {
+  if (!t || !pick) return;
+  rowRename(pick, t.name, 'Template name', name => editDoc(DOC.templates, doc => {
     if (!isObj(doc) || !isObj(doc.items) || !own(doc.items, tid) || !isObj(doc.items[tid])) return false;
     doc.items[tid].name = cleanName(name, tid);
-  });
+  }));
 }
 
 // Replace an instance by a plain copy of its component (new ids). Its frame place and size stay.
@@ -2628,14 +2719,14 @@ function editComponent(kid) {
   setTarget({ kind: 'comp', id: kid });
 }
 
-async function renameComponent(kid) {
+function renameComponent(kid, pick) {
   const c = state.view.components.get(kid);
-  const name = await ask({ title: 'Rename component', text: 'New name:', input: c ? c.name : '', ok: 'Rename' });
-  if (name === null) return;
-  editDoc(DOC.components, doc => {
+  if (!c || !pick) return;
+  const fn = name => editDoc(DOC.components, doc => {
     if (!isObj(doc) || !isObj(doc.items) || !isObj(doc.items[kid])) return false;
     doc.items[kid].name = cleanName(name, kid);
   });
+  if (pick.id === 'comp-name') inlineRename(pick, c.name, 'Component name', fn); else rowRename(pick, c.name, 'Component name', fn);
 }
 
 async function deleteComponent(kid) {
@@ -2805,7 +2896,7 @@ function renderAll() {
 
   const cb = $('#comp-banner');
   cb.style.display = t && t.kind === 'comp' ? 'flex' : 'none';
-  if (t && t.kind === 'comp') $('#comp-name').textContent = components.get(t.id).name;
+  if (t && t.kind === 'comp' && !$('#comp-name .inline-rename')) $('#comp-name').textContent = components.get(t.id).name;
 
   renderPageList();
   renderCompList();
@@ -2819,7 +2910,7 @@ function renderAll() {
   if (state.preview) { const pg = state.view.pages.find(p => p.id === state.pageId); $('#pv-page').textContent = pg ? pg.name : ''; }
   $('#canvas-dark').setAttribute('aria-pressed', String(state.canvasDark));
   const open = comments.filter(c => c.page === targetId() && c.status === 'open').length;
-  $('#cm-count').textContent = open ? String(Math.min(open, 99)) : '';
+  $('#cm-count').textContent = open ? (open > 99 ? '99+' : String(open)) : '';
   $('#cs-count').textContent = state.view.applied ? String(Math.min(state.view.applied, 99)) : '';
   $('[data-tab=comments]').setAttribute('aria-label', 'Comments' + (open ? ', ' + open + ' open' : ''));
   $('[data-tab=activity]').setAttribute('aria-label', 'Activity' + (state.view.applied ? ', ' + state.view.applied + ' changes' : ''));
@@ -2850,6 +2941,7 @@ function renderPageList() {
   sel.disabled = !pages.length;
   const off = state.readOnly || state.preview || inComp || cur === null || cur < 0;
   $('#page-add').disabled = state.readOnly;
+  $('#page-more').disabled = off;   // all its items are off then
   $('#page-rename').disabled = off;
   $('#page-dup').disabled = off;
   $('#page-up').disabled = off || cur === 0;
@@ -2857,8 +2949,18 @@ function renderPageList() {
   $('#page-del').disabled = off;
 }
 
+// Icon buttons of list rows (M20): the same look in all lists; the text stays as the accessible name.
+const ROW_ICONS = { rename: ['M5 7V5h14v2', 'M12 5v14', 'M9 19h6'], edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'], delete: ['M5 7h14', 'M10 7V4h4v3', 'M7 7l1 13h8l1-13'] };
+const ROW_WORDS = { rename: 'Rename', edit: 'Edit', delete: 'Delete' };
+const rowActs = (...b) => h('span', { class: 'row-acts' }, ...b);
+function rowIcon(kind, label, onclick, disabled) {
+  return h('button', { type: 'button', class: 'lnk row-ico' + (kind === 'delete' ? ' danger' : ''), title: label, 'aria-label': label, disabled, onclick },
+    strokeIcon(ROW_ICONS[kind]), ROW_WORDS[kind]);
+}
+
 // Library (M15): built-in templates (BLOCKS, built once), own templates and components (from the design).
 function renderCompList() {
+  if (state.renaming && document.querySelector('#tpl-list .inline-rename, #comp-list .inline-rename')) return;   // keep the open field
   const q = pickQuery();
   const tl = $('#tpl-list');
   tl.replaceChildren();
@@ -2866,23 +2968,24 @@ function renderCompList() {
     if (q && !t.name.toLowerCase().includes(q)) continue;
     const pick = pickButton('template', t.name, 'Your template "' + t.name + '"', () => ({ kind: 'new', label: t.name, node: clone(t.raw) }),
       { kind: 'Own template · inserts a copy', desc: 'Saved with "Save as template". It inserts a copy that does not follow later changes.', node: () => clone(t.raw) });
-    tl.append(h('li', { class: 'comp-row' }, pick,
-      h('button', { type: 'button', class: 'lnk', disabled: state.readOnly, onclick: () => renameTemplate(tid) }, 'Rename'),
-      h('button', { type: 'button', class: 'lnk danger', disabled: state.readOnly, onclick: () => deleteTemplate(tid) }, 'Delete')));
+    tl.append(h('li', { class: 'comp-row' }, pick, rowActs(
+      rowIcon('rename', 'Rename template ' + t.name, e => renameTemplate(tid, e.target.closest('.comp-row').querySelector('.pick')), state.readOnly),
+      rowIcon('delete', 'Delete template ' + t.name, () => deleteTemplate(tid), state.readOnly))));
   }
   for (const b of $('#blocks').children) b.hidden = !!q && !b.dataset.search.includes(q);
   const ul = $('#comp-list');
   ul.replaceChildren();
   const { components } = state.view;
-  if (!components.size) ul.append(h('li', { class: 'hint' }, 'None. Select an element, then "Make component" in Inspect.'));
+  if (!components.size) ul.append(h('li', { class: 'hint' }, 'No components yet. Select an element, then Make component in Inspect.'));
   for (const [kid, c] of components) {
     if (q && !c.name.toLowerCase().includes(q)) continue;
     const node = () => ({ id: 'x', type: 'instance', props: { ref: kid } });
     const pick = pickButton('component', c.name, 'Component "' + c.name + '"', () => ({ kind: 'new', label: c.name, node: node() }),
       { kind: 'Component · linked instance', desc: 'An instance stays linked: edit the component, and all instances change. "Detach" makes a plain copy.', node });
-    ul.append(h('li', { class: 'comp-row' }, pick,
-      h('button', { type: 'button', class: 'lnk', onclick: () => editComponent(kid) }, 'Edit'),
-      h('button', { type: 'button', class: 'lnk danger', onclick: () => deleteComponent(kid) }, 'Delete')));
+    ul.append(h('li', { class: 'comp-row' }, pick, rowActs(
+      rowIcon('rename', 'Rename component ' + c.name, e => renameComponent(kid, e.target.closest('.comp-row').querySelector('.pick')), state.readOnly),
+      rowIcon('edit', 'Edit component ' + c.name, () => editComponent(kid), false),
+      rowIcon('delete', 'Delete component ' + c.name, () => deleteComponent(kid), state.readOnly))));
   }
   updatePickNone();
 }
@@ -3049,12 +3152,15 @@ function nextSiblingId(f) { const sib = f.parent.children[f.index + 1]; return s
 
 
 function renameLayer(n, row) {
-  const inp = h('input', { type: 'text', class: 'layer-rename', value: n.name || '', maxlength: String(LIMITS.maxName), 'aria-label': 'Layer name' });
+  const inp = h('input', { type: 'text', class: 'layer-rename', value: n.name || n.type, maxlength: String(LIMITS.maxName), 'aria-label': 'Layer name' });
   let done = false;
   const finish = ok => {
     if (done) return;
     done = true;
-    if (ok && inp.value.trim() !== (n.name || '')) setLayerField(n.id, 'name', inp.value.trim().slice(0, LIMITS.maxName));
+    const v = inp.value.trim();
+    // Unchanged, or the type name kept: no name is set (an empty field removes the name).
+    if (ok && v && v !== (n.name || n.type) && !(v === n.type && !n.name)) setLayerField(n.id, 'name', v.slice(0, LIMITS.maxName));
+    else if (ok && !v && n.name) setLayerField(n.id, 'name', '');   // an empty field removes a name; without a name it does nothing
     inp.blur();
     queueRender();
   };
@@ -3069,8 +3175,15 @@ function renderProblems() {
   const pl = $('#problems');
   pl.replaceChildren();
   const { errors } = state.view;
-  if (!errors.length) pl.append(h('li', { class: 'none' }, 'None'));
-  for (const e of errors.slice(0, LIMITS.maxProblems)) pl.append(h('li', null, e));
+  // A tab in the icon bar (M20), with the count as a badge in the error color.
+  $('#pb-count').textContent = errors.length ? (errors.length > 99 ? '99+' : String(errors.length)) : '';
+  $('[data-tab=problems]').setAttribute('aria-label', 'Problems' + (errors.length ? ', ' + errors.length : ', none'));
+  $('#problems-intro').hidden = !errors.length;
+  $('#problems-empty').hidden = !!errors.length;
+  // Page paths as page names: "pages/p_home › x" reads "Page Home › x".
+  const names = new Map(state.view.pages.map(p => ['pages/' + p.id, 'Page ' + p.name]));
+  const show = e => e.replace(/pages\/p_[a-z0-9]+/g, m => names.get(m) || m);
+  for (const e of errors.slice(0, LIMITS.maxProblems)) pl.append(h('li', null, show(e)));
   if (errors.length > LIMITS.maxProblems) pl.append(h('li', null, '… ' + (errors.length - LIMITS.maxProblems) + ' more'));
 }
 
@@ -3370,9 +3483,9 @@ function renderGuidesPane() {
   if (!onPage) { pane.append(h('p', { class: 'hint' }, 'Guides belong to a page. Open a page to see its guides.')); return; }
   const ro = state.readOnly;
   pane.append(h('div', { class: 'gp-top' },
-    h('label', { class: 'chk' }, (() => { const c = h('input', { type: 'checkbox', onchange: () => $('#show-guides').click() }); c.checked = state.showGuides; return c; })(), ' Show guides'),
+    h('span', { class: 'meta' }, state.showGuides ? 'Guides are shown (toolbar: Guides).' : 'Guides are hidden (toolbar: Guides).'),
     h('button', { type: 'button', class: 'btn sm danger', disabled: ro || (!state.view.guides.x.length && !state.view.guides.y.length),
-      onclick: async () => { if (await ask({ title: 'Delete all guides', text: 'Delete all guides of this page? Undo can restore them.', ok: 'Delete' })) clearGuides(); } }, 'Delete all')));
+      onclick: () => { const before = undoStack[undoStack.length - 1]; clearGuides(); undoToast('Deleted all guides of this page.', before); } }, 'Delete all')));
   for (const axis of ['x', 'y']) {
     const list = state.view.guides[axis];
     pane.append(h('h3', null, (axis === 'x' ? 'Vertical guides (x)' : 'Horizontal guides (y)') + ' · ' + list.length));
@@ -3394,7 +3507,7 @@ function renderGuidesPane() {
       GUIDE_FRACTIONS.filter(([f]) => f > 0 && f < 1).map(([f, l]) => h('button', { type: 'button', class: 'btn sm', disabled: ro,
         title: 'Add a guide at ' + l + ' of the canvas ' + (axis === 'x' ? 'width' : 'height'),
         onclick: () => saveGuides(axis, null, { pct: Math.round(f * 10000) / 100, color: nextColor }) }, l))));
-    if (!list.length) { pane.append(h('p', { class: 'hint' }, axis === 'x' ? 'None. Or drag from the left ruler.' : 'None. Or drag from the top ruler.')); continue; }
+    if (!list.length) { pane.append(h('div', { class: 'empty-state' }, h('b', null, axis === 'x' ? 'No vertical guides yet.' : 'No horizontal guides yet.'), h('p', { class: 'hint' }, axis === 'x' ? 'Add one above, or drag from the left ruler.' : 'Add one above, or drag from the top ruler.'))); continue; }
     const ul = h('ul', { class: 'gp-list' });
     list.forEach((g, i) => {
       const key = guideKey(g);
@@ -3454,8 +3567,11 @@ function initGuides() {
   for (const [id, axis] of [['#ruler-top', 'y'], ['#ruler-left', 'x']]) {
     const r = $(id);
     r.addEventListener('pointerdown', e => startGuideDrag(e, axis, null, r));
-    // A double-click on the top ruler at x makes a vertical guide there, on the left ruler at y a horizontal one.
-    r.addEventListener('dblclick', e => { const a = axis === 'x' ? 'y' : 'x'; editGuideValue(a, null, rulerPos(a, e)); });
+    // A double-click on a ruler opens the Guides panel at the field for the same direction as a drag from it.
+    r.addEventListener('dblclick', () => {
+      state.tab = 'guides'; queueRender();
+      setTimeout(() => { const f = $('#guides-pane input[aria-label="New ' + (axis === 'x' ? 'vertical' : 'horizontal') + ' guide position"]'); if (f) f.focus(); }, 60);
+    });
   }
   const box = $('#guides');
   box.addEventListener('pointerdown', e => {
@@ -3567,11 +3683,13 @@ function positionPins() {
 function renderPanel() {
   const panel = $('#panel');
   for (const b of document.querySelectorAll('.tabs button')) { b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)); b.tabIndex = b.dataset.tab === state.tab ? 0 : -1; }
-  const layersTab = state.tab === 'layers', guidesTab = state.tab === 'guides';
-  panel.hidden = layersTab || guidesTab;
+  const layersTab = state.tab === 'layers', guidesTab = state.tab === 'guides', problemsTab = state.tab === 'problems';
+  panel.hidden = layersTab || guidesTab || problemsTab;
   $('#layers-pane').hidden = !layersTab;
   $('#guides-pane').hidden = !guidesTab;
+  $('#problems-pane').hidden = !problemsTab;
   $('#panel-title').textContent = own(TAB_TITLES, state.tab) ? TAB_TITLES[state.tab] : '';
+  if (problemsTab) return;   // the list is drawn by renderProblems
   if (layersTab) return;   // the layer tree is drawn by renderLayers
   if (guidesTab) { renderGuidesPane(); return; }
   // Do not rebuild the fields while the user types in them.
@@ -3635,14 +3753,9 @@ function inspectTab() {
   }
   const f = state.sel ? findRaw(root, state.sel) : null;
   if (!f) {
-    out.push(h('h3', null, 'Selection'), h('p', { class: 'meta' }, 'Nothing selected. Click an element on the canvas or in Layers.'));
-    out.push(h('h3', null, 'Keys'), h('ul', { class: 'keys' },
-      h('li', null, h('kbd', null, 'Shift'), '/', h('kbd', null, 'Ctrl'), '+click: select several'),
-      h('li', null, h('kbd', null, 'Ctrl+C/X/V'), ' copy, cut, paste'), h('li', null, h('kbd', null, 'Ctrl+G'), ' wrap, ', h('kbd', null, 'Ctrl+Shift+G'), ' unwrap'),
-      h('li', null, 'Double-click or ', h('kbd', null, 'Enter'), ': edit the text'),
-      h('li', null, h('kbd', null, 'Del'), ' delete'), h('li', null, h('kbd', null, 'Ctrl+D'), ' duplicate'),
-      h('li', null, h('kbd', null, 'Alt+↑/↓'), ' move earlier or later'), h('li', null, h('kbd', null, 'Arrows'), ' nudge in a free frame (Shift: 10 px)'),
-      h('li', null, h('kbd', null, 'Esc'), ' select the parent'), h('li', null, h('kbd', null, 'Ctrl+Z'), ' undo, ', h('kbd', null, 'Ctrl+Shift+Z'), ' redo')));
+    // Empty state (M20): one pattern: what is missing, and one way on.
+    out.push(h('div', { class: 'empty-state' }, h('b', null, 'Nothing selected yet.'),
+      h('p', { class: 'hint' }, 'Click an element on the canvas, or open Pages and layers. Press ? for all keys.')));
     return out;
   }
   const sel = selection();
@@ -3663,14 +3776,15 @@ function inspectTab() {
       B('Move down', () => reorderSelected(1), { disabled: isRoot || !f.parent.children.slice(f.index + 1).some(validRaw), title: 'Later in the parent (Alt+↓)' }),
       B('Select parent', () => select(f.parent.id), { disabled: isRoot, title: 'Esc' })),
     h('div', { class: 'act-group', role: 'group', 'aria-label': 'Edit' }, h('span', { class: 'act-label' }, 'Edit'),
-      B('Duplicate', duplicateSelected, { disabled: isRoot, title: 'Ctrl+D' }), B('Copy', () => copySelection(false), { title: 'Ctrl+C' }),
-      B('Wrap', () => wrapSelection(), { disabled: isRoot, title: 'Ctrl+G' }),
-      isContainerRaw(n) ? B('Unwrap', unwrapSelection, { disabled: isRoot, title: 'Ctrl+Shift+G' }) : null,
+      B('Duplicate', duplicateSelected, { disabled: isRoot, title: MOD + '+D' }), B('Copy', () => copySelection(false), { title: MOD + '+C' }),
+      B('Cut', () => copySelection(true), { disabled: isRoot, title: MOD + '+X' }),
+      B('Wrap', () => wrapSelection(), { disabled: isRoot, title: MOD + '+G' }),
+      isContainerRaw(n) ? B('Unwrap', unwrapSelection, { disabled: isRoot, title: MOD + '+Shift+G' }) : null,
       n.type === 'instance' ? B('Detach', () => detachInstance(n.id), { title: 'Replace the instance by a plain copy of its component' }) : null),
     h('div', { class: 'act-group', role: 'group', 'aria-label': 'Reuse' }, h('span', { class: 'act-label' }, 'Reuse'),
       n.type === 'instance' ? B('Edit component', () => editComponent(n.props && n.props.ref)) : B('Make component', makeComponent, { disabled: isRoot }),
       B('Save as template', saveAsTemplate, { disabled: isRoot, title: 'Save a copy of this element in the Library' }),
-      B('Comment', () => { state.tab = 'comments'; queueRender(); setTimeout(() => { const t = $('#new-cm'); if (t) t.focus(); }, 30); })),
+      B('Add comment…', () => { state.tab = 'comments'; queueRender(); setTimeout(() => { const t = $('#new-cm'); if (t) t.focus(); }, 30); })),
     h('div', { class: 'act-group del', role: 'group', 'aria-label': 'Delete' },
       h('button', { type: 'button', class: 'btn sm danger', disabled: isRoot, onclick: deleteSelected, title: 'Del' }, 'Delete'))));
 
@@ -3711,7 +3825,6 @@ function inspectTab() {
     out.push(geo);
     out.push(...alignSection([n.id]));
   } else if (f.parent) out.push(...sizeSection(n));
-  out.push(h('p', { class: 'hint' }, 'Style the type and the classes in the Style tab.'));
   return out;
 }
 
@@ -3835,19 +3948,23 @@ function alignNodes(ids, kind) {
 }
 
 function multiInspect(ids) {
-  const out = [h('h3', null, ids.length + ' elements selected'),
-    h('p', { class: 'meta' }, 'Shift or Ctrl + click adds or removes an element.'),
-    h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn sm', onclick: duplicateSelected }, 'Duplicate'),
-      h('button', { type: 'button', class: 'btn sm', onclick: () => copySelection(false) }, 'Copy'),
-      h('button', { type: 'button', class: 'btn sm', onclick: () => copySelection(true) }, 'Cut'),
-      h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('stack') }, 'Wrap in stack'),
-      h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('row') }, 'Wrap in row'),
-      h('button', { type: 'button', class: 'btn sm', onclick: () => wrapSelection('card') }, 'Wrap in card'),
-      h('button', { type: 'button', class: 'btn sm danger', onclick: deleteSelected }, 'Delete'))];
-  out.push(...alignSection(ids));
-  if (!commonFrame(ids)) out.push(h('p', { class: 'hint' }, 'Align and Distribute work for children of one free frame. In flow layout, use Layout of the parent (Align, Distribute).'));
-  const inp = h('input', { type: 'text', placeholder: 'class name', 'aria-label': 'Class name' });
+  const B = (label, onclick, opts) => h('button', Object.assign({ type: 'button', class: 'btn sm', onclick }, opts || {}), label);
+  const out = [h('div', { class: 'insp-head' }, h('div', { class: 'insp-name' }, ids.length + ' elements'), h('div', { class: 'meta' }, 'Shift or ' + MOD + ' + click adds or removes one.')),
+    // The same groups, actions and order as for one element (M20); actions for one element only are off.
+    h('div', { class: 'act-groups' },
+      h('div', { class: 'act-group', role: 'group', 'aria-label': 'Arrange' }, h('span', { class: 'act-label' }, 'Arrange'),
+        B('Move up', null, { disabled: true, title: 'For one element' }), B('Move down', null, { disabled: true, title: 'For one element' }), B('Select parent', null, { disabled: true, title: 'For one element' })),
+      h('div', { class: 'act-group', role: 'group', 'aria-label': 'Edit' }, h('span', { class: 'act-label' }, 'Edit'),
+        B('Duplicate', duplicateSelected, { title: MOD + '+D' }), B('Copy', () => copySelection(false), { title: MOD + '+C' }), B('Cut', () => copySelection(true), { title: MOD + '+X' }),
+        B('Wrap', () => wrapSelection('stack'), { title: 'Wrap in a stack (' + MOD + '+G)' }), B('Unwrap', null, { disabled: true, title: 'For one element' })),
+      h('div', { class: 'act-group', role: 'group', 'aria-label': 'Reuse' }, h('span', { class: 'act-label' }, 'Reuse'),
+        B('Make component', null, { disabled: true, title: 'Wrap them first, then make a component of the wrapper' }), B('Save as template', null, { disabled: true, title: 'Wrap them first' }), B('Add comment…', null, { disabled: true, title: 'For one element' })),
+      h('div', { class: 'act-group del', role: 'group', 'aria-label': 'Delete' }, h('button', { type: 'button', class: 'btn sm danger', onclick: deleteSelected, title: 'Del' }, 'Delete')))];
+  const al = alignSection(ids);
+  if (al.length) out.push(...al);
+  else out.push(h('h3', null, 'Align'), h('p', { class: 'hint' }, 'Align and Distribute work for children of one free frame. In flow layout, use Layout of the parent (Align, Distribute).'));
+  const inp = h('input', { type: 'text', class: 'own-keys', placeholder: 'class name', 'aria-label': 'Class name',
+    onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); classOnSelection(inp.value.trim(), true); } } });
   out.push(h('h3', null, 'Class on all'), h('div', { class: 'kv' }, inp,
     h('button', { type: 'button', class: 'lnk', onclick: () => classOnSelection(inp.value.trim(), true) }, 'Add'),
     h('button', { type: 'button', class: 'lnk danger', onclick: () => classOnSelection(inp.value.trim(), false) }, 'Remove')));
@@ -3950,6 +4067,8 @@ function startInlineEdit(id) {
   const r = el.getBoundingClientRect();
   const cs = getComputedStyle(el);
   const ta = h('textarea', { id: 'inline-edit', 'aria-label': 'Edit the text' });
+  // Text with lines (a paragraph, lists, table cells) saves on Ctrl/Cmd+Enter; a one-line text (button, link, label) on Enter.
+  const multi = f.node.type === 'text' || ['lines', 'items', 'cells', 'options'].includes(key);
   ta.value = prim(isObj(f.node.props) ? f.node.props[key] : '');
   const transparent = cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent';
   Object.assign(ta.style, {
@@ -3961,7 +4080,7 @@ function startInlineEdit(id) {
   document.body.append(ta);
   inlineEdit = { id, key, ta };
   ta.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); endInlineEdit(true); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multi)) { e.preventDefault(); endInlineEdit(true); }   // the commit rule (M20)
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endInlineEdit(false); }
   });
   ta.addEventListener('blur', () => endInlineEdit(true));
@@ -4041,9 +4160,13 @@ function valueControl(prop, value, commit, label) {
   if (COLOR_PROPS.includes(prop)) {
     const cur = String(prim(value)).trim();
     const tokRaw = cur.match(/^\{([a-z0-9.-]+)\}$/);
-    const rawTok = isObj(state.docs[DOC.style]) && isObj(state.docs[DOC.style].tokens) ? state.docs[DOC.style].tokens : {};
-    const shown = tokRaw && own(rawTok, tokRaw[1]) ? String(rawTok[tokRaw[1]]) : cur;
-    const sw = h('input', { type: 'color', 'aria-label': (label || prop) + ': color', value: RE.hexColor.test(shown) && shown.length === 7 ? shown.toLowerCase() : '#000000',
+    const sd = isObj(state.docs[DOC.style]) ? state.docs[DOC.style] : {};
+    const rawTok = isObj(sd.tokens) ? sd.tokens : {}, darkTok = isObj(sd.dark) ? sd.dark : {};
+    // The swatch shows the value of the mode that the canvas shows.
+    const tv = name => (state.canvasDark && own(darkTok, name) ? darkTok[name] : rawTok[name]);
+    const shown = tokRaw && own(rawTok, tokRaw[1]) ? String(tv(tokRaw[1])) : cur;
+    const hex = /^#[0-9a-f]{3}$/i.test(shown) ? '#' + [...shown.slice(1)].map(c => c + c).join('') : shown;   // the color field takes #rrggbb only
+    const sw = h('input', { type: 'color', 'aria-label': (label || prop) + ': color', value: RE.hexColor.test(hex) && hex.length === 7 ? hex.toLowerCase() : '#000000',
       onchange: e => { text.value = e.target.value; save(text.value); } });
     wrap.append(sw, text, tokenPick(tokens.filter(t => t.startsWith('color'))));
   } else if (LENGTH_PROPS.includes(prop)) {
@@ -4141,6 +4264,11 @@ async function deleteToken(name) {
 
 function styleTab() {
   const out = [];
+  // Which token values this tab edits (the same switch as Dark in the toolbar, shown here).
+  out.push(h('div', { class: 'mode-switch' }, h('span', { class: 'meta' }, 'Token values for'),
+    h('span', { class: 'seg', role: 'group', 'aria-label': 'Token values for' },
+      h('button', { type: 'button', 'aria-pressed': String(!state.canvasDark), onclick: () => setCanvasDark(false) }, 'Light'),
+      h('button', { type: 'button', 'aria-pressed': String(state.canvasDark), onclick: () => setCanvasDark(true) }, 'Dark'))));
   const raw = isObj(state.docs[DOC.style]) ? state.docs[DOC.style] : {};
   const types = isObj(raw.types) ? raw.types : {};
   const classes = isObj(raw.classes) ? raw.classes : {};
@@ -4232,7 +4360,7 @@ function commentsTab() {
   const fbtn = (key, label) => h('button', { type: 'button', 'aria-pressed': String(state.cmFilter === key),
     onclick: () => { state.cmFilter = key; queueRender(); } }, label + ' (' + counts[key] + ')');
   out.push(h('div', { class: 'actions' }, h('span', { class: 'seg' }, fbtn('open', 'Open'), fbtn('done', 'Resolved'), fbtn('all', 'All'))));
-  if (!list.length) out.push(h('p', { class: 'meta' }, state.cmFilter === 'done' ? 'No resolved comments.' : 'No comments.'));
+  if (!list.length) out.push(h('div', { class: 'empty-state' }, h('b', null, state.cmFilter === 'done' ? 'No resolved comments yet.' : 'No comments yet.'), h('p', { class: 'hint' }, 'Use Comment in the toolbar, then click an element or drag an area.')));
   for (const c of list) {
     const anchor = c.node ? (tree && findRaw(tree, c.node) ? c.node : null) : '';
     const box = h('div', { class: 'cm' + (c.status === 'done' ? ' done' : ''), dataset: { cm: c.id } },
@@ -4325,6 +4453,7 @@ const TAB_ICONS = {
   guides: ['M3 8h18', 'M3 16h18', 'M9 3v18', 'M15 3v18'],
   comments: ['M4 5h16v11H10l-4 4v-4H4z'],
   activity: ['M3 12a9 9 0 1 0 2.6-6.4', 'M3 4v4h4', 'M12 8v4l3 2'],
+  problems: ['M12 4l9 16H3z', 'M12 10v4', 'M12 17h.01'],
 };
 function tabIcon(name) {
   const NS = 'http://www.w3.org/2000/svg';
@@ -4333,7 +4462,11 @@ function tabIcon(name) {
   for (const d of TAB_ICONS[name] || []) { const pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); svg.appendChild(pth); }
   return svg;
 }
-const TAB_TITLES = { inspect: 'Inspect', layers: 'Pages and layers', style: 'Style', guides: 'Guides', comments: 'Comments', activity: 'Activity' };
+const TOOL_ICONS = {
+  undo: ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'], redo: ['M15 14l5-5-5-5', 'M20 9H10a6 6 0 0 0 0 12h3'],
+  'comment-mode': ['M4 5h16v11H10l-4 4v-4H4z'], 'show-guides': ['M3 8h18', 'M9 3v18'], 'canvas-dark': ['M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z'],
+};
+const TAB_TITLES = { problems: 'Problems', inspect: 'Inspect', layers: 'Pages and layers', style: 'Style', guides: 'Guides', comments: 'Comments', activity: 'Activity' };
 
 function readLayout() {
   let d = null;
@@ -5166,6 +5299,7 @@ function setPreview(on) {
     if (st) { if (st.sel) state.pendingSel = { page: st.page, ids: [st.sel] }; setZoom(st.zoom); }
   }
   document.body.classList.toggle('previewing', state.preview);
+  $('#toast').hidden = true;
   setStatus(state.preview ? 'Preview: click links and buttons to go to other pages. Esc ends it.' : 'Edit mode.');
   queueRender();
   if (!on) setTimeout(() => $('#preview').focus(), 0); else setTimeout(() => $('#pv-exit').focus(), 0);
@@ -5177,7 +5311,7 @@ const MOD = IS_MAC ? '⌘' : 'Ctrl';
 const KEY_LIST = () => [
   ['Select', [['Click', 'select the deepest element'], ['Shift / ' + MOD + ' + click', 'add or remove from the selection'], ['Drag on the page background', 'marquee'],
     ['Esc', 'select the parent'], ['Tab / Shift+Tab (canvas focused)', 'next or previous element'], ['Enter (canvas focused)', 'into a container, or edit the text']]],
-  ['Edit', [['Double-click or Enter', 'edit the text on the canvas'], ['Del', 'delete'], [MOD + '+D', 'duplicate'], [MOD + '+C / X / V', 'copy, cut, paste'],
+  ['Edit', [['Double-click or Enter', 'edit the text on the canvas'], [MOD + '+Enter', 'save the text (Enter: new line, Esc: cancel)'], ['Del', 'delete'], [MOD + '+D', 'duplicate'], [MOD + '+C / X / V', 'copy, cut, paste'],
     [MOD + '+G / ' + MOD + '+Shift+G', 'wrap, unwrap'], ['Alt+↑ / ↓', 'move earlier or later'], ['Arrows (Shift)', 'nudge in a free frame by 1 px (10 px)'],
     [MOD + '+Z / ' + MOD + '+Shift+Z', 'undo, redo']]],
   ['Move and size', [['Drag', 'move; in a frame with snapping'], ['Alt while dragging', 'no snapping'], ['Drag a handle', 'resize; Shift keeps the ratio'],
@@ -5207,6 +5341,40 @@ function canvasTab(e) {
   select(els[j].dataset.node);
   state.scrollToSel = true;
   return true;
+}
+
+// One commit rule for the fields of the panels (M20):
+// one line: Enter or leaving the field saves, Esc cancels; several lines: Ctrl/Cmd+Enter or leaving saves,
+// Enter is a new line, Esc cancels. Fields with their own handling (search, rename, dialogs) are left out.
+const OWN_KEYS = '#inline-edit, #dlg-input, .inline-rename, .layer-rename, [type=search], .dlg-box *, .exp-box *, #new-cm, .cm textarea, .own-keys';
+function isPanelField(t) {
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && !!t.closest('.ed-right, .ed-left') && !t.matches(OWN_KEYS)
+    && !['checkbox', 'radio', 'color', 'button'].includes(t.type);
+}
+// Saving by leaving the field; the focus goes to the panel, so the keyboard keeps its place.
+function leaveField(t) {
+  const home = t.closest('.panel-body, .ed-left');
+  t.blur();
+  if (home) { home.tabIndex = -1; home.focus({ preventScroll: true }); }
+}
+function initCommitKeys() {
+  document.addEventListener('focusin', e => { if (isPanelField(e.target)) e.target.dataset.orig = e.target.value; });
+  // Esc first (capture), so that it does not also select the parent element.
+  document.addEventListener('keydown', e => {
+    const t = e.target;
+    if (e.key !== 'Escape' || !isPanelField(t)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (t.dataset.orig !== undefined) t.value = t.dataset.orig;   // the same value: no change event, nothing saved
+    t.blur();
+  }, true);
+  document.addEventListener('keydown', e => {
+    const t = e.target;
+    if (e.key !== 'Enter' || e.defaultPrevented || !isPanelField(t)) return;
+    if (t.tagName === 'TEXTAREA') {
+      if (!(e.ctrlKey || e.metaKey)) return;   // a new line
+      e.preventDefault(); leaveField(t);
+    } else { e.preventDefault(); leaveField(t); }
+  });
 }
 
 function onAltKey(e) {
@@ -5647,7 +5815,7 @@ function activityTab() {
   const list = [];
   for (const [id, d] of state.changesets) { const c = cleanChangeset(id, d); if (c) list.push(c); }
   list.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-  if (!list.length) out.push(h('p', { class: 'meta' }, 'No changes of Claude yet.'));
+  if (!list.length) out.push(h('div', { class: 'empty-state' }, h('b', null, 'No changes of Claude yet.'), h('p', { class: 'hint' }, 'When Claude changes the design, each change is listed here with Show and Undo.')));
   for (const cs of list) {
     const items = cs.items.map(it => {
       const df = diffDoc(it.path, it.before, it.after);
@@ -5810,8 +5978,8 @@ function showPickCard(b, label, info) {
       const inner = h('div', { class: 'mui-root' + (state.canvasDark ? ' mui-dark' : ''), style: 'width:' + PICK_PREVIEW.layout_px + 'px;padding:12px;min-height:0;transform-origin:0 0' }, el);
       pickCardShadow.append(h('style', { text: CANVAS_BASE_CSS + TYPES2_CSS + ':host{display:block}' }), h('style', { text: css }), inner);
       pv.style.background = state.canvasDark ? '#121418' : '#fff';
-      const r = inner.getBoundingClientRect();
-      const k = Math.min(1, PICK_PREVIEW.w_px / Math.max(1, r.width), PICK_PREVIEW.h_px / Math.max(1, r.height));
+      const cw = Math.max(inner.scrollWidth, inner.offsetWidth), ch = Math.max(inner.scrollHeight, inner.offsetHeight);   // the content, also if it overflows
+      const k = Math.min(1, (pv.clientWidth - 2) / Math.max(1, cw), (pv.clientHeight - 2) / Math.max(1, ch));
       inner.style.transform = 'scale(' + k + ')';
     }
   } catch (e) { /* no preview: the text is enough */ }
@@ -5867,17 +6035,30 @@ async function start() {
   buildBlocks();
 
   $('#layers').addEventListener('keydown', onLayersKey);
+  initCommitKeys();
   initViewport();
   initLayout();
   initGuides();
   initMarks();
   $('#page-select').addEventListener('change', e => { if (e.target.value) selectPage(e.target.value); });
   $('#page-chip').addEventListener('click', () => { state.tab = 'layers'; queueRender(); setTimeout(() => $('#page-select').focus(), 30); });
+  const pageMenu = on => { $('.page-actions.menu').hidden = !on; $('#page-more').setAttribute('aria-expanded', String(on)); if (on) { const f = $('.page-actions.menu .menu-i:not(:disabled)'); if (f) f.focus(); } };
+  $('#page-more').addEventListener('click', () => pageMenu($('.page-actions.menu').hidden));
+  $('.page-actions.menu').addEventListener('click', e => { if (e.target.closest('.menu-i')) pageMenu(false); });
+  $('.page-actions.menu').addEventListener('keydown', e => {
+    const items = [...document.querySelectorAll('.page-actions.menu .menu-i:not(:disabled)')], i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pageMenu(false); $('#page-more').focus(); }
+    else if (e.key === 'Tab') pageMenu(false);
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); const n = items[e.key === 'Home' ? 0 : items.length - 1]; if (n) n.focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]; if (n) n.focus(); }
+  });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.page-actions.menu, #page-more')) pageMenu(false); });
   $('#page-rename').addEventListener('click', () => state.pageId && renamePage(state.pageId));
   $('#page-dup').addEventListener('click', () => state.pageId && duplicatePage(state.pageId));
   $('#page-up').addEventListener('click', () => state.pageId && movePage(state.pageId, -1));
   $('#page-down').addEventListener('click', () => state.pageId && movePage(state.pageId, 1));
   $('#page-del').addEventListener('click', () => state.pageId && deletePage(state.pageId));
+  for (const [id, paths] of Object.entries(TOOL_ICONS)) { const b = document.getElementById(id); if (b) b.prepend(strokeIcon(paths)); }
   for (const b of document.querySelectorAll('.tabs button')) {
     b.prepend(tabIcon(b.dataset.tab));
     b.addEventListener('click', () => { state.tab = b.dataset.tab; queueRender(); });
@@ -5890,7 +6071,10 @@ async function start() {
   $('#redo').addEventListener('click', redo);
   $('#preview').addEventListener('click', () => setPreview(!state.preview));
   $('#keys-open').addEventListener('click', openKeys);
+
   $('#keys-close').addEventListener('click', closeKeys);
+  $('#keys-x').addEventListener('click', closeKeys);
+  $('#dlg-x').addEventListener('click', () => { if (dlgResolve) dlgResolve(false); });
   $('#keys-dlg').addEventListener('click', e => { if (e.target === $('#keys-dlg')) closeKeys(); });
   $('#pv-exit').addEventListener('click', () => setPreview(false));
   $('#load-sample').addEventListener('click', loadSample);
@@ -5898,7 +6082,7 @@ async function start() {
   $('#exp-close').addEventListener('click', closeExport);
   $('#page-add').addEventListener('click', addPage);
   $('#comp-done').addEventListener('click', () => setTarget(state.pageId ? { kind: 'page', id: state.pageId } : null));
-  $('#comp-rename').addEventListener('click', () => state.target && state.target.kind === 'comp' && renameComponent(state.target.id));
+  $('#comp-rename').addEventListener('click', () => state.target && state.target.kind === 'comp' && renameComponent(state.target.id, $('#comp-name')));
   $('#dlg-ok').addEventListener('click', () => dlgResolve && dlgResolve(true));
   $('#dlg-cancel').addEventListener('click', () => dlgResolve && dlgResolve(null));
 

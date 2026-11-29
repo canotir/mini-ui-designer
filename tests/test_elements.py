@@ -55,7 +55,7 @@ try:
     check('not pwned', not pg.evaluate("!!window.__x"))
     pr = problems(pg)
     for n in ['bad1', 'bad2', 'bad3', 'bad4']:
-        check('bad value reported: ' + n, f'p_a › {n}: bad value' in pr, pr[:500])
+        check('bad value reported: ' + n, f'Page A › {n}: bad value' in pr, pr[:500])
     # picker adds each new type
     pick_page(pg, pg.eval_on_selector('#page-select', 'e => [...e.options].find(o => !o.disabled).value')); pg.wait_for_timeout(200)
     for label in ['Select', 'Checkbox', 'Radio', 'Toggle', 'Text area', 'Table', 'Tabs', 'Badge', 'Icon', 'Modal']:
