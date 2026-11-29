@@ -8,7 +8,7 @@ where necessary, revised by a human.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, MOCK, CHROME, report  # noqa: E402
+from common import URL, MOCK, CHROME, report, pick_page, page_click  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 R = []
@@ -47,7 +47,7 @@ try:
     check('panel bar left, picker right', pb[2] <= wk[0] + 6 and pk[0] >= wk[2] - 6, (pb, wk, pk))
     check('icon bar: 6 icon tabs', pg.locator('.tabs button[role=tab] svg').count() == 6)
     pg.focus('.tabs button[data-tab=inspect]'); pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(150)
-    check('icon bar: arrow down', pg.get_attribute('.tabs button[data-tab=layers]', 'aria-selected') == 'true' and pg.text_content('#panel-title') == 'Layers')
+    check('icon bar: arrow down', pg.get_attribute('.tabs button[data-tab=layers]', 'aria-selected') == 'true' and pg.text_content('#panel-title') == 'Pages and layers')
     tab(pg, 'inspect')
     # --- picker: groups, search, hover card
     check('picker groups', pg.eval_on_selector_all('#picker .pick-group', 'e=>e.map(x=>x.textContent)') == ['Layout', 'Content', 'Forms'])
@@ -204,7 +204,7 @@ try:
     pg.click('#toast button:text-is("Undo")'); pg.wait_for_timeout(300)
     check('toast Undo restores', 'f2' in kids(pg, 'features'))
     # --- empty page hint
-    pg.click('#page-add'); pg.fill('#dlg-input', 'Empty'); pg.click('#dlg-ok'); pg.wait_for_timeout(400)
+    page_click(pg, '#page-add'); pg.fill('#dlg-input', 'Empty'); pg.click('#dlg-ok'); pg.wait_for_timeout(400)
     hint = pg.evaluate("() => { const s = document.querySelector('#canvas-host').shadowRoot; const r = s.querySelector('.mui-root > [data-node]'); return r ? getComputedStyle(r, '::after').content : ''; }")
     check('empty page hint', 'Drag an element' in hint, hint)
     # --- review fixes: search hides on screen, ? without selection, grid child has no width handles
@@ -212,9 +212,9 @@ try:
     pg.fill('#pick-search', 'radio'); pg.wait_for_timeout(150)
     check('search: hidden buttons not visible', not pg.is_visible('#picker .pick:text-is("Stack")') and pg.is_visible('#picker .pick:text-is("Radio")'))
     pg.fill('#pick-search', ''); pg.wait_for_timeout(150)
-    pg.select_option('#page-select', 'p_home'); pg.wait_for_timeout(300)
-    click(pg, 'f1', dx=6, dy=6)
-    check('grid child: only height handles', pg.locator('#marks .rh').count() == 2 and pg.locator('#panel select[aria-label="Width mode"]').count() == 0)
+    pick_page(pg, 'p_home'); pg.wait_for_timeout(300)
+    tab(pg, 'inspect'); click(pg, 'f1', dx=6, dy=6)
+    check('grid child: only height handles', pg.locator('#marks .rh').count() == 2 and pg.locator('#panel select[aria-label="Width mode"]').count() == 0, (pg.locator('#marks .rh').count(), pg.text_content('#status'), pg.input_value('#page-select')))
     pg.mouse.click(5, 990); pg.evaluate("() => document.activeElement && document.activeElement.blur()"); pg.keyboard.press('Escape'); pg.keyboard.press('Escape'); pg.keyboard.press('Escape'); pg.keyboard.press('Escape')
     pg.keyboard.press('?'); pg.wait_for_timeout(150)
     check('? without a selection', pg.is_visible('#keys-dlg')); pg.keyboard.press('Escape')

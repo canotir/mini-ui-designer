@@ -6,7 +6,7 @@ where necessary, revised by a human.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report  # noqa: E402
+from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report, pick_page, page_click  # noqa: E402
 import json, sys
 from playwright.sync_api import sync_playwright
 R = []
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     check('frame: note left 260px', sh(pg, "return getComputedStyle(s.querySelector('[data-node=board-note]')).left") == '260px')
     check('token resolved', sh(pg, "return getComputedStyle(s.querySelector('[data-node=cta]')).backgroundColor") == 'rgb(14, 124, 134)')
     pg.screenshot(path=tmp('home.png'))
-    pg.select_option('#page-select', label='Sign in'); pg.wait_for_timeout(300)
+    pick_page(pg, label='Sign in'); pg.wait_for_timeout(300)
     check('login: 2 inputs', sh(pg, "return s.querySelectorAll('input').length") == 2)
     check('login: password type', sh(pg, "return s.querySelector('[data-node=pw]').type") == 'password')
     pg.select_option('#vp', '360'); pg.wait_for_timeout(200)

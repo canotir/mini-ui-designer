@@ -37,6 +37,7 @@ Owner decisions of 2026-11-28:
 | 23 | Guides with % and colors | A guide is px or % (it keeps its fraction at any viewport), with a color from a palette of 6; presets ½ ⅓ ⅔ ¼ ¾; a Guides panel to edit, adjust and delete. |
 | 24 | Typed style values | Each value is checked by the core whitelist and by the browser (`CSS.supports`) before it is saved; a bad value shows a message and is not saved. |
 | 25 | Full-screen preview | Preview hides all bars; Esc or "Exit preview" ends it and returns to the start page. |
+| 26 | Pages in Layers | The page menu is at the top of the Layers panel ("Pages and layers"), as in Figma; the toolbar shows the current page. |
 
 ## 1 Goal and scope
 
@@ -95,10 +96,11 @@ Safety rules of the page:
 
 - Top bar: name, version, mode (artifact, browser, memory), status, Preview, Export.
 - Left bar (panels, M15): a vertical icon bar (Inspect, Layers, Style, Guides, Comments, Activity; badges with the counts of open comments and changes; arrow keys move between the icons) and the selected panel with its title.
-- Right bar (picker): sections Page (a drop-down, and the buttons Add, Rename, Duplicate, ↑, ↓, Delete), Add (search, groups Layout, Content, Forms, type icons, one Tab stop with arrow keys), Library (Templates, Components), Problems. A click on a section header closes or opens it.
+- Right bar (picker): sections Add (search, groups Layout, Content, Forms, type icons, one Tab stop with arrow keys), Library (Templates, Components), Problems. A click on a section header closes or opens it.
 - Hover cards: on hover (350 ms) or keyboard focus, a card beside the picker shows the name, the group, a live preview in the current design (empty containers get sample content in the card only), a description and the settings.
-- Center: toolbar (viewport drop-down, zoom, Undo, Redo, Comment, Guides, ?, Dark), rulers and the canvas. Comment mode shows a banner over the canvas.
+- Center: toolbar (current page, viewport drop-down, zoom, Undo, Redo, Comment, Guides, ?, Dark), rulers and the canvas. Comment mode shows a banner over the canvas.
 - Inspect: the layer name first, then type and id; the actions in groups Arrange (Move up, Move down, Select parent), Edit (Duplicate, Copy, Wrap, Unwrap, Detach), Reuse (Make or Edit component, Save as template, Comment), and Delete apart.
+- Pages and layers (M19, icon Layers): on top the page menu (a drop-down, and the buttons Add, Rename, Duplicate, ↑, ↓, Delete), below the layer tree of the page, as in Figma. The toolbar shows the current page (or component) as a button that opens this panel.
 - Layers: an ARIA tree with collapse (▸ ▾), type icons, Hide and Lock icons, rename (double-click or F2), drag to reorder (before, after, or into a container), and the arrow keys (↑ ↓ move, → opens, ← closes or goes to the parent, Enter selects).
 - Guides panel: Show guides, Delete all; for each direction a field (px, %, or a fraction such as 1/3) with Add, presets ½ ⅓ ⅔ ¼ ¾, and a list with color, position (↑ ↓: 1 px or 0.1 %, Shift: 10 px or 1 %) and Delete. A row under the pointer marks its guide.
 - Style: typed controls. Color: swatch, text and a token chooser. Lengths: text and a token chooser; a drag on the label changes the number (Shift: 10 steps). Fixed values and fonts: a drop-down and the text. A bad value shows a message and is not saved.

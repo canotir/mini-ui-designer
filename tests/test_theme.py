@@ -6,7 +6,7 @@ where necessary, revised by a human.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report  # noqa: E402
+from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report, pick_page, page_click  # noqa: E402
 import json
 from playwright.sync_api import sync_playwright
 R=[]
@@ -30,9 +30,9 @@ with sync_playwright() as p:
     pg.evaluate("delete document.documentElement.dataset.theme")
     pg.click('#load-sample'); pg.wait_for_timeout(500)
     check('sample: no problems', problems(pg)=='None', problems(pg))
-    pg.select_option('#page-select', label='Sign in'); pg.wait_for_timeout(300)
+    pick_page(pg, label='Sign in'); pg.wait_for_timeout(300)
     check('R2-1: light canvas keeps light inputs (OS dark)', sh(pg,"return getComputedStyle(s.querySelector('[data-node=email]')).colorScheme")=='light')
-    pg.select_option('#page-select', label='Home'); pg.wait_for_timeout(300)
+    pick_page(pg, label='Home'); pg.wait_for_timeout(300)
     pg.screenshot(path=tmp('t5-editor-dark.png'))
     # canvas dark switch
     light_bg = sh(pg,"return getComputedStyle(s.querySelector('[data-node=root]')).backgroundColor")

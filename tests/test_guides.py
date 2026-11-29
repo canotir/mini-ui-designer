@@ -6,7 +6,7 @@ where necessary, revised by a human.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, MOCK, CHROME, report  # noqa: E402
+from common import URL, MOCK, CHROME, report, pick_page, page_click  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 R = []
@@ -141,7 +141,7 @@ try:
     # --- page drop-down
     check('page drop-down: first page, Up off, Down on', pg.input_value('#page-select') == 'p_home'
           and pg.is_disabled('#page-up') and not pg.is_disabled('#page-down'))
-    pg.click('#page-down'); pg.wait_for_timeout(300)
+    page_click(pg, '#page-down'); pg.wait_for_timeout(300)
     check('Down moves the page', doc(pg, 'ui/pages')['order'] == ['p_login', 'p_home'])
     check('Preview and Export in the top bar', pg.locator('header.ed-bar #preview').count() == 1 and pg.locator('header.ed-bar #export-open').count() == 1)
     # --- review fixes (new page)
@@ -170,10 +170,10 @@ try:
     sw = p2.evaluate("[document.querySelector('.ed-scroll').scrollWidth, document.querySelector('.ed-scroll').scrollHeight]")
     check('far guides do not stretch the scroll area', sw[0] < 3000 and sw[1] < 3000, sw)
     # duplicate page keeps the guides
-    p2.click('#page-dup'); p2.wait_for_timeout(400)
+    page_click(p2, '#page-dup'); p2.wait_for_timeout(400)
     nid = p2.input_value('#page-select')
     check('duplicate page copies the guides', nid != 'p_home' and guides(p2, ) is not None and guides(p2, 'pages/' + nid) == {'x': [gx, 10000], 'y': [160, 10000]}, guides(p2, 'pages/' + nid))
-    p2.select_option('#page-select', 'p_home'); p2.wait_for_timeout(300)
+    pick_page(p2, 'p_home'); p2.wait_for_timeout(300)
     # component view: no guides
     p2.click('#comp-list .lnk:has-text("Edit")'); p2.wait_for_timeout(300)
     check('component view: no guides', p2.locator('#guides .ug').count() == 0)

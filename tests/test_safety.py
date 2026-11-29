@@ -6,7 +6,7 @@ where necessary, revised by a human.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report  # noqa: E402
+from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report, pick_page, page_click  # noqa: E402
 import json
 from playwright.sync_api import sync_playwright
 R=[]
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     # F5: edits before load
     pg,errs=fresh(b, "window.__delay={'ui/pages':2500};")
     pg.evaluate("() => { __set('meta/schema',{version:1}); __set('ui/style',{}); __set('ui/components',{items:{}}); __set('ui/pages',{order:['p_x'],items:{p_x:{name:'X'}}}); __set('pages/p_x',{root:{id:'r',type:'stack'}}); }")
-    pg.click('#page-add'); pg.wait_for_timeout(200)
+    page_click(pg, '#page-add'); pg.wait_for_timeout(200)
     check('F5: add page refused while loading', 'Still loading' in pg.text_content('#status') and pg.is_hidden('#dlg'), pg.text_content('#status'))
     pg.wait_for_timeout(3000)
     check('F5: index intact after load', pg.evaluate("__get('ui/pages')")['order']==['p_x'])
@@ -89,18 +89,18 @@ with sync_playwright() as p:
     pg.click('#load-sample'); pg.wait_for_timeout(500)
     log=pg.evaluate("window.__log")
     check('F7: ordered writes', log[:6]==['set ui/style','set ui/components','set pages/p_home','set pages/p_login','set ui/pages','set meta/schema'], log)
-    pg.click('#page-del'); pg.wait_for_timeout(100)
+    page_click(pg, '#page-del'); pg.wait_for_timeout(100)
     pg.focus('#dlg-cancel'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
     check('F6: Enter on Cancel keeps page', pg.evaluate("__get('ui/pages')")['order']==['p_home','p_login'])
     pg.evaluate("() => { window.__log.length = 0; }")
-    pg.click('#page-del'); pg.click('#dlg-ok'); pg.wait_for_timeout(400)
+    page_click(pg, '#page-del'); pg.click('#dlg-ok'); pg.wait_for_timeout(400)
     log=pg.evaluate("window.__log")
     check('F7: delete page: index first', log[:2]==['set ui/pages','del pages/p_home'], log)
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(400)
     log=pg.evaluate("window.__log")
     check('F7: undo: page before index', log[2:4]==['set pages/p_home','set ui/pages'], log)
     # F8: frame edge
-    pg.select_option('#page-select', label='Home'); pg.wait_for_timeout(300)
+    pick_page(pg, label='Home'); pg.wait_for_timeout(300)
     a=center(pg,'board-img')
     pg.mouse.move(a[2]+4,a[3]+4); pg.mouse.down(); pg.mouse.move(a[2]+14,a[3]+14,steps=3); pg.mouse.move(a[2]+44,a[3]+2,steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
     home=json.dumps(pg.evaluate("__get('pages/p_home')"))

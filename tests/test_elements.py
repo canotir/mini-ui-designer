@@ -6,7 +6,7 @@ where necessary, revised by a human.
 """
 import json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report  # noqa: E402
+from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report, pick_page, page_click  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 R = []
@@ -57,7 +57,7 @@ try:
     for n in ['bad1', 'bad2', 'bad3', 'bad4']:
         check('bad value reported: ' + n, f'p_a › {n}: bad value' in pr, pr[:500])
     # picker adds each new type
-    pg.select_option('#page-select', pg.eval_on_selector('#page-select', 'e => [...e.options].find(o => !o.disabled).value')); pg.wait_for_timeout(200)
+    pick_page(pg, pg.eval_on_selector('#page-select', 'e => [...e.options].find(o => !o.disabled).value')); pg.wait_for_timeout(200)
     for label in ['Select', 'Checkbox', 'Radio', 'Toggle', 'Text area', 'Table', 'Tabs', 'Badge', 'Icon', 'Modal']:
         pg.evaluate("() => { document.querySelector('#canvas-host').shadowRoot.querySelector('[data-node=root]').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, composed: true, button: 0})); window.dispatchEvent(new PointerEvent('pointerup', {button: 0})); }")
         pg.click('#picker .pick:text-is("' + label + '")'); pg.wait_for_timeout(150)

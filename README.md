@@ -143,7 +143,7 @@ If the database is not available, the page starts in browser-only mode. The top 
 - **Inspect** edits the text and the other properties of the selection, its classes, and its position in a free frame. **Style** edits the rules and the tokens, or all style data as JSON.
 - **Free frames** place their children with x and y. Select the frame and set **Child x and width in** to px, or to % of the frame width. % follows the width of the viewport.
 - **Layout panel** (Inspect, for containers): direction, gap, padding, alignment and wrap. It writes into the class rule of the container, so the layout stays in the shared design.
-- **Left bar:** an icon bar (as in VS Code) for the panels **Inspect**, **Layers**, **Style**, **Guides**, **Comments** and **Activity**. **Right bar:** the page drop-down and its buttons, **Add** (search, groups, hover cards with a live preview), **Library** and **Problems**. Click a section header to close or open it. Press **?** for all keys.
+- **Left bar:** an icon bar (as in VS Code) for the panels **Inspect**, **Pages and layers**, **Style**, **Guides**, **Comments** and **Activity**. **Right bar:** **Add** (search, groups, hover cards with a live preview), **Library** and **Problems**. Click a section header to close or open it. Press **?** for all keys.
 - **Layers:** a tree. Click ▸ to open or close a branch, drag a row to move the element, double-click or F2 to rename. Arrow keys move through the tree. The eye and lock icons hide and lock. The search box filters the layers.
 - **Library:** **Templates** insert a copy (built-in: navbar, hero, form, card list; your own: select an element, then **Save as template**). **Components** insert a linked instance; **Detach** in Inspect turns an instance into a plain copy.
 - **Guides panel:** add guides by value (240, 50% or 1/3) or with the presets ½ ⅓ ⅔ ¼ ¾. A % guide keeps its fraction at any viewport. Each guide has a color, a numeric field (↑ ↓ for fine steps) and Delete.
@@ -153,7 +153,7 @@ If the database is not available, the page starts in browser-only mode. The top 
 - **Activity** lists the changes of Claude: a summary, what changed on each page, **Show** and **Undo this change**. Undo skips a document that changed later and says so.
 - **Free frames** snap to your guides and to the edges of the other children (with a guide line), else to an 8 px grid. Guides are saved with the page.
 - **Components:** select an element, then **Make component**. Place it from **Components**. **Edit** changes it on all pages.
-- **Pages:** select a page in the drop-down. **+ Add**, **Rename**, **Duplicate**, **↑**, **↓** and **Delete** are next to it.
+- **Pages:** in **Pages and layers**, select a page in the drop-down. **+ Add**, **Rename**, **Duplicate**, **↑**, **↓** and **Delete** are next to it. The page button in the toolbar opens this panel.
 - **Comments:** a pin on the canvas shows each open comment. Reply, **Resolve** or **Reopen**. The filters show open, resolved and all comments. A new comment waits for Claude.
 - **Problems** lists all data that the page did not accept.
 - The editor follows the light or dark setting of your system. Add a **Theme switch** to the menu bar of your design: in Preview and in the export, it switches the design between light and dark.

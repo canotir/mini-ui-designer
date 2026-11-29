@@ -6,7 +6,7 @@ where necessary, revised by a human.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report  # noqa: E402
+from common import URL, PAGE, MOCK, CHROME, EXPORT_TOOL, tmp, report, pick_page, page_click  # noqa: E402
 import json
 from playwright.sync_api import sync_playwright
 R = []
@@ -131,19 +131,19 @@ with sync_playwright() as p:
     check('comment: done hides pin', sh(pg, "return s.querySelectorAll('.mui-pin').length") == 0)
     pg.screenshot(path=tmp('m2-edit.png'))
     # pages
-    pg.click('#page-add'); pg.fill('#dlg-input', 'About'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    page_click(pg, '#page-add'); pg.fill('#dlg-input', 'About'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
     names = pg.eval_on_selector_all('#page-select option:not([disabled])', 'e=>e.map(x=>x.textContent)')
     check('page add', names == ['Home', 'Sign in', 'About'], names)
     pg.click('#picker .pick:text-is("Heading")'); pg.wait_for_timeout(300)
     check('page add: picker into root', sh(pg, "return s.querySelectorAll('h2').length") == 1)
-    pg.click('#page-del'); pg.click('#dlg-ok'); pg.wait_for_timeout(300)
+    page_click(pg, '#page-del'); pg.click('#dlg-ok'); pg.wait_for_timeout(300)
     names = pg.eval_on_selector_all('#page-select option:not([disabled])', 'e=>e.map(x=>x.textContent)')
     check('page delete', names == ['Home', 'Sign in'], names)
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(400)
     names = pg.eval_on_selector_all('#page-select option:not([disabled])', 'e=>e.map(x=>x.textContent)')
     check('page delete undo', names == ['Home', 'Sign in', 'About'], names)
     # preview
-    pg.select_option('#page-select', label='Home'); pg.wait_for_timeout(200)
+    pick_page(pg, label='Home'); pg.wait_for_timeout(200)
     pg.click('#preview'); pg.wait_for_timeout(200)
     click_node(pg, 'cta'); pg.wait_for_timeout(300)
     check('preview: link to login', pg.eval_on_selector('#page-select', 'e => e.selectedOptions[0] ? e.selectedOptions[0].textContent : null') == 'Sign in')

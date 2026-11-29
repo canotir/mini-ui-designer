@@ -94,6 +94,9 @@
     background: var(--ed-input); font-weight: 600; }
   .page-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   #layers-pane { padding: 8px 10px; }
+  .pages-box { padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--ed-line); }
+  .pages-box .pick-group:first-child, #layers-pane > .pick-group { margin-top: 2px; }
+  #page-chip { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ed-work { position: relative; }
   #mode-banner { position: absolute; z-index: 55; left: 50%; transform: translateX(-50%); bottom: 16px; background: var(--ed-text); color: var(--ed-panel);
     font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.2); pointer-events: none; white-space: nowrap; }
@@ -373,7 +376,7 @@
   <aside class="ed-right" id="panel-bar" aria-label="Selection and design">
     <div class="tabs" role="tablist" aria-orientation="vertical" aria-label="Panels">
       <button type="button" role="tab" data-tab="inspect" aria-controls="panel" aria-selected="true" aria-label="Inspect" title="Inspect: the selected element">Inspect</button>
-      <button type="button" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-pane" aria-label="Layers" title="Layers: the element tree of the page">Layers</button>
+      <button type="button" role="tab" data-tab="layers" aria-selected="false" aria-controls="layers-pane" aria-label="Pages and layers" title="Pages and layers">Layers</button>
       <button type="button" role="tab" data-tab="style" aria-controls="panel" aria-selected="false" aria-label="Style" title="Style: tokens, types and classes">Style</button>
       <button type="button" role="tab" data-tab="guides" aria-controls="guides-pane" aria-selected="false" aria-label="Guides" title="Guides: guide lines of the page">Guides</button>
       <button type="button" role="tab" data-tab="comments" aria-controls="panel" aria-selected="false" aria-label="Comments" title="Comments">Comments <span id="cm-count" class="tab-badge"></span></button>
@@ -383,6 +386,21 @@
       <div class="panel-title" id="panel-title">Inspect</div>
       <div id="panel" class="tab" role="tabpanel"></div>
       <div id="layers-pane" class="tab" role="tabpanel" aria-label="Layers" hidden>
+        <!-- Pages are the top level of the layer tree (as in Figma): the page menu is here (M19). -->
+        <div class="pages-box" role="group" aria-label="Pages"><h3 class="pick-group">Page</h3>
+        <div class="page-sel">
+          <select id="page-select" aria-label="Page"></select>
+          <button type="button" class="btn sm" id="page-add" title="Add a page">+ Add</button>
+        </div>
+        <div class="page-actions" role="group" aria-label="Page actions">
+          <button type="button" class="btn sm" id="page-rename" title="Rename the page">Rename</button>
+          <button type="button" class="btn sm" id="page-dup" title="Duplicate the page">Duplicate</button>
+          <button type="button" class="btn sm" id="page-up" title="Move the page up in the list" aria-label="Move up">↑</button>
+          <button type="button" class="btn sm" id="page-down" title="Move the page down in the list" aria-label="Move down">↓</button>
+          <button type="button" class="btn sm danger" id="page-del" title="Delete the page">Delete</button>
+        </div>
+      </div>
+        <h3 class="pick-group">Layers of the page</h3>
         <input type="search" id="layer-search" class="layer-search" placeholder="Search layers" aria-label="Search layers">
         <div id="layers"></div>
       </div>
@@ -393,6 +411,7 @@
   <section class="ed-work">
     <div id="mode-banner" role="status" hidden></div>
     <div class="ed-tools" role="toolbar" aria-label="Canvas">
+      <button type="button" class="btn" id="page-chip" title="The current page. Click: pages and layers.">Page</button>
       <span class="vp-box">
         <select id="vp" aria-label="Viewport width" title="Width of the canvas"></select>
         <input type="number" id="vp-custom" aria-label="Custom width in px" title="Custom width, 200 to 4000 px" min="200" max="4000" step="1" hidden>
@@ -426,22 +445,6 @@
   </section>
   <div class="ed-split" id="split-right" data-side="right" aria-controls="picker-bar" role="separator" aria-orientation="vertical" aria-label="Width of the right bar" tabindex="0" title="Drag to resize. Double-click: default width."></div>
   <aside class="ed-left" id="picker-bar" aria-label="Pages and elements">
-    <section class="sec" data-sec="pages">
-      <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-pages" aria-expanded="true">Page</button></h2>
-      <div class="sec-b" id="sec-pages">
-        <div class="page-sel">
-          <select id="page-select" aria-label="Page"></select>
-          <button type="button" class="btn sm" id="page-add" title="Add a page">+ Add</button>
-        </div>
-        <div class="page-actions" role="group" aria-label="Page actions">
-          <button type="button" class="btn sm" id="page-rename" title="Rename the page">Rename</button>
-          <button type="button" class="btn sm" id="page-dup" title="Duplicate the page">Duplicate</button>
-          <button type="button" class="btn sm" id="page-up" title="Move the page up in the list" aria-label="Move up">↑</button>
-          <button type="button" class="btn sm" id="page-down" title="Move the page down in the list" aria-label="Move down">↓</button>
-          <button type="button" class="btn sm danger" id="page-del" title="Delete the page">Delete</button>
-        </div>
-      </div>
-    </section>
     <section class="sec" data-sec="add">
       <h2 class="sec-h"><button type="button" class="sec-t" aria-controls="sec-add" aria-expanded="true">Add</button></h2>
       <div class="sec-b" id="sec-add">
@@ -2840,6 +2843,10 @@ function renderPageList() {
     for (const pg of pages) sel.append(h('option', { value: pg.id }, pg.name));
   }
   sel.value = inComp || cur < 0 ? '' : state.pageId;
+  // The toolbar shows where you are: the page, or the component that is being edited.
+  const chip = $('#page-chip');
+  chip.textContent = inComp ? '◆ ' + (state.view.components.get(state.target.id) || { name: state.target.id }).name : (cur >= 0 ? pages[cur].name : 'No page');
+  chip.setAttribute('aria-label', (inComp ? 'Component ' : 'Page ') + chip.textContent.replace('◆ ', '') + '. Open pages and layers.');
   sel.disabled = !pages.length;
   const off = state.readOnly || state.preview || inComp || cur === null || cur < 0;
   $('#page-add').disabled = state.readOnly;
@@ -4313,7 +4320,7 @@ function selectPage(id) {
 // Icons of the icon bar: own simple drawings (MIT, this project), 24 x 24 viewBox, stroke only.
 const TAB_ICONS = {
   inspect: ['M4 7h9', 'M17 7h3', 'M4 12h3', 'M11 12h9', 'M4 17h11', 'M19 17h1', 'M15 5v4', 'M9 10v4', 'M17 15v4'],
-  layers: ['M12 4l8 4-8 4-8-4z', 'M4 12l8 4 8-4', 'M4 16l8 4 8-4'],
+  layers: ['M12 4l8 4-8 4-8-4z', 'M4 12l8 4 8-4', 'M4 16l8 4 8-4'],   // pages and layers
   style: ['M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.2-1-1.6-1-2.6 0-1 .8-1.6 2-1.6h2a4 4 0 0 0 4-4C21 6.5 17 3 12 3z', 'M7.5 11h.01', 'M10 7h.01', 'M15 7.5h.01'],
   guides: ['M3 8h18', 'M3 16h18', 'M9 3v18', 'M15 3v18'],
   comments: ['M4 5h16v11H10l-4 4v-4H4z'],
@@ -4326,7 +4333,7 @@ function tabIcon(name) {
   for (const d of TAB_ICONS[name] || []) { const pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); svg.appendChild(pth); }
   return svg;
 }
-const TAB_TITLES = { inspect: 'Inspect', layers: 'Layers', style: 'Style', guides: 'Guides', comments: 'Comments', activity: 'Activity' };
+const TAB_TITLES = { inspect: 'Inspect', layers: 'Pages and layers', style: 'Style', guides: 'Guides', comments: 'Comments', activity: 'Activity' };
 
 function readLayout() {
   let d = null;
@@ -5865,6 +5872,7 @@ async function start() {
   initGuides();
   initMarks();
   $('#page-select').addEventListener('change', e => { if (e.target.value) selectPage(e.target.value); });
+  $('#page-chip').addEventListener('click', () => { state.tab = 'layers'; queueRender(); setTimeout(() => $('#page-select').focus(), 30); });
   $('#page-rename').addEventListener('click', () => state.pageId && renamePage(state.pageId));
   $('#page-dup').addEventListener('click', () => state.pageId && duplicatePage(state.pageId));
   $('#page-up').addEventListener('click', () => state.pageId && movePage(state.pageId, -1));

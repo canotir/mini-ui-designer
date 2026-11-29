@@ -6,7 +6,7 @@ where necessary, revised by a human.
 """
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import URL, MOCK, CHROME, report  # noqa: E402
+from common import URL, MOCK, CHROME, report, pick_page, page_click  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 R = []
@@ -51,11 +51,11 @@ try:
     check('paste: no problems', problems(pg) == 'None', problems(pg))
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(300)
     click(pg, 'cta'); pg.keyboard.press('Control+c')
-    pg.select_option('#page-select', label='Sign in'); pg.wait_for_timeout(300)
+    pick_page(pg, label='Sign in'); pg.wait_for_timeout(300)
     click(pg, 'login-h'); pg.keyboard.press('Control+v'); pg.wait_for_timeout(300)
     k = kids(pg, 'login-stack', 'pages/p_login')
     check('paste on another page, after the selection', k[0] == 'login-h' and k[1].startswith('button-'), k)
-    pg.select_option('#page-select', label='Home'); pg.wait_for_timeout(300)
+    pick_page(pg, label='Home'); pg.wait_for_timeout(300)
     # wrap / unwrap
     click(pg, 'cta'); click(pg, 'more', ['Shift']); pg.keyboard.press('Control+g'); pg.wait_for_timeout(300)
     k = kids(pg, 'hero-actions'); w = find(doc(pg)['root'], k[0]) if k else None
