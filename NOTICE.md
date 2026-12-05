@@ -6,7 +6,7 @@
 
 | Resource | Use | License |
 |---|---|---|
-| Own code: `artifact/index.html`, `claude/mui-export.js`, tests | Designer, exporter, tests | MIT (this repository) |
+| Own code: `skill/mini-ui/assets/index.html`, `skill/mini-ui/scripts/mui-export.js`, `skill/mini-ui/scripts/page_check.py`, tests | Designer, exporter, tests | MIT (this repository) |
 | Sample design and Claude's draft content | Example data in the page and the tests | MIT (this repository) |
 | `tests/mock.js` | Mock of the project database, based on the Mini Code test mock (github.com/canotir/mini-code-editor) | MIT |
 
@@ -18,5 +18,4 @@ The page uses no external code, fonts or images. Exported designs use no externa
 |---|---|---|
 | Playwright for Python | Browser tests and screenshots | Apache-2.0 |
 | Google Chrome (headless) | Browser tests and screenshots | Proprietary binary (Chromium source: BSD-3-Clause). Not distributed. |
-| Node.js | Runs `claude/mui-export.js` and syntax checks in the tests | MIT |
-| jelk registry tools (github.com/canotir/jelk-repo, `tools/jelk_core.py`) | Optional package check in `tests/test_package.py` | MIT |
+| Node.js | Runs `scripts/mui-export.js` and syntax checks in the tests | MIT |

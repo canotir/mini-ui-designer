@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="jelk-package" content="mini-ui@0.1.0">
-<meta name="mini-ui-version" content="0.1.0">
+<meta name="jelk-package" content="mini-ui@1.0.0">
+<meta name="mini-ui-version" content="1.0.0">
 <title>Mini UI Designer</title>
 <!--
-  Mini UI Designer 0.1.0. MIT License. See LICENSE.
+  Mini UI Designer 1.0.0. MIT License. See LICENSE.
   This content was generated with AI support (Claude, Anthropic) and subsequently
   checked and, where necessary, revised by a human.
-  Data model and rules for Claude: claude/integration.md. Specification: docs/specification.md.
+  Data model and rules for Claude: references/integration.md. Specification: docs/specification.md.
 -->
 <style>
   [hidden] { display: none !important; }   /* the hidden attribute wins over display rules of the editor */
@@ -543,11 +543,11 @@
 </div>
 <script id="mui-core">
 'use strict';
-// Core: data model, validators, style compiler and exporter. No DOM: claude/mui-export.js runs this
+// Core: data model, validators, style compiler and exporter. No DOM: scripts/mui-export.js runs this
 // block in Node. The editor script below uses these top-level names.
 // ================================================================ constants
 
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '1.0.0';
 // Data model version this page writes. It reads all versions from 1 to SCHEMA_VERSION.
 // A higher version opens read-only. The first edit of a version 1 design writes version 2.
 const SCHEMA_VERSION = 2;
@@ -621,7 +621,7 @@ const P = {
 
 const INPUT_KINDS = ['text', 'email', 'password', 'number', 'search'];
 
-// The only node types the page renders. See claude/integration.md, section 4.1.
+// The only node types the page renders. See references/integration.md, section 4.1.
 const NODE_TYPES = Object.freeze({
   stack:   { tag: 'div',     container: true,  props: {} },
   row:     { tag: 'div',     container: true,  props: {} },
@@ -737,7 +737,7 @@ const FIELD = {
   title: { label: 'Title' },
 };
 
-// See claude/integration.md, section 5.1.
+// See references/integration.md, section 5.1.
 const CSS_PROPS = ('color background background-color border border-top border-right ' +
   'border-bottom border-left border-color border-width border-style border-radius box-shadow ' +
   'opacity outline padding padding-top padding-right padding-bottom padding-left margin ' +
@@ -848,7 +848,7 @@ function compileRuleSet(selector, decls, where, tokens, errors) {
   return out.length ? selector + '{' + out.join(';') + '}' : '';
 }
 
-// ui/style -> { css, errors, tokens }. See claude/integration.md, section 5.
+// ui/style -> { css, errors, tokens }. See references/integration.md, section 5.
 function compileStyle(raw) {
   const errors = [];
   const tokens = new Set();
@@ -1066,7 +1066,7 @@ const cleanStr = (v, max) => (typeof v === 'string' && v.length <= max ? v : und
 const isDesignPath = p => typeof p === 'string' && (p === DOC.schema || p === DOC.style || p === DOC.components || p === DOC.templates ||
   p === DOC.pages || (p.startsWith('pages/') && RE.pageId.test(p.slice(6))));
 
-// Returns a clean changeset, or null. See claude/integration.md, section 10.
+// Returns a clean changeset, or null. See references/integration.md, section 10.
 function cleanChangeset(id, d) {
   if (!RE.changesetId.test(id) || !isObj(d) || !Array.isArray(d.items) || !d.items.length || d.items.length > LIMITS.maxChangesetItems) return null;
   const items = [];
@@ -1088,7 +1088,7 @@ function cleanChangeset(id, d) {
 }
 const cleanBy = v => (v === 'claude' ? 'claude' : 'user');
 
-// Returns a clean comment, or null. See claude/integration.md, section 7.
+// Returns a clean comment, or null. See references/integration.md, section 7.
 function cleanComment(id, d) {
   if (!RE.commentId.test(id) || !isObj(d)) return null;
   const text = cleanStr(d.text, LIMITS.maxComment);
@@ -1116,7 +1116,7 @@ function cleanComment(id, d) {
 }
 
 // ================================================================ export
-// Pure functions: they also run in Node (claude/mui-export.js). No DOM here.
+// Pure functions: they also run in Node (scripts/mui-export.js). No DOM here.
 
 // Structural CSS of the element types of data model 2. Used by the canvas and the export.
 const TYPES2_CSS = `
@@ -5629,7 +5629,7 @@ const SAMPLE = {
 function loadSample() {
   if (state.readOnly) return;
   const at = nowUtc();
-  // Order from claude/integration.md, section 8: the index comes last.
+  // Order from references/integration.md, section 8: the index comes last.
   transact(() => {
     editDoc(DOC.style, () => clone(SAMPLE.style));
     editDoc(DOC.components, () => clone(SAMPLE.components));
