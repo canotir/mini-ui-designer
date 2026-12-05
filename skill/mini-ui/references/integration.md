@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Version: 0.1.0. Data model version: **2** (`meta/schema`). The page also reads version 1.
+Version: 0.2.0-dev. Data model version: **2** (`meta/schema`). The page also reads version 1.
 
 This file tells Claude how to read and change a Mini UI Designer project. It is the contract between the page and Claude: Claude reads and writes these documents with the artifact database tools, and the page validates all data before it renders it. It is complete for this work: you do not need `docs/specification.md`.
 
@@ -196,7 +196,7 @@ The Library of the page shows two groups: **Templates** (the built-in ones and t
 
 ## 7a Export
 
-The block `<script id="mui-core">` of `artifact/index.html` holds the validators, the style compiler and the exporter. It uses no DOM. `claude/mui-export.js` runs it in Node and writes the same files as the Export dialog:
+The block `<script id="mui-core">` of `assets/index.html` holds the validators, the style compiler and the exporter. It uses no DOM. `scripts/mui-export.js` runs it in Node and writes the same files as the Export dialog:
 
 | File | Content |
 |---|---|

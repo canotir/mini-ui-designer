@@ -2,6 +2,24 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
+## 0.2.0-dev – unreleased
+
+### Changed
+- New layout (jelk package layout 2): the skill folder `skill/mini-ui/` contains the skill, the page (`assets/index.html`), the rules for Claude (`references/`), the export tool (`scripts/mui-export.js`) and the page script (`scripts/page_check.py`). Moved from `artifact/`, `claude/` and `skill/SKILL.md`.
+- The skill publishes the page from its own folder and uses its own export tool. It does not clone the repository.
+- README: the new section "Install or update" has a one-prompt installer. The section "Skill commands" has the command table.
+- Skill description: at most 200 characters (limit of claude.ai).
+- `tests/test_package.py` checks the skill folder, the versions, the skill file and the README. It no longer uses the jelk registry tools.
+
+### Added
+- `/mini-ui update`: updates the selected pages to the version of the skill. It compares the page file on claude.ai with its own file and asks before each page. The data stays.
+- `scripts/page_check.py`: prints the version and the SHA-256 of the page, compares them with a published page, and makes the copy for the publish tool.
+
+### Removed
+- `jelk.json`. jelk no longer installs or updates packages.
+- The skill line `Skill version`. The line `Jelk-package` is the only version of the skill.
+- The publish label `jelk:mini-ui@X.Y.Z`. The label is now `mini-ui@X.Y.Z`.
+
 ## 0.1.0 – 2026-11-29
 
 The first release. It contains the milestones M1 to M20: the page, the data model, the skill, the jelk package, the export, direct editing on the canvas, the editor layout and the UX rounds.

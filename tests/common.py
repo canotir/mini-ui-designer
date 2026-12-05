@@ -9,12 +9,12 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PAGE = os.path.join(ROOT, 'artifact', 'index.html')
+PAGE = os.path.join(ROOT, 'skill', 'mini-ui', 'assets', 'index.html')
 URL = 'file://' + PAGE
 MOCK_PATH = os.path.join(HERE, 'mock.js')
 with open(MOCK_PATH, encoding='utf-8') as fh:
     MOCK = fh.read()
-EXPORT_TOOL = os.path.join(ROOT, 'claude', 'mui-export.js')
+EXPORT_TOOL = os.path.join(ROOT, 'skill', 'mini-ui', 'scripts', 'mui-export.js')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 TMP = tempfile.mkdtemp(prefix='mini-ui-test-')   # screenshots and export output of one run
 

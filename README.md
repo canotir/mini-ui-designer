@@ -2,109 +2,50 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Mini UI Designer is a UI designer in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a multi-page UI design in the database: one tree of elements for each page, and one shared design for all pages. Claude makes a first draft. You select elements from a picker, place, move and delete them on a canvas, style them, and comment on them. Claude reads the comments and answers them. Mini UI Designer is a jelk package (`mini-ui`).
+Mini UI Designer is a UI designer in one HTML file. It runs as a claude.ai artifact with a project database. The page keeps a multi-page UI design in the database: one tree of elements for each page, and one shared design for all pages. Claude makes a first draft. You select elements from a picker, place, move and delete them on a canvas, style them, and comment on them. Claude reads the comments and answers them. Mini UI Designer is a jelk package (`mini-ui`): one Claude skill that contains the page.
 
 You can use Mini UI Designer in two modes:
 
-- **Claude artifact mode.** Publish the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Installation](#installation).
-- **Browser-only mode.** Open `artifact/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
+- **Claude artifact mode.** The skill `mini-ui` publishes the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Install or update](#install-or-update).
+- **Browser-only mode.** Open `skill/mini-ui/assets/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.1.0 (milestones M1 to M20). The specification is in [docs/specification.md](docs/specification.md). Claude follows [claude/integration.md](claude/integration.md).
+Status: version 0.2.0-dev. The specification is in [docs/specification.md](docs/specification.md). Claude follows [skill/mini-ui/references/integration.md](skill/mini-ui/references/integration.md).
 
-## Screenshots
+## Install or update
 
-Screenshots of the page, made with headless Chrome from `tests/make_screenshots.py`. They show the sample design.
+Send this prompt to Claude in a chat on claude.ai. The chat must have a shell that can reach GitHub. Use the same prompt for an update of the skill.
 
-![The editor with the sample design: the page drop-down, the picker, the canvas with a selected button, and the inspector](docs/screenshots/editor-sample.png)
-
-*The sample design with two guide lines. Left: the icon bar and the Inspect panel of the selected button. Right: the page drop-down, the element picker and the Library.*
-
-![The Style tab: the rules for the type button and the class btn-primary, and the tokens](docs/screenshots/style-panel.png)
-
-*Style: the rules for the type and the classes of the selection, and the tokens of the shared design.*
-
-![Comment mode: a numbered pin on a button, a marked area around three cards, and the comments panel](docs/screenshots/comments.png)
-
-*Comments on an element (#1) and on a marked area (#2). Refer to a comment as `#n` in the chat.*
-
-![The Activity tab: a change of Claude with its summary, the changes on the page, Show and Undo this change](docs/screenshots/activity.png)
-
-*Activity: each change of Claude, with what changed on each page, and Undo.*
-
-![The editor in dark mode, with the design in dark mode and a selected card in a free frame](docs/screenshots/dark.png)
-
-*Dark mode: the editor follows the system setting. The Dark switch shows the design with its dark token values.*
-
-![The export dialog: the single-file prototype, style.css and one HTML file for each page](docs/screenshots/export.png)
-
-*Export: a single-file prototype, or one HTML file for each page plus `style.css`.*
-
-## Installation
-
-> [!TIP]
-> **Use jelk.** jelk installs the page and the skill together. It checks the release before it installs anything, and it keeps your designs when you update.
-
-### With jelk (recommended)
-
-[jelk](https://github.com/canotir/jelk) is a package manager for Claude. It runs as a skill in the chat. Type this in a chat on claude.ai:
-
-```
-/jelk install mini-ui
+```text
+Install or update the Claude skill mini-ui from https://github.com/canotir/mini-ui-designer.
+1. Find the newest release tag vX.Y.Z (no suffix) with git ls-remote. Clone this tag into a new, empty folder. Do not use a branch.
+2. Make the file mini-ui.skill: a ZIP file of the folder skill/mini-ui, with the folder mini-ui/ at the top level.
+3. Send me the file. Tell me the version and the files in it.
 ```
 
-jelk does these steps for you:
+Then do these steps:
 
-1. It finds the newest release in the jelk registry and shows you its license, capabilities and review date.
-2. It examines the release: the tag must point to the reviewed commit, and each file must have the reviewed SHA-256 hash.
-3. It asks for your approval of each part: the page (artifact) and the skill `/mini-ui`.
-4. It asks for the name of the artifact, publishes the page and declares its database.
-5. It shows the skill as a card. Save the card to install the skill.
+1. Save the skill from the file card. If the card cannot save skills, download the file and upload it in **Customize > Skills**.
+2. Type `/mini-ui new` to publish a new Mini UI Designer page, or `/mini-ui update` to update your pages. Your designs stay.
 
-Other jelk commands for Mini UI Designer:
+Read `CHANGELOG.md` before an update. A prompt cannot save a skill for you. You always save it yourself.
+
+> [!NOTE]
+> Up to version 0.1.0, the jelk package manager installed this package. jelk no longer installs or updates packages. Your pages and their data stay. Install the skill with the prompt above, then type `/mini-ui update`. The old skill tells you to use `/jelk update mini-ui`: do not use this command anymore.
+## Skill commands
+
+The skill folder is `skill/mini-ui/`. It contains the skill (`SKILL.md`), the page (`assets/index.html`), the rules for Claude (`references/`), the export tool (`scripts/mui-export.js`) and the page script (`scripts/page_check.py`).
 
 | Command | Function |
 |---|---|
-| `/jelk update mini-ui` | Update your Mini UI Designer artifacts and the skill. Your designs stay. |
-| `/jelk list` | Show the installed packages, their versions and the available updates |
+| `/mini-ui new` | Publish a new Mini UI Designer page with its database, and write a first draft if you want one |
+| `/mini-ui open` | Show the status of one design and continue the work |
+| `/mini-ui list` | List your Mini UI Designer pages and their versions, compared with the skill. Changes nothing |
+| `/mini-ui update` | Update your Mini UI Designer pages to the version of the skill. Asks before each page. Your designs stay |
+| `/mini-ui review` | Work on the open comments that wait for Claude, and reply to each |
+| `/mini-ui export` | Export a design as files, as one prototype file, or into a Mini Code project |
+| `/mini-ui` | Ask which of the commands above you want |
 
-> [!NOTE]
-> jelk is in development. Mini UI Designer is not in the jelk registry yet. Until then, use the manual installation.
-
-### Manual installation
-
-Use a release tag (`vX.Y.Z`), not a branch. The releases are on the [tags page](https://github.com/canotir/mini-ui-designer/tags). If the page shows no tag, no release exists yet.
-
-**Way 1: install the skill, then let it publish the page.**
-
-1. Send this message to Claude in a chat on claude.ai. Replace `vX.Y.Z` with the newest release.
-
-   ```text
-   Clone the tag vX.Y.Z of https://github.com/canotir/mini-ui-designer.
-   Read skill/SKILL.md completely and propose it to me as the new skill "mini-ui".
-   ```
-
-2. Examine the skill text on the card. Then save the card.
-3. Type `/mini-ui new`. The skill asks for a name and what the design is for, publishes the page, declares its database and writes a first draft if you want one.
-
-If your chat cannot show a skill card, download `skill/SKILL.md` from the release and upload it in the skill settings of Claude.
-
-**Way 2: publish the page without the skill.**
-
-1. Send this message to Claude in a chat on claude.ai. Replace `vX.Y.Z` with the newest release.
-
-   ```text
-   Clone the tag vX.Y.Z of https://github.com/canotir/mini-ui-designer.
-   Publish artifact/index.html without changes as a new artifact with the name "Mini UI Designer".
-   Declare these capabilities for it:
-   {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}
-   Then read claude/integration.md. Use it when I ask you to change the design.
-   ```
-
-2. Open the artifact. Select **Load sample design**, add a page, or ask Claude for a first draft.
-
-**Updates:** use only jelk: `/jelk update mini-ui`. The skill does not update. Without jelk, install the new release again as above. To keep an existing artifact and its designs, ask Claude to publish `artifact/index.html` of the new tag to that artifact. Read `CHANGELOG.md` and `claude/data-notes.md` of the new release first. jelk then asks about this artifact one time, because it has no jelk version label.
-
-If the database is not available, the page starts in browser-only mode. The top bar then shows "browser" (or "memory"). In this mode the design stays only in your browser, and Claude cannot read it.
+The skill publishes only its own page, without changes. Before an update, it compares the page file on claude.ai with its own file. If you changed the page file (for example, you renamed the artifact), the update tells you that these changes will be lost. `references/integration.md` tells Claude how to read and change a design.
 
 ## Use
 
@@ -158,21 +99,60 @@ If the database is not available, the page starts in browser-only mode. The top 
 - **Problems** lists all data that the page did not accept.
 - The editor follows the light or dark setting of your system. Add a **Theme** element (a light/dark switch) to the menu bar of your design: in Preview and in the export, it switches the design between light and dark.
 
+## Screenshots
+
+Screenshots of the page, made with headless Chrome from `tests/make_screenshots.py`. They show the sample design.
+
+![The editor with the sample design: the page drop-down, the picker, the canvas with a selected button, and the inspector](docs/screenshots/editor-sample.png)
+
+*The sample design with two guide lines. Left: the icon bar and the Inspect panel of the selected button. Right: the page drop-down, the element picker and the Library.*
+
+![The Style tab: the rules for the type button and the class btn-primary, and the tokens](docs/screenshots/style-panel.png)
+
+*Style: the rules for the type and the classes of the selection, and the tokens of the shared design.*
+
+![Comment mode: a numbered pin on a button, a marked area around three cards, and the comments panel](docs/screenshots/comments.png)
+
+*Comments on an element (#1) and on a marked area (#2). Refer to a comment as `#n` in the chat.*
+
+![The Activity tab: a change of Claude with its summary, the changes on the page, Show and Undo this change](docs/screenshots/activity.png)
+
+*Activity: each change of Claude, with what changed on each page, and Undo.*
+
+![The editor in dark mode, with the design in dark mode and a selected card in a free frame](docs/screenshots/dark.png)
+
+*Dark mode: the editor follows the system setting. The Dark switch shows the design with its dark token values.*
+
+![The export dialog: the single-file prototype, style.css and one HTML file for each page](docs/screenshots/export.png)
+
+*Export: a single-file prototype, or one HTML file for each page plus `style.css`.*
+
 ## Export for Claude
 
-`claude/mui-export.js` makes the same files as the Export dialog of the page:
+`skill/mini-ui/scripts/mui-export.js` makes the same files as the Export dialog of the page:
 
 ```sh
-node claude/mui-export.js artifact/index.html state.json out/
+node skill/mini-ui/scripts/mui-export.js skill/mini-ui/assets/index.html state.json out/
 ```
 
 `state.json` holds the database documents: `{"docs": {"<path>": <data>, …}}` with `meta/schema`, `ui/style`, `ui/components`, `ui/pages` and every `pages/<id>`. The tool writes `index.html` (the first page), one file for each other page, `style.css` and `prototype.html`. It needs Node.js and no packages.
+
+## Limits
+
+- Component instances have no overrides: a change to a component changes all its instances.
+- Images are placeholders. The page loads no image files or URLs.
+- No persistent history of a page: undo works in one session; the Activity tab can undo a change of Claude.
+- Tabs and modals are static (no interactions in the preview).
+- No rules for each viewport: free frames in % follow the width, flow layout wraps.
+- Two people who edit the same page at the same time: the last write wins.
+- Browser-only mode keeps the design in the local storage of one browser. Other devices cannot see it. Export the design to keep a copy.
+- The publish tool makes Claude read the full page file (about 355 KB). A publish or an update uses a large part of the chat context. Start an update in a new chat.
 
 ## Tests
 
 ```sh
 python3 tests/run_all.py              # all files below
-python3 tests/test_package.py         # manifest, versions, skill file (JELK_REPO=<clone of jelk-repo>: also the jelk checks)
+python3 tests/test_package.py         # skill folder, versions, skill file and README
 python3 tests/test_page.py            # page and validator (Playwright, Chrome)
 python3 tests/test_edit.py            # editing, components, style, comments, pages, preview
 python3 tests/test_safety.py          # hostile data, load gate, write order, dialog
@@ -190,33 +170,9 @@ python3 tests/test_ux.py              # icon bar, picker, Library, Guides panel,
 
 The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets the path of the browser.
 
-Last run (2026-11-29, UTC): 36 of 36 checks in `test_package.py` (with the jelk checks), 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
+Last run (2026-11-29, UTC, version 0.1.0): 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
-## Skill for Claude
-
-`skill/SKILL.md` is the skill `/mini-ui`. It is a part of the jelk package: jelk installs and updates the page and the skill together. The skill never updates an artifact or itself.
-
-| Command | Function |
-|---|---|
-| `/mini-ui new` | Publish a new Mini UI Designer artifact with its database, and write a first draft if you want one. The skill uses the page of its own version. |
-| `/mini-ui open` | Show the status of one design and continue the work |
-| `/mini-ui list` | List your Mini UI Designer artifacts, their versions and the comparison with the skill (older, same or newer). Changes nothing. |
-| `/mini-ui review` | Work on the open comments that wait for Claude, and reply to each |
-| `/mini-ui export` | Export a design as files, as one prototype file, or into a Mini Code project |
-| `/mini-ui` | Ask which of the commands above you want |
-| `/jelk update mini-ui` | Update the skill and your Mini UI Designer artifacts to a newer release. Your designs stay. |
-
-To install the skill, see [Installation](#installation). The skill uses only release tags (`vX.Y.Z`). `claude/integration.md` tells Claude how to read and change a design.
-
-## Limits
-
-- Component instances have no overrides: a change to a component changes all its instances.
-- Images are placeholders. The page loads no image files or URLs.
-- No persistent history of a page: undo works in one session; the Activity tab can undo a change of Claude.
-- Tabs and modals are static (no interactions in the preview).
-- No rules for each viewport: free frames in % follow the width, flow layout wraps.
-- Two people who edit the same page at the same time: the last write wins.
-- Browser-only mode keeps the design in the local storage of one browser. Other devices cannot see it. Export the design to keep a copy.
+Last run (2026-12-05, UTC, version 0.2.0-dev, after the move into the skill folder): 22 of 22 checks in `test_package.py`, 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py`, 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the skill commands in a live claude.ai chat.
 
 ## Disclaimer
 

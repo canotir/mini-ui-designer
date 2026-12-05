@@ -1,10 +1,10 @@
 # Mini UI Designer: specification
 
-Version: 0.1.0. Date: 2026-11-29.
+Version: 0.2.0-dev. Date: 2026-12-05.
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Mini UI Designer is a jelk package (`mini-ui`): one HTML page that is a UI designer, plus a skill. The page keeps a multi-page UI design in the artifact's project database. This document describes the goal, the design decisions, the behaviour of the page and the milestones. `claude/integration.md` contains the data model and the rules that Claude uses in a project. If the two documents do not agree, the code and `claude/integration.md` are correct.
+Mini UI Designer is a jelk package (`mini-ui`): one Claude skill that contains an HTML page, a UI designer. The page keeps a multi-page UI design in the artifact's project database. This document describes the goal, the design decisions, the behaviour of the page and the milestones. `references/integration.md` contains the data model and the rules that Claude uses in a project. If the two documents do not agree, the code and `references/integration.md` are correct.
 
 ## Design decisions
 
@@ -56,20 +56,22 @@ Not in version 1: overrides for component instances, responsive rules for each v
 
 ## 2 Package
 
-| Path | Content |
-|---|---|
-| `artifact/index.html` | The page. `<script id="mui-core">`: pure code (data model constants, validators, style compiler, exporter). The second script: the editor. |
-| `claude/integration.md` | Data model and procedures for Claude. |
-| `claude/data-notes.md` | Changes of the data format. |
-| `claude/mui-export.js` | Runs the core block in Node and writes the export files. |
-| `skill/SKILL.md` | The skill `/mini-ui`. |
-| `jelk.json` | The manifest. Capabilities: `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}`. |
+The repository layout follows the jelk package layout 2 (`docs/package-layout.md` in `canotir/jelk`). The skill folder is `skill/mini-ui/`; the installer zips this folder.
 
-The page carries `<meta name="jelk-package" content="mini-ui@<version>">` in line 6.
+| Path in `skill/mini-ui/` | Content |
+|---|---|
+| `SKILL.md` | The skill `/mini-ui`. |
+| `assets/index.html` | The page. `<script id="mui-core">`: pure code (data model constants, validators, style compiler, exporter). The second script: the editor. |
+| `references/integration.md` | Data model and procedures for Claude. |
+| `references/data-notes.md` | Changes of the data format. |
+| `scripts/mui-export.js` | Runs the core block in Node and writes the export files. |
+| `scripts/page_check.py` | The shared page script of jelk packages. |
+
+The page carries `<meta name="jelk-package" content="mini-ui@<version>">` in line 6. `SKILL.md` carries the line `Jelk-package: mini-ui@<version>`. The two versions are always equal. Capabilities of the page: `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}}`.
 
 ## 3 Data model
 
-Data model version 2. The full rules are in `claude/integration.md`, sections 2 to 7 and 10.
+Data model version 2. The full rules are in `references/integration.md`, sections 2 to 7 and 10.
 
 | Path | Content |
 |---|---|
@@ -152,7 +154,7 @@ Safety rules of the page:
 
 ### 4.5a Changes of Claude
 
-- Claude writes a changeset for each turn (`claude/integration.md`, section 10). The Activity tab lists them, newest first, with the changes for each document (nodes added, removed and changed; style keys).
+- Claude writes a changeset for each turn (`references/integration.md`, section 10). The Activity tab lists them, newest first, with the changes for each document (nodes added, removed and changed; style keys).
 - Show selects the changed elements. Undo reads the documents from the store again after the dialog, writes `before` back for each document that still equals `after` and has a valid `before`, and names the others; Ctrl+Z redoes it. It refuses while an edit of one of these documents is being saved, and it never writes an older schema version.
 
 ### 4.6 Preview and theme
@@ -162,15 +164,15 @@ Safety rules of the page:
 ### 4.7 Export
 
 - Export dialog: `prototype.html`, `style.css`, `index.html` and one file for each other page. Copy and Download for each file.
-- The export uses the same core as `claude/mui-export.js`. The output of the two is the same.
+- The export uses the same core as `scripts/mui-export.js`. The output of the two is the same.
 
 ## 5 Rules for Claude
 
-`claude/integration.md` (rules, data model, first draft, comments) and `skill/SKILL.md` (procedures of the skill).
+`references/integration.md` (rules, data model, first draft, comments) and `SKILL.md` (procedures of the skill).
 
 ## 6 Skill `/mini-ui`
 
-Commands `new`, `open`, `list`, `review`, `export`. Updates only through jelk (`/jelk update mini-ui`). The skill uses only release tags.
+Commands `new`, `open`, `list`, `update`, `review`, `export`. The skill publishes and updates the page from its own folder (`assets/index.html`). Before an update, it compares the published file with its own file and asks before each page. The user updates the skill with the installer prompt of the README.
 
 ## 7 Milestones and tests
 
@@ -199,6 +201,6 @@ Tests: `tests/run_all.py` runs the package check and the browser tests with a mo
 
 ## 8 Design notes and open points
 
-- The page is above 100 KB. jelk shows a size warning, as for Mini Code.
+- The page is above 100 KB. The publish tool makes Claude read the full file, so a publish or an update uses a large part of the chat context.
 - Not tested: the real claude.ai database, touch input, browsers other than Chrome.
-- Release: remove `-dev`, merge into `main`, tag (owner), make the repository public, then the jelk registry entry.
+- Release: remove `-dev`, merge into `main`, tag (owner).
