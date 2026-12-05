@@ -31,6 +31,8 @@ Read `CHANGELOG.md` before an update. A prompt cannot save a skill for you. You 
 
 > [!NOTE]
 > Up to version 0.1.0, the jelk package manager installed this package. jelk no longer installs or updates packages. Your pages and their data stay. Install the skill with the prompt above, then type `/mini-ui update`. The old skill tells you to use `/jelk update mini-ui`: do not use this command anymore.
+
+The skill [jelk](https://github.com/canotir/jelk) shows all your jelk packages and their versions on one page.
 ## Skill commands
 
 The skill folder is `skill/mini-ui/`. It contains the skill (`SKILL.md`), the page (`assets/index.html`), the rules for Claude (`references/`), the export tool (`scripts/mui-export.js`) and the page script (`scripts/page_check.py`).
