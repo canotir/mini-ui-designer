@@ -123,14 +123,13 @@ Follow section 8 of `references/integration.md` (first draft) or section 9 (comm
 1. Do 2.1. Do 2.2. Keep only the pages that are older than this skill.
 2. If there are none, say that all pages are current, and stop. Let the user select pages (2.3).
 3. Do 2.1 step 3 (copy) one time.
+   The publish tool makes you read the full page file for each publish. If the page has more than 100 KB (`bytes` of 2.1), update only one page in this chat. Tell the user to start a new chat for the next page.
 4. For each selected page:
-   1. Compare the page with this file (2.1 step 4). Add `--page-tag 'mini-ui@<page version>'`.
-   2. `file` = `same`: the page is current. Say so and continue with the next page.
-   3. Else: show the old and the new version. If `references/data-notes.md` has a change for a version between them, show it. Tell the user: "The update replaces the page file. The pages, style, components and comments in the page database stay. If you changed the page file yourself, these changes are lost." Ask: "Update", "Publish as a new page" or "Skip".
-   4. "Update": call `get_artifact`. If `read` is not `owner`, name the audience and ask a second time. Call `publish_files` to the same slug with `base_version`, `mode: "replace"`, `as` = `index.html`, the copy, `label` = `mini-ui@X.Y.Z`, and without `title` (the title stays). Pass `shared_live` if `read` is not `owner`.
-   5. "Publish as a new page": do section 3, steps 4 to 6 and 8, with the title of the old page and the word "(new)".
-   6. Call `read_declaration`. If it differs from the capabilities in section 3 step 5, show both and ask before you declare the new value.
-   7. Do section 3 step 6 for the updated page.
+   1. Show the old and the new version. If `references/data-notes.md` has a change for a version between them, show it.
+   2. Tell the user: "The update replaces the page file. The pages, style, components and comments in the page database stay. Changes that you made to the page file yourself are lost." Ask: "Update" or "Skip".
+   3. "Update": call `get_artifact`. If `read` is not `owner`, name the audience and ask a second time. Call `publish_files` to the same slug with `base_version`, `mode: "replace"`, `as` = `index.html`, the copy, `label` = `mini-ui@X.Y.Z`, and without `title` (the title stays). If `read` is not `owner`, pass `shared_live` = the value of `read`. If `read` is `public`, also pass `artifact_title` = the title from `get_artifact`.
+   4. After "Update": call `read_declaration`. If it differs from the capabilities in section 3 step 5, show both. Ask before you declare the new value.
+   5. After "Update": compare the page with this file (2.1 step 4). If `file` is `different`, tell the user.
 5. Report a table: page, old version, new version, result.
 
 ## 7 `/mini-ui review`
@@ -155,4 +154,4 @@ Follow section 8 of `references/integration.md` (first draft) or section 9 (comm
 4. Show the problems that the tool reports (data that the export skipped).
 5. Ask the user which output they want: the files (`index.html`, one file for each other page, `style.css`), the single-file prototype (`prototype.html`), or a Mini Code project.
 6. Files or prototype: give them to the user as files.
-7. Mini Code project: use the `/mini-code` skill to make a new Mini Code page. Then write the files of `out/` (not `prototype.html`, unless the user wants it) into its project as the integration doc of Mini Code tells you. If the `/mini-code` skill is not installed, tell the user that the README of Mini Code has its installer prompt, and give the files in the meantime.
+7. Mini Code project: use the `/mini-code` skill to make a new Mini Code page. Then write the files of `out/` (not `prototype.html`, unless the user wants it) into its project as the integration doc of Mini Code tells you. If the `/mini-code` skill is not installed, give the files. Tell the user that the README of Mini Code has its installer prompt.

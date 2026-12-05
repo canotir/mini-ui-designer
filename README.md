@@ -18,13 +18,14 @@ Send this prompt to Claude in a chat on claude.ai. The chat must have a shell th
 ```text
 Install or update the Claude skill mini-ui from https://github.com/canotir/mini-ui-designer.
 1. Find the newest release tag vX.Y.Z (no suffix) with git ls-remote. Clone this tag into a new, empty folder. Do not use a branch.
-2. Make the file mini-ui.skill: a ZIP file of the folder skill/mini-ui, with the folder mini-ui/ at the top level.
-3. Send me the file. Tell me the version and the files in it.
+2. Check that skill/mini-ui/SKILL.md exists and has the line "Jelk-package: mini-ui@X.Y.Z" with the version of the tag. If not, tell me and stop.
+3. Make the file mini-ui.skill: a ZIP file of the folder skill/mini-ui, with the folder mini-ui/ at the top level.
+4. Send me the file. Tell me the version and the files in it.
 ```
 
 Then do these steps:
 
-1. Save the skill from the file card. If the card cannot save skills, download the file and upload it in **Customize > Skills**.
+1. Save the skill from the file card. If the card cannot save skills, download the file and upload it in **Customize > Skills**. If the upload refuses the extension `.skill`, rename the file to `mini-ui.zip`.
 2. Type `/mini-ui new` to publish a new Mini UI Designer page, or `/mini-ui update` to update your pages. Your designs stay.
 
 Read `CHANGELOG.md` before an update. A prompt cannot save a skill for you. You always save it yourself.
@@ -33,6 +34,7 @@ Read `CHANGELOG.md` before an update. A prompt cannot save a skill for you. You 
 > Up to version 0.1.0, the jelk package manager installed this package. jelk no longer installs or updates packages. Your pages and their data stay. Install the skill with the prompt above, then type `/mini-ui update`. The old skill tells you to use `/jelk update mini-ui`: do not use this command anymore.
 
 The skill [jelk](https://github.com/canotir/jelk) shows all your jelk packages and their versions on one page.
+
 ## Skill commands
 
 The skill folder is `skill/mini-ui/`. It contains the skill (`SKILL.md`), the page (`assets/index.html`), the rules for Claude (`references/`), the export tool (`scripts/mui-export.js`) and the page script (`scripts/page_check.py`).
@@ -47,7 +49,7 @@ The skill folder is `skill/mini-ui/`. It contains the skill (`SKILL.md`), the pa
 | `/mini-ui export` | Export a design as files, as one prototype file, or into a Mini Code project |
 | `/mini-ui` | Ask which of the commands above you want |
 
-The skill publishes only its own page, without changes. Before an update, it compares the page file on claude.ai with its own file. If you changed the page file (for example, you renamed the artifact), the update tells you that these changes will be lost. `references/integration.md` tells Claude how to read and change a design.
+The skill publishes only its own page, without changes. It updates only pages that are older than the skill, and it asks before each page. The update replaces the page file: changes that you made to the page file yourself are lost. After each publish, the skill compares the page on claude.ai with its own file. `references/integration.md` tells Claude how to read and change a design.
 
 ## Use
 
@@ -174,7 +176,7 @@ The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets th
 
 Last run (2026-11-29, UTC, version 0.1.0): 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
-Last run (2026-12-05, UTC, version 0.2.0-dev, after the move into the skill folder): 22 of 22 checks in `test_package.py`, 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py`, 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the skill commands in a live claude.ai chat.
+Last run (2026-12-05, UTC, version 0.2.0-dev, after the move into the skill folder): 21 of 21 checks in `test_package.py`, 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py`, 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the skill commands in a live claude.ai chat.
 
 ## Disclaimer
 
