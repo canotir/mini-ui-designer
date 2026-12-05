@@ -1,6 +1,6 @@
 # Mini UI Designer: specification
 
-Version: 0.2.0-dev. Date: 2026-12-05.
+Version: 1.0.0. Date: 2026-12-05.
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 

@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Version: 0.2.0-dev. Data model version: **2** (`meta/schema`). The page also reads version 1.
+Version: 1.0.0. Data model version: **2** (`meta/schema`). The page also reads version 1.
 
 This file tells Claude how to read and change a Mini UI Designer project. It is the contract between the page and Claude: Claude reads and writes these documents with the artifact database tools, and the page validates all data before it renders it. It is complete for this work: you do not need `docs/specification.md`.
 

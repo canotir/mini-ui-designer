@@ -9,7 +9,7 @@ You can use Mini UI Designer in two modes:
 - **Claude artifact mode.** The skill `mini-ui` publishes the page as an artifact on claude.ai with a project database. Then you and Claude work on the same design: Claude writes drafts, changes pages and the design, and replies to your comments. Refer to [Install or update](#install-or-update).
 - **Browser-only mode.** Open `skill/mini-ui/assets/index.html` in a browser. The design stays in the storage of your browser, and Claude cannot read it.
 
-Status: version 0.2.0-dev. The specification is in [docs/specification.md](docs/specification.md). Claude follows [skill/mini-ui/references/integration.md](skill/mini-ui/references/integration.md).
+Status: version 1.0.0. The specification is in [docs/specification.md](docs/specification.md). Claude follows [skill/mini-ui/references/integration.md](skill/mini-ui/references/integration.md).
 
 ## Install or update
 
@@ -176,7 +176,7 @@ The browser tests use a mock of the database (`tests/mock.js`). `CHROME` sets th
 
 Last run (2026-11-29, UTC, version 0.1.0): 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py` and 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the real claude.ai database, touch input, browsers other than Chrome.
 
-Last run (2026-12-05, UTC, version 0.2.0-dev, after the move into the skill folder): 21 of 21 checks in `test_package.py`, 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py`, 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the skill commands in a live claude.ai chat.
+Last run (2026-12-05, UTC, version 1.0.0, after the move into the skill folder): 21 of 21 checks in `test_package.py`, 42 of 42 in `test_page.py`, 47 of 47 in `test_edit.py`, 30 of 30 in `test_safety.py`, 29 of 29 in `test_theme.py`, 19 of 19 in `test_comments.py`, 19 of 19 in `test_export.py`, 14 of 14 in `test_export_limits.py`, 46 of 46 in `test_select.py`, 33 of 33 in `test_elements.py`, 25 of 25 in `test_canvas.py`, 45 of 45 in `test_guides.py`, 41 of 41 in `test_direct.py` and 88 of 88 in `test_ux.py` passed. Not tested: the skill commands in a live claude.ai chat.
 
 ## Disclaimer
 

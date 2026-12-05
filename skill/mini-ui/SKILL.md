@@ -5,7 +5,7 @@ description: "Create, open, list, update, review and export Mini UI Designer pag
 
 # mini-ui
 
-Jelk-package: mini-ui@0.2.0-dev
+Jelk-package: mini-ui@1.0.0
 
 This skill creates, opens, lists and updates Mini UI Designer pages. It writes first drafts of UI designs and works on the comments of the user. Mini UI Designer is a UI designer in one HTML file. Each Mini UI Designer page is an artifact with its own project database: its own pages, style, components and comments.
 The page is in this skill folder (`assets/index.html`). The skill publishes it and updates it. It needs no download.
